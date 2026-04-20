@@ -11,6 +11,8 @@
 
 ## 当前记录
 
+- `v0.6.3.md`
+  - 新增仓库级 `AGENTS.md` contributor guide，补充 contributors 在 workflow bundle 中的常用命令、测试入口和提交规范。
 - `v0.6.2.md`
   - 收口 AI 图准备与 `figure_map` 正式登记的职责边界，并补齐 runtime blocker、release preflight 与自测覆盖。
 - `v0.6.1.md`
