@@ -44,20 +44,25 @@
      - `docs/workflow_optimization_log.md`
      - `workflow_bundle/docs/workflow_optimization_log.md`
 10. 明确 workflow 回归约束。
-   - 如果 AI 修改的是 `workflow_bundle/` 下的工具、技能、脚本或工作流文档，结束前应运行 `python3 workflow_bundle/tools/cli.py selftest`。
-   - 如需同时覆盖真实 workspace 发布链，再运行 `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`。
-11. 明确版本治理约束。
-   - 如果本轮涉及 workflow 发布、bundle 打包、远端仓库清理或正式提交流程，先执行 `python3 workflow_bundle/tools/cli.py version`。
-   - 需要发版时，以根目录 `VERSION` 为单一真源，并同步检查 `CHANGELOG.md` 是否已补齐本次变更。
-   - 预发布版本优先使用语义化版本的 RC 形式，例如 `0.5.0-rc1`，不要再用临时中文 tag 代替正式版本号。
-12. 明确 AI 插图约束。
-   - 只有场景示意图、业务流程概念图、论文插画类资源才适合使用 `prepare-ai-figures`。
-   - 若要替换 `prepare-figures` 的内置图号，必须在 `ai_figure_specs` 中为对应图号显式设置 `override_builtin=true`，并在发布前先运行一次 `prepare-ai-figures`。
-   - 当前 workflow 默认走 `zetatechs-gemini` provider；若执行环境需要回退到 OpenAI Image 兼容链，应显式把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`。
-   - 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
-   - 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；当前只有 `zetatechs-gemini` provider 会真正把参考图作为多模态输入发送。
-   - AI 图本体只能保留图主体，不能在 PNG 内重复写图号、图题、章节名、页眉页脚、`Fig.` / `Figure` 或边缘装饰标签；题注由正文和 DOCX 排版层负责。
-   - 若某张 AI 图因额度不足、质量不稳定或不适合论文风格而失败，不要硬撑整批命令；可把该图号的 `ai_figure_specs.<fig>.enabled` 改为 `false`，再执行 `prepare-figures`，让这一张图单独回退到确定性生成。
+
+- 如果 AI 修改的是 `workflow_bundle/` 下的工具、技能、脚本或工作流文档，结束前应运行 `python3 workflow_bundle/tools/cli.py selftest`。
+- 如需同时覆盖真实 workspace 发布链，再运行 `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`。
+
+1. 明确版本治理约束。
+
+- 如果本轮涉及 workflow 发布、bundle 打包、远端仓库清理或正式提交流程，先执行 `python3 workflow_bundle/tools/cli.py version`。
+- 需要发版时，以根目录 `VERSION` 为单一真源，并同步检查 `CHANGELOG.md` 是否已补齐本次变更。
+- 预发布版本优先使用语义化版本的 RC 形式，例如 `0.5.0-rc1`，不要再用临时中文 tag 代替正式版本号。
+
+1. 明确 AI 插图约束。
+
+- 只有场景示意图、业务流程概念图、论文插画类资源才适合使用 `prepare-ai-figures`。
+- 若要替换 `prepare-figures` 的内置图号，必须在 `ai_figure_specs` 中为对应图号显式设置 `override_builtin=true`，并在发布前先运行一次 `prepare-ai-figures`。
+- 当前 workflow 默认走 `zetatechs-gemini` provider；若执行环境需要回退到 OpenAI Image 兼容链，应显式把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`。
+- 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
+- 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；当前只有 `zetatechs-gemini` provider 会真正把参考图作为多模态输入发送。
+- AI 图本体只能保留图主体，不能在 PNG 内重复写图号、图题、章节名、页眉页脚、`Fig.` / `Figure` 或边缘装饰标签；题注由正文和 DOCX 排版层负责。
+- 若某张 AI 图因额度不足、质量不稳定或不适合论文风格而失败，不要硬撑整批命令；可把该图号的 `ai_figure_specs.<fig>.enabled` 改为 `false`，再执行 `prepare-figures`，让这一张图单独回退到确定性生成。
 
 ## 3. 提示前你最好准备好的信息
 
@@ -65,6 +70,13 @@
 
 - `workspace.json` 绝对路径，或者 `project_root` 绝对路径。
 - 论文标题或项目标题。
+- 如果希望 AI 在接入阶段直接补好 `workspace.json`，提前准备一段 `config_preferences`，至少说明：
+  - `discipline`、`chain_platform`
+  - `keywords_cn`、`keywords_en`
+  - `document_profile`、`code_block_mode`
+  - 是否启用 `ai_figures`、`reference_guides`
+  - 哪些图号要走 `PlantUML` 或 `E-R`
+  - 是否只走 Linux 发布，还是还要保留 Windows `postprocess`
 - 当前目标章节，例如 `05-系统实现.md`。
 - 本轮目标：
   - 只接手并汇报状态
@@ -122,6 +134,77 @@ workspace_out: <绝对路径/workspace_dir>
 5. 如果 workflow 本身需要修改，把操作写入两个 workflow_optimization_log.md。
 6. 如果本轮同时要整理 workflow bundle 仓库，先执行 `python3 workflow_bundle/tools/cli.py version`，并在输出中说明当前 bundle 版本。
 完成后汇报生成的 workspace 路径、缺失项、下一步建议。
+```
+
+如果你只想先把新项目按标准流程接入，使用上面这个模板就够了。
+如果你还希望 AI 根据你的自然语言要求直接把 `workspace.json` 的关键字段补好，再继续后续链路，使用下面这个模板。
+
+### 4.2.1 接入新项目并按提示配置 workspace
+
+适合你不只想让 AI 建 workspace，还希望它把“学校版式、代码块导出方式、图件策略、发布偏好”等要求一起落到配置里。
+
+推荐让 AI 在 `intake` 之后先阅读 [WORKFLOW_CONFIG_EXAMPLE.md](WORKFLOW_CONFIG_EXAMPLE.md) 和 [WORKSPACE_CONFIG_FIELD_REFERENCE.md](WORKSPACE_CONFIG_FIELD_REFERENCE.md)，然后只修改和用户意图有关的配置字段，不要手工重写默认产物路径。
+
+```text
+请把下面这个项目接入论文工作流，并根据我的要求补全 workspace 配置：
+
+project_root: <绝对路径/project_root>
+title: <论文标题>
+workspace_out: <绝对路径/workspace_dir>
+config_preferences:
+  discipline: <例如 计算机类>
+  chain_platform: <例如 fabric / fisco>
+  keywords_cn: <可选，中文关键词>
+  keywords_en: <可选，英文关键词>
+  document_profile: <可选，例如 legacy / cuit-undergrad-zh>
+  code_block_mode: <可选，image / text>
+  ai_figures:
+    enabled: <true|false>
+    figures:
+      - figure_no: <例如 4.1>
+        caption: <图题>
+        intent: <图像意图>
+        override_builtin: <true|false>
+  reference_guides:
+    enabled: <true|false>
+    guides:
+      - guide_name: <例如 traditional-architecture-guide>
+        guide_type: <例如 architecture / use_case>
+        sources:
+          - kind: <markdown|image>
+            path: <本地路径>
+            role: <例如 text-spec / layout-style>
+  plantuml_figures:
+    enabled_figures:
+      - figure_no: <例如 3.2>
+        caption: <图题>
+        source_path: <docs/figure_specs/*.puml>
+        override_builtin: <true|false>
+  er_figures:
+    enabled_figures:
+      - figure_no: <例如 4.2>
+        caption: <图题>
+        source_path: <docs/figure_specs/*.dbdia>
+  linux_only: <true|false>
+  windows_postprocess: <true|false>
+notes: <可选，自然语言补充要求>
+
+要求：
+1. 使用 workflow_bundle/tools/cli.py 作为正式入口。
+2. 先执行 intake 建立独立 workspace，再读取新生成的 workspace.json。
+3. 参考 workflow/WORKFLOW_CONFIG_EXAMPLE.md 和 workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md，把 config_preferences 映射到 workspace.json 的对应字段。
+4. 只修改用户真正关心的配置项，例如 metadata、defaults、document_format、postprocess、image_generation、reference_extraction、ai_figure_specs、plantuml_figure_specs、er_figure_specs；不要手工改 materials、workflow_state、writing 这类默认产物路径。
+5. 能从用户提示和项目材料合理推断的值，直接写入配置，并在 assumptions 中解释原因。
+6. 不能可靠确定的值，放入 missing_inputs，不要硬编。
+7. 配置完成后，再按 intake -> extract-code -> extract -> scaffold -> literature -> prepare-outline -> prepare-writing 的顺序推进。
+8. 如果 workflow 本身需要修改，把操作写入 docs/workflow_optimization_log.md 和 workflow_bundle/docs/workflow_optimization_log.md。
+9. 如果本轮同时要整理 workflow bundle 仓库，先执行 `python3 workflow_bundle/tools/cli.py version`，并在输出中说明当前 bundle 版本。
+10. 完成后必须汇报：
+    - workspace 路径
+    - configured_fields
+    - assumptions
+    - missing_inputs
+    - next_step
 ```
 
 ### 4.3 继续某一章写作
@@ -242,12 +325,13 @@ figures:
 2. 先检查 workspace.json 中的 image_generation 与 ai_figure_specs 是否完整；缺字段时先补配置，再执行命令。
 3. 只把 AI 图片生成到本地 PNG，不要直接手改 markdown 中的图片路径。
 4. 先执行 python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <绝对路径/workspace.json>。
-5. 如果某个图号覆盖了内置生成图，后续发布前再执行 release-preflight，确认不会因为缺少 AI PNG 被阻断。
-6. 如果本轮修改了 workflow 工具或工作流文档，把操作写入两个 workflow_optimization_log.md。
-完成后汇报生成图片路径、prompt_manifest.json 路径，以及哪些图号已写回 figure_map。
+5. 如果某个图号覆盖了内置生成图，准备完 AI PNG 后还要再执行一次 prepare-figures，由它统一回写最终 figure_map。
+6. 然后再执行 release-preflight，确认不会因为缺少 AI PNG 或缺失 guide 被阻断。
+7. 如果本轮修改了 workflow 工具或工作流文档，把操作写入两个 workflow_optimization_log.md。
+完成后汇报生成图片路径、prompt_manifest.json 路径，以及是否已继续执行 prepare-figures 完成 figure_map 回写。
 ```
 
-### 4.8.1 传统 UML 用例图 AI 模板
+### 4.8.1 传统 UML  用例图 AI 模板
 
 当某张图不适合继续用 `PlantUML` 或本地 Pillow 布局，而你又希望它保持“传统 UML 用例图”画法时，推荐先把教程图和说明文档抽成 `reference_guides`，再由 `ai_figure_specs` 消费 guide 与原始参考图。
 
@@ -331,6 +415,7 @@ ai_figure_specs:
 - 生成顺序应为：
   - `prepare-reference-guides --config <workspace.json> --guide <guide-name>`
   - `prepare-ai-figures --config <workspace.json> --fig <图号>`
+  - `prepare-figures --config <workspace.json>`
   - 再执行 `release-preflight` / `release-build` / `release-verify`
 
 ### 4.8.2 传统分层架构图 AI 模板

@@ -1,0 +1,193 @@
+{
+  "workspace_name": "blockchain-supply-traceability-thesis",
+  "workspace_root": "../..",
+  "project_manifest": "workflow/configs/project_manifest.json",
+  "materials": {
+    "material_pack_json": "docs/materials/material_pack.json",
+    "material_pack_md": "docs/materials/material_pack.md",
+    "code_evidence_pack_json": "docs/materials/code_evidence_pack.json",
+    "code_evidence_pack_md": "docs/materials/code_evidence_pack.md",
+    "code_snippets_dir": "docs/materials/code_snippets",
+    "code_screenshots_dir": "docs/materials/code_screenshots",
+    "source_inventory_md": "docs/materials/source_inventory.md",
+    "missing_items_md": "docs/materials/missing_items.md",
+    "intake_report_md": "docs/materials/intake_report.md"
+  },
+  "tasks": {
+    "literature_plan_md": "docs/tasks/literature_plan.md"
+  },
+  "workflow_state": {
+    "handoff_json": "docs/workflow/handoff.json",
+    "handoff_md": "docs/workflow/handoff.md",
+    "execution_log_md": "docs/workflow/execution_log.md",
+    "workspace_lock_json": "docs/workflow/workspace.lock.json",
+    "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json"
+  },
+  "writing": {
+    "project_profile_json": "docs/writing/project_profile.json",
+    "project_profile_md": "docs/writing/project_profile.md",
+    "thesis_outline_json": "docs/writing/thesis_outline.json",
+    "thesis_outline_md": "docs/writing/thesis_outline.md",
+    "literature_pack_json": "docs/writing/literature_pack.json",
+    "literature_pack_md": "docs/writing/literature_pack.md",
+    "reference_registry_json": "docs/writing/reference_registry.json",
+    "citation_audit_md": "docs/writing/citation_audit.md",
+    "research_dir": "docs/writing/research",
+    "research_index_json": "docs/writing/research_index.json",
+    "research_index_md": "docs/writing/research_index.md",
+    "chapter_queue_json": "docs/writing/chapter_queue.json",
+    "chapter_packets_dir": "docs/writing/chapter_packets",
+    "chapter_briefs_dir": "docs/writing/chapter_briefs",
+    "review_dir": "docs/writing/review",
+    "local_skill_path": "workflow/skills/academic-paper-crafter/SKILL.md",
+    "resume_skill_path": "workflow/skills/thesis-workflow-resume/SKILL.md",
+    "orchestrator_skill_path": "workflow/skills/thesis-workflow-orchestrator/SKILL.md",
+    "research_skill_path": "workflow/skills/paper-research-agent/SKILL.md",
+    "paper_reader_skill_path": "workflow/skills/paper-reader/SKILL.md"
+  },
+  "scaffold": {
+    "chapter_template_profile": "blockchain-fullstack"
+  },
+  "build": {
+    "input_dir": "polished_v3",
+    "diagram_dir": "docs/images",
+    "output_dir": "word_output",
+    "output_docx": "blockchain_supply_traceability_thesis.docx",
+    "figure_log": "figure_insert_log.csv",
+    "processed_image_dir": "processed_images",
+    "reference_file": "REFERENCES.md",
+    "abstract_cn_file": "00-摘要.md",
+    "abstract_en_file": "00-Abstract.md",
+    "chapter_order": [
+      "01-绪论.md",
+      "02-系统开发工具及技术介绍.md",
+      "03-需求分析.md",
+      "04-系统设计.md",
+      "05-系统实现.md",
+      "06-系统测试.md",
+      "07-结论与展望.md",
+      "08-致谢.md",
+      "REFERENCES.md"
+    ]
+  },
+  "document_format": {
+    "profile": "legacy",
+    "code_blocks": {
+      "render_mode": "image",
+      "text_style": "plain-paper"
+    }
+  },
+  "postprocess": {
+    "final_dir": "final",
+    "output_docx": "blockchain_supply_traceability_thesis_windows_final.docx",
+    "figure_log": "figure_insert_log_final.csv",
+    "windows_bridge": {
+      "enabled": true,
+      "powershell_exe": "powershell.exe",
+      "python_launcher": "py"
+    }
+  },
+  "defaults": {
+    "keywords_cn": "区块链；供应链管理；追溯系统；系统设计；系统实现",
+    "keywords_en": "blockchain; supply chain management; traceability system; system design; system implementation"
+  },
+  "image_generation": {
+    "enabled": false,
+    "provider": "zetatechs-gemini",
+    "base_url": "https://api.zetatechs.com",
+    "api_key_env": "NEWAPI_API_KEY",
+    "default_model": "gemini-3.1-flash-image-preview",
+    "default_quality": "high",
+    "default_size": "1536x1024",
+    "response_format": "b64_json",
+    "gemini_image_size": "1K",
+    "gemini_response_modalities": [
+      "IMAGE",
+      "TEXT"
+    ],
+    "timeout_sec": 120,
+    "output_dir": "docs/images/generated_ai",
+    "auto_generate_on_prepare_figures": false
+  },
+  "reference_extraction": {
+    "enabled": false,
+    "provider": "zetatechs-gemini",
+    "base_url": "https://api.zetatechs.com",
+    "api_key_env": "NEWAPI_API_KEY",
+    "default_model": "gemini-3.1-flash-image-preview",
+    "timeout_sec": 180,
+    "output_dir": "docs/images/reference_guides"
+  },
+  "ai_figure_specs": {
+    "4.1": {
+      "enabled": false,
+      "caption": "图4.1 系统总体架构图",
+      "chapter": "04-系统设计.md",
+      "intent": "生成白底黑线的传统论文风总体架构图，展示终端、服务层、链上组件与数据库之间的关系。",
+      "diagram_type": "architecture",
+      "style_notes": "仅在需要替换默认确定性架构图时启用；保持二维、白底、黑线、无图题。",
+      "override_builtin": true,
+      "reference_guides": [
+        "traditional-architecture-guide"
+      ],
+      "reference_images": [
+        {
+          "path": "docs/images/reference_guides_src/architecture/approved-example.png",
+          "role": "layout-reference",
+          "note": "只参考分层布局和线框风格，不复用旧图中的标题与装饰。"
+        }
+      ]
+    }
+  },
+  "reference_guide_specs": {
+    "traditional-architecture-guide": {
+      "enabled": false,
+      "guide_type": "architecture",
+      "description": "示例：从已验收样图和说明文档中提炼传统论文架构图画法。",
+      "model": "gemini-3.1-flash-image-preview",
+      "sources": [
+        {
+          "kind": "markdown",
+          "path": "docs/images/reference_guides_src/architecture/README.md",
+          "role": "text-spec"
+        },
+        {
+          "kind": "image",
+          "path": "docs/images/reference_guides_src/architecture/approved-example.png",
+          "role": "layout-style",
+          "note": "先把已验收样图冻结到 workspace 内，再作为 guide 输入。"
+        }
+      ],
+      "extract_focus": [
+        "分层结构",
+        "模块框排布",
+        "连线约束",
+        "禁止项"
+      ]
+    }
+  },
+  "plantuml_figure_specs": {
+    "3.2": {
+      "enabled": false,
+      "caption": "图3.2 业务用例图",
+      "source_path": "docs/figure_specs/use-case.puml",
+      "output_name": "generated/fig3-2-use-case-plantuml.png",
+      "override_builtin": true
+    }
+  },
+  "er_figure_specs": {
+    "4.2": {
+      "enabled": false,
+      "caption": "图4.2 数据库E-R图",
+      "source_path": "docs/figure_specs/domain-model.dbdia",
+      "output_name": "generated/fig4-2-domain-er.png"
+    }
+  },
+  "figure_map": {},
+  "metadata": {
+    "project_root": "/abs/path/to/your/project",
+    "title": "基于区块链的供应链追溯系统设计与实现",
+    "discipline": "计算机类",
+    "chain_platform": "fisco"
+  }
+}

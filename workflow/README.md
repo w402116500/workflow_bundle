@@ -17,6 +17,8 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - [THESIS_WORKFLOW.md](THESIS_WORKFLOW.md)：标准阶段说明。
 - [CHAPTER_EXECUTION.md](CHAPTER_EXECUTION.md)：逐章写作执行协议。
 - [WORKSPACE_SPEC.md](WORKSPACE_SPEC.md)：标准工作区与配置接口。
+- [WORKFLOW_CONFIG_EXAMPLE.md](WORKFLOW_CONFIG_EXAMPLE.md)：从初始化到发布的配置总览，以及 canonical 示例配置如何使用。
+- [WORKSPACE_CONFIG_FIELD_REFERENCE.md](WORKSPACE_CONFIG_FIELD_REFERENCE.md)：`workspace.json` 字段逐项说明，解释每个字段的用途、读取方和是否建议修改。
 - [references/command-map.md](references/command-map.md)：命令清单。
 - [11-versioning-and-release.md](11-versioning-and-release.md)：正式版本号、tag 与发版规则。
 - [09-testing-and-regression.md](09-testing-and-regression.md)：workflow 自测与回归说明。
@@ -64,7 +66,7 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `prepare-chapter` 会为每章生成资产合同，显式要求图题、表题、附录项或占位，不允许自然退化为纯文字章节
 - `literature` 会继续生成 `literature_pack/reference_registry`，并额外生成 `docs/writing/research/` 侧车调研包
 - `finalize-chapter` 之后会自动刷新 `docs/writing/citation_audit.md`，把全文引用按首次出现顺序重排，并对重复引用、单句多引用给出告警
-- `prepare-ai-figures` 会读取 `image_generation` 与 `ai_figure_specs`，把 AI 图片显式生成到 `docs/images/generated_ai/`，并同步更新 `workspace.json.figure_map`
+- `prepare-ai-figures` 会读取 `image_generation` 与 `ai_figure_specs`，把 AI 图片显式生成到 `docs/images/generated_ai/`，并刷新 `prompt_manifest` / prepare summary；它不再直接写 `workspace.json.figure_map`
 - `prepare-reference-guides` 会读取 `reference_extraction` 与 `reference_guide_specs`，把教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
 - 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类 AI 技术图，推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，使用 Gemini Generate Content 接口与 `gemini-3.1-flash-image-preview`；如需继续走 OpenAI Image 兼容链，可把 provider 改为 `zetatechs` 或 `zetatechs-openai-image`
@@ -74,8 +76,9 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `prepare-ai-figures` 生成的 PNG 只应包含图主体，不能在图内重复写图号、图题、章节标题、页眉页脚或 `Fig.` / `Figure`；论文中的题注仍由正文 Markdown / DOCX 排版层负责
 - `prepare-ai-figures` 默认不属于自动发布链路；如果某个内置图号设置了 `override_builtin=true`，则 `release-preflight` 会要求该 AI PNG 已经提前准备好
 - 如果图号声明了 `reference_guides`，但 guide JSON 缺失或过期，则 `prepare-ai-figures` 与 `release-preflight` 会直接失败，要求先重新执行 `prepare-reference-guides`
+- AI PNG 准备完成后，仍需再执行一次 `prepare-figures`，由它统一解析确定性图件与 AI override，并回写最终 `figure_map`
 - AI 图号允许按单图回退：如果某张图遇到额度不足、结果质量不稳定或不适合 AI 生成，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures`，让 `figure_map` 对该图号回到确定性生成资源
-- `prepare-figures` 会从项目原始文档和当前第 5 章结构中生成项目专属图资源，写入 `docs/images/generated/`，并同步更新 `workspace.json.figure_map`
+- `prepare-figures` 会从项目原始文档和当前第 5 章结构中生成项目专属图资源，写入 `docs/images/generated/`，并作为唯一正式出口回写 `workspace.json.figure_map`
 - `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重新请求 Mermaid 渲染
 - `VERSION` 是当前 bundle 的正式版本单一真源；`python3 workflow_bundle/tools/cli.py version` 可查询版本号、建议 tag、tag 是否已存在、当前 commit 和 dirty 状态
 - `prepare-figures` 额外支持 `plantuml_figure_specs`：可按图号显式声明某张流程图、用例图或其他 UML 图走本地 `PlantUML` 源驱动渲染，而不是继续依赖临时位图
@@ -175,6 +178,7 @@ Linux 下也可以显式使用：
 新项目模板：
 
 - [templates/workspace-config.template.json](templates/workspace-config.template.json)
+- [configs/examples/workspace-generic-blockchain.example.json](configs/examples/workspace-generic-blockchain.example.json)
 - [templates/project-manifest.template.json](templates/project-manifest.template.json)
 
 本仓库还提供一个最小 Fabric 样本，用于验证 Hyperledger Fabric 分支：

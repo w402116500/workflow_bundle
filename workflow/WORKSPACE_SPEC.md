@@ -10,6 +10,8 @@
 
 `workspace config` 描述一个论文工作区的构建入口与正文输出设置，建议字段如下：
 
+如果你要看完整示例配置，读 [WORKFLOW_CONFIG_EXAMPLE.md](WORKFLOW_CONFIG_EXAMPLE.md)；如果你要逐项确认每个字段“是什么意思、谁会读、通常要不要改”，读 [WORKSPACE_CONFIG_FIELD_REFERENCE.md](WORKSPACE_CONFIG_FIELD_REFERENCE.md)。
+
 ```json
 {
   "workspace_name": "example",
@@ -33,7 +35,8 @@
     "handoff_json": "docs/workflow/handoff.json",
     "handoff_md": "docs/workflow/handoff.md",
     "execution_log_md": "docs/workflow/execution_log.md",
-    "workspace_lock_json": "docs/workflow/workspace.lock.json"
+    "workspace_lock_json": "docs/workflow/workspace.lock.json",
+    "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json"
   },
   "writing": {
     "project_profile_json": "docs/writing/project_profile.json",
@@ -121,6 +124,8 @@
 
 说明：
 
+- 真实项目优先通过 `intake` 生成独立 workspace，再编辑其中的 `workflow/configs/workspace.json`。
+- `workflow/templates/workspace-config.template.json` 用于查看最小骨架，`workflow/configs/examples/workspace-generic-blockchain.example.json` 用于查看完整推荐形状。
 - `workflow/configs/current_workspace.json` 与 `workflow/configs/current_project_manifest.json` 仅保留为 bundle 示例实例；真实项目应通过 `intake` 生成独立 workspace，并使用该 workspace 下的 `workflow/configs/workspace.json` 与 `project_manifest.json`。
 - 对示例配置或 `workspace_root` 仍落在 `workflow_bundle/` 仓库内的配置，正式 CLI 的变更型命令会直接阻断，避免把项目化修改写回公共 bundle。
 - 大章节框架固定，当前默认为摘要、绪论、技术介绍、需求分析、系统设计、系统实现、系统测试、结论与展望、致谢、参考文献。
@@ -165,6 +170,7 @@
   `reference_guides` 用于声明当前图号要消费哪些已抽取好的 guide；如果声明了 guide 但 guide JSON 不存在或相对当前 guide spec 已过期，`prepare-ai-figures` 会直接失败。
   当前推荐优先对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类 AI 技术图启用 `reference_guides`；`er` 图通常继续走 `er_figure_specs + dbdia-er` 的确定性链路。
   AI 图默认应只生成图主体本身，不在 PNG 内嵌图号、图题、章节名、页眉页脚或 `Fig.` / `Figure`。论文题注由正文和导出流程统一插入。
+  `prepare-ai-figures` 只负责生成 AI PNG、prompt manifest 与 prepare summary；最终 `figure_map` 一律由后续 `prepare-figures` 统一解析并回写。
   `enabled=false` 可用于按图号关闭 AI 覆盖并回退到 `prepare-figures` 的确定性生成结果，适合额度不足、质量不稳或该图不适合 AI 生成的场景。
 - `plantuml_figure_specs` 用于按图号显式声明哪些流程图、用例图或 UML 图走本地 `PlantUML`。该字段是**输入配置**，适合需要传统正式图法、且希望保留可重复生成源码的项目。
   常用字段包括：

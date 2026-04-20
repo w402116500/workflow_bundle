@@ -2,6 +2,9 @@
 
 ## 标准入口
 
+- 首次理解或手工补配 workspace config 时，先读：
+  - `workflow/WORKFLOW_CONFIG_EXAMPLE.md`
+  - `workflow/configs/examples/workspace-generic-blockchain.example.json`
 - 冷启动推荐顺序
   - `python3 workflow_bundle/tools/cli.py resume --config <workspace.json>`
   - 若输出 `workflow_signature_status: drifted`：`python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
@@ -104,6 +107,7 @@
 ## 默认配置
 
 - 当前活动工作区指针：`workflow_bundle/workflow/configs/active_workspace.json`
+- canonical workspace 示例：`workflow/configs/examples/workspace-generic-blockchain.example.json`
 - 示例工作区配置：`workflow/configs/current_workspace.json`（仅示例，不再作为当前项目默认值）
 - 项目清单：`workflow/configs/current_project_manifest.json`
 - 若配置仍指向 bundle 示例或 `workspace_root` 位于 `workflow_bundle/` 仓库内，`extract`、`scaffold`、`prepare-writing`、`prepare-figures` 等变更型命令会直接阻断

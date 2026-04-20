@@ -5,6 +5,10 @@
   "materials": {
     "material_pack_json": "docs/materials/material_pack.json",
     "material_pack_md": "docs/materials/material_pack.md",
+    "code_evidence_pack_json": "docs/materials/code_evidence_pack.json",
+    "code_evidence_pack_md": "docs/materials/code_evidence_pack.md",
+    "code_snippets_dir": "docs/materials/code_snippets",
+    "code_screenshots_dir": "docs/materials/code_screenshots",
     "source_inventory_md": "docs/materials/source_inventory.md",
     "missing_items_md": "docs/materials/missing_items.md",
     "intake_report_md": "docs/materials/intake_report.md"
@@ -16,7 +20,8 @@
     "handoff_json": "docs/workflow/handoff.json",
     "handoff_md": "docs/workflow/handoff.md",
     "execution_log_md": "docs/workflow/execution_log.md",
-    "workspace_lock_json": "docs/workflow/workspace.lock.json"
+    "workspace_lock_json": "docs/workflow/workspace.lock.json",
+    "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json"
   },
   "writing": {
     "project_profile_json": "docs/writing/project_profile.json",
