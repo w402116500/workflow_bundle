@@ -14,7 +14,7 @@ from typing import Any
 import cairosvg
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from core.ai_image_generation import ai_override_blocking_entries, ai_override_map
+from core.ai_image_generation import ai_override_blocking_entries, resolved_ai_figure_entries
 from core.page_screenshot_assets import stage_chapter5_test_screenshots
 from core.project_common import load_workspace_context, make_relative, material_output_paths, read_json, read_text_safe, write_json, writing_output_paths
 
@@ -66,6 +66,21 @@ class FigureSpec:
     renderer: str = "mermaid"
     source_paths: tuple[Path, ...] = ()
     override_builtin: bool = True
+
+
+@dataclass(frozen=True)
+class ResolvedFigureEntry:
+    figure_no: str
+    caption: str
+    path: str
+    output_path: Path
+    renderer: str
+    spec_hash: str
+    status: str
+    source_kind: str
+    ready: bool
+    blocking_reason: str = ""
+    spec: FigureSpec | None = None
 
 
 def _iter_manifest_documents(manifest: dict[str, Any]) -> list[Path]:
@@ -1829,6 +1844,50 @@ def _has_required_sidecars(spec: FigureSpec, workspace_root: Path) -> bool:
     return all(path.exists() for path in paths)
 
 
+def _resolved_entry_from_spec(
+    spec: FigureSpec,
+    config: dict[str, Any],
+    manifest: dict[str, Any],
+    workspace_root: Path,
+) -> ResolvedFigureEntry:
+    output_dir = workspace_root / config.get("build", {}).get("diagram_dir", "docs/images")
+    output_path = output_dir / spec.output_name
+    ready = output_path.exists() and _has_required_sidecars(spec, workspace_root)
+    if spec.renderer not in {"dbdia-er", "plantuml"} and output_path.exists():
+        ready = True
+    return ResolvedFigureEntry(
+        figure_no=spec.figure_no,
+        caption=spec.caption,
+        path=make_relative(output_path, workspace_root),
+        output_path=output_path,
+        renderer=spec.renderer,
+        spec_hash=_figure_spec_hash(spec, config, manifest, workspace_root),
+        status="ready" if ready else "needs-render",
+        source_kind="deterministic",
+        ready=ready,
+        spec=spec,
+    )
+
+
+def _resolved_entry_from_ai(raw: dict[str, Any]) -> ResolvedFigureEntry:
+    ready = bool(raw.get("ready"))
+    blocking_reason = str(raw.get("blocking_reason", "") or "")
+    is_builtin_override = bool(raw.get("builtin_override"))
+    return ResolvedFigureEntry(
+        figure_no=str(raw.get("figure_no") or ""),
+        caption=str(raw.get("caption") or ""),
+        path=str(raw.get("path") or ""),
+        output_path=Path(raw["output_path"]),
+        renderer=str(raw.get("renderer") or "ai-image"),
+        spec_hash=str(raw.get("spec_hash") or ""),
+        status="preserved-ai" if ready and is_builtin_override else ("ready-ai" if ready else "blocked-ai"),
+        source_kind="ai-image",
+        ready=ready,
+        blocking_reason=blocking_reason,
+        spec=None,
+    )
+
+
 def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_root: Path) -> list[FigureSpec]:
     docs = _iter_manifest_documents(manifest)
     overview_doc = _pick_doc_by_keyword(docs, "总体项目文档")
@@ -1924,6 +1983,42 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
     return _merge_explicit_specs(merged, explicit_plantuml_specs)
 
 
+def resolve_final_figure_entries(
+    config: dict[str, Any],
+    manifest: dict[str, Any],
+    workspace_root: Path,
+) -> list[ResolvedFigureEntry]:
+    specs = _build_specs(config, manifest, workspace_root)
+    ai_entries = resolved_ai_figure_entries(config, workspace_root)
+    resolved: list[ResolvedFigureEntry] = []
+    covered_numbers: set[str] = set()
+
+    for spec in specs:
+        ai_entry = ai_entries.get(spec.figure_no)
+        if ai_entry and ai_entry.get("builtin_override"):
+            resolved.append(_resolved_entry_from_ai(ai_entry))
+            covered_numbers.add(spec.figure_no)
+            continue
+        resolved.append(_resolved_entry_from_spec(spec, config, manifest, workspace_root))
+        covered_numbers.add(spec.figure_no)
+
+    for figure_no in sorted(ai_entries):
+        if figure_no in covered_numbers:
+            continue
+        resolved.append(_resolved_entry_from_ai(ai_entries[figure_no]))
+        covered_numbers.add(figure_no)
+
+    return resolved
+
+
+def resolved_figure_map(
+    config: dict[str, Any],
+    manifest: dict[str, Any],
+    workspace_root: Path,
+) -> dict[str, ResolvedFigureEntry]:
+    return {entry.figure_no: entry for entry in resolve_final_figure_entries(config, manifest, workspace_root)}
+
+
 def _figure_spec_hash(spec: FigureSpec, config: dict[str, Any], manifest: dict[str, Any], workspace_root: Path) -> str:
     payload: dict[str, Any] = {
         "figure_no": spec.figure_no,
@@ -1975,6 +2070,74 @@ def _now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def _dbdia_runtime_issue_messages() -> list[str]:
+    issues: list[str] = []
+    if not DBDIA_SOURCE_ROOT.exists():
+        issues.append(f"dbdia vendor source is missing: {DBDIA_SOURCE_ROOT}")
+    if not DBDIA_ANTLR_RUNTIME_JAR.exists():
+        issues.append(f"antlr runtime jar is missing: {DBDIA_ANTLR_RUNTIME_JAR}")
+    if not GRAPHVIZ_RENDER_SCRIPT.exists():
+        issues.append(f"graphviz render script is missing: {GRAPHVIZ_RENDER_SCRIPT}")
+    lockfile = GRAPHVIZ_WASM_VENDOR_ROOT / "package-lock.json"
+    if not lockfile.exists():
+        issues.append(f"graphviz wasm lockfile is missing: {lockfile}")
+    try:
+        _resolve_java_tool("java")
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    try:
+        _resolve_java_tool("javac")
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    if not shutil.which("node"):
+        issues.append("node is required to run the local Graphviz WASM renderer")
+    if not shutil.which("npm"):
+        issues.append("npm is required to install the local Graphviz WASM renderer")
+    return issues
+
+
+def _plantuml_runtime_issue_messages() -> list[str]:
+    issues: list[str] = []
+    try:
+        _resolve_plantuml_jar()
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    try:
+        _resolve_java_runtime(min_major=11)
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    return issues
+
+
+def figure_runtime_blocking_entries(
+    config: dict[str, Any],
+    manifest: dict[str, Any],
+    workspace_root: Path,
+) -> list[dict[str, str]]:
+    entries: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for spec in _build_specs(config, manifest, workspace_root):
+        messages: list[str] = []
+        if spec.renderer == "dbdia-er":
+            messages = _dbdia_runtime_issue_messages()
+        elif spec.renderer == "plantuml":
+            messages = _plantuml_runtime_issue_messages()
+        for message in messages:
+            key = (spec.renderer, message)
+            if key in seen:
+                continue
+            seen.add(key)
+            entries.append(
+                {
+                    "figure_no": spec.figure_no,
+                    "caption": spec.caption,
+                    "renderer": spec.renderer,
+                    "message": message,
+                }
+            )
+    return entries
+
+
 def _load_chapter5_packet_assets(workspace_root: Path) -> list[dict[str, Any]]:
     packet_path = workspace_root / "docs" / "writing" / "chapter_packets" / "05-系统实现.json"
     if not packet_path.exists():
@@ -1995,37 +2158,46 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
         raise RuntimeError(f"missing AI override figure assets; run prepare-ai-figures first: {rendered}")
 
     diagram_dir = workspace_root / config.get("build", {}).get("diagram_dir", "docs/images")
-    specs = _build_specs(config, manifest, workspace_root)
-    if not specs:
+    resolved_entries = resolve_final_figure_entries(config, manifest, workspace_root)
+    if not resolved_entries:
         raise RuntimeError("no figure specs could be generated for this workspace")
 
     generated: list[dict[str, str]] = []
-    figure_map = dict(config.get("figure_map") or {})
-    overrides = ai_override_map(config, workspace_root)
-    for spec in specs:
-        output_path = diagram_dir / spec.output_name
-        spec_hash = _figure_spec_hash(spec, config, manifest, workspace_root)
-        existing_cfg = figure_map.get(spec.figure_no) if isinstance(figure_map.get(spec.figure_no), dict) else {}
-        relative_output_path = make_relative(output_path, workspace_root)
-        status = "rendered"
-
-        override = overrides.get(spec.figure_no)
-        if override:
-            figure_map[spec.figure_no] = {
-                "caption": override["caption"],
-                "path": override["path"],
-                "renderer": override["renderer"],
-                "spec_hash": override["spec_hash"],
+    existing_figure_map = dict(config.get("figure_map") or {})
+    figure_map: dict[str, dict[str, Any]] = {}
+    for entry in resolved_entries:
+        if entry.spec is None:
+            if not entry.ready:
+                raise RuntimeError(
+                    f"figure {entry.figure_no} requires prepared AI assets before prepare-figures can register it: "
+                    f"{entry.blocking_reason or entry.path}"
+                )
+            figure_map[entry.figure_no] = {
+                "caption": entry.caption,
+                "path": entry.path,
+                "renderer": entry.renderer,
+                "spec_hash": entry.spec_hash,
             }
             generated.append(
                 {
-                    "figure_no": spec.figure_no,
-                    "caption": override["caption"],
-                    "path": str(override["output_path"]),
-                    "status": "preserved-ai",
+                    "figure_no": entry.figure_no,
+                    "caption": entry.caption,
+                    "path": str(entry.output_path),
+                    "status": entry.status,
                 }
             )
             continue
+
+        spec = entry.spec
+        output_path = entry.output_path
+        spec_hash = entry.spec_hash
+        existing_cfg = (
+            existing_figure_map.get(spec.figure_no)
+            if isinstance(existing_figure_map.get(spec.figure_no), dict)
+            else {}
+        )
+        relative_output_path = entry.path
+        status = "rendered"
 
         if (
             output_path.exists()

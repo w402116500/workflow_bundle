@@ -82,7 +82,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `prepare-figures` 会在 `word_output/figure_prepare_summary.json` 中记录本次图生成/缓存命中状态
 - `prepare-figures` 支持通过 `er_figure_specs` 按图号显式启用 `dbdia-er`，用于把指定 E-R 图从本地 `.dbdia` 源稳定生成到 PNG；该配置是输入，`figure_map` 只是输出登记
 - 启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 写出 `.dbdia/.dot/.svg` 侧车文件；运行时依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次恢复需要 `java/javac` 与 `node/npm`
-- `prepare-ai-figures` 会把 `ai_figure_specs` 中声明的 AI 插图生成到本地 PNG，写入 `docs/images/generated_ai/`，并同步更新 `workspace.json.figure_map`
+- `prepare-ai-figures` 会把 `ai_figure_specs` 中声明的 AI 插图生成到本地 PNG，写入 `docs/images/generated_ai/`，但不会直接更新 `workspace.json.figure_map`
 - `prepare-reference-guides` 会把 `reference_guide_specs` 中声明的教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
 - 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类 AI 技术图，推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，并以 `gemini-3.1-flash-image-preview` 作为默认模型；如需继续走 OpenAI Image 兼容链，可把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`
@@ -90,6 +90,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `er` 图通常不纳入这轮 guide 驱动优化，继续优先走 `er_figure_specs + dbdia-er` 的确定性链路
 - `prepare-ai-figures` 生成的 PNG 不应内嵌图题、图号、章节标题、页眉页脚或 `Fig.` / `Figure`；这些题注应由论文正文与 DOCX 排版层统一插入
 - `prepare-ai-figures` 默认不在 `release-build` / `release-verify` 中自动联网执行；若某个内置图号被 AI 覆盖，则发布前检查会要求先显式准备对应 PNG
+- AI PNG 准备完成后，必须再执行一次 `prepare-figures`，由它统一决定最终 `figure_map` 中采用 AI override 还是确定性图件
 - 若图号声明了 `reference_guides`，但 guide JSON 不存在或已过期，应先重新执行 `prepare-reference-guides`
 - `release-verify` / `verify` 当前除引用锚点外，还会校验 DOCX 是否保留真实目录域、页脚页码域、`w:updateFields`、代码截图单倍行距媒体段落，以及正文中声明的图题是否实际进入最终 DOCX
 - 若单张 AI 图因额度不足或结果质量问题不再适合走联网生图，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures` 恢复该图号的确定性生成资源

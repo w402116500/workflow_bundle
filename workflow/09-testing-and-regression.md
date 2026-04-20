@@ -71,6 +71,7 @@
 固定断言：
 
 - `prepare-ai-figures --dry-run` 可以正确读取 `image_generation` 与 `ai_figure_specs`，并生成 `ai_figure_prepare_summary.json`
+- `prepare-ai-figures` 不应直接改写 `figure_map`；准备好 AI PNG 后，必须再执行一次 `prepare-figures` 才能把最终条目登记到 `figure_map`
 - 若某个内置图号在 `ai_figure_specs` 中声明了 `override_builtin=true`，但对应本地 PNG 尚未准备完成，`release-preflight` 必须直接失败，而不是静默回退到旧图
 - 当覆盖图已经准备完成时，后续 `prepare-figures` 必须保留 `figure_map` 中的 AI 条目，而不是重新覆盖为内置渲染结果
 - 抽查 AI PNG 时，图内不应出现图号、图题、章节标题、页眉页脚、`Fig.` / `Figure`、边缘竖排标签或其他非图主体装饰文字
@@ -91,8 +92,10 @@
 固定断言：
 
 - `prepare-figures` 能在干净运行时自动恢复 `vendor/dbdia/build/` 与 `vendor/graphviz_wasm/node_modules/`
+- 若某个 vendored 图形运行时缺失，`check-workspace` / `release-preflight` 必须先给出明确的 runtime blocker，而不是让 `selftest` 以泛化的“prepare-figures failed”结束
 - 对显式声明为 `graphviz-dot` 或 `dbdia-er` 的图号，`figure_map.<fig>.renderer` 必须回写为对应渲染器
 - 对已启用的 `er_figure_specs.<fig>`，对应的 `docs/images/generated_src/<stem>.dbdia/.dot/.svg` 必须存在
+- 删除某个确定性图号的旧 `figure_map` 条目后，`check-workspace` 仍应能基于当前 spec 解析最终图路径，而不是误报 `no mapped figure asset is present`
 - 发布链不能把显式声明的确定性图件静默回退为 Mermaid 或手绘 fallback 结果
 - 若本轮仅整理 E-R 正式链路，`selftest` 不应再因为未执行与本轮无关的旧样例准备步骤而失败
 

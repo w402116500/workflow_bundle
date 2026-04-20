@@ -13,9 +13,10 @@ from typing import Any
 
 from PIL import Image
 
+from core.ai_image_generation import ai_figure_output_paths
 from core.bundle_version import bundle_version_info
 from core.build_final_thesis_docx import resolve_output_docx_path
-from core.figure_assets import _build_generic_er_dsl
+from core.figure_assets import _build_generic_er_dsl, figure_runtime_blocking_entries
 from core.project_common import load_workspace_context, read_json, write_json
 from core.runtime_state import ACTIVE_WORKSPACE_POINTER_PATH
 
@@ -468,10 +469,54 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
         }
         write_json(config_path, fixture_config)
 
+        fixture_ctx = load_workspace_context(config_path)
+        runtime_entries = figure_runtime_blocking_entries(
+            fixture_ctx["config"],
+            fixture_ctx["manifest"],
+            fixture_ctx["workspace_root"],
+        )
+        blocked_renderers = {str(entry.get("renderer") or "").strip() for entry in runtime_entries if entry.get("renderer")}
+        if runtime_entries:
+            runtime_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
+            runtime_check_result, runtime_check_stdout, _ = _run_command(
+                runtime_check_cmd,
+                "04a-check-workspace-figure-runtime",
+                logs_dir,
+            )
+            stage["commands"].append(runtime_check_result)
+            for label, ok, actual in (
+                ("fixture_figure_runtime_blocking_status", runtime_check_result["returncode"] != 0, runtime_check_result["returncode"]),
+                (
+                    "fixture_figure_runtime_blocking_section",
+                    "Blocking figure runtime issues:" in runtime_check_stdout,
+                    "Blocking figure runtime issues:" in runtime_check_stdout,
+                ),
+            ):
+                assertion = {"label": label, "ok": ok, "actual": actual}
+                stage["assertions"].append(assertion)
+                _require(assertion["ok"], "fixture figure runtime blockers were not surfaced by check-workspace")
+
+            for entry in runtime_entries:
+                expected_token = f"图{entry['figure_no']} [{entry['renderer']}]"
+                assertion = {
+                    "label": f"fixture_figure_runtime_blocking_entry:{entry['figure_no']}",
+                    "ok": expected_token in runtime_check_stdout and str(entry["message"]) in runtime_check_stdout,
+                    "actual": runtime_check_stdout,
+                }
+                stage["assertions"].append(assertion)
+                _require(assertion["ok"], f"fixture figure runtime blocker was not reported for {entry['figure_no']}")
+
+            runnable_fixture_config = read_json(config_path)
+            if "dbdia-er" in blocked_renderers:
+                runnable_fixture_config["er_figure_specs"]["4.2"]["enabled"] = False
+            if "plantuml" in blocked_renderers:
+                runnable_fixture_config["plantuml_figure_specs"]["3.2"]["enabled"] = False
+            write_json(config_path, runnable_fixture_config)
+
         prepare_figures_cmd = [sys.executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
         prepare_figures_result, _, _ = _run_command(prepare_figures_cmd, "05-prepare-figures", logs_dir)
         stage["commands"].append(prepare_figures_result)
-        _require(prepare_figures_result["returncode"] == 0, "fixture prepare-figures failed for generic er selftest")
+        _require(prepare_figures_result["returncode"] == 0, "fixture prepare-figures failed after filtering runtime-blocked figure specs")
 
         generic_er_dsl = _build_generic_er_dsl(SELFTEST_GENERIC_ER_TABLE_DETAILS, [])
         generic_relation_names = re.findall(r"<\s*([^>]+)\s*>", generic_er_dsl)
@@ -488,96 +533,114 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             _require(assertion["ok"], "fixture generic er fallback emitted duplicate relationship identifiers")
 
         refreshed_fixture_config = read_json(config_path)
-        figure_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.2", {})
-        assertion = {
-            "label": "fixture_generic_er_renderer",
-            "ok": str(figure_cfg.get("renderer") or "") == "dbdia-er",
-            "actual": str(figure_cfg.get("renderer") or ""),
-        }
-        stage["assertions"].append(assertion)
-        _require(assertion["ok"], "fixture generic er spec did not render with dbdia-er")
-
-        generated_er_path = fixture_workspace / str(figure_cfg.get("path") or "")
-        assertion = {
-            "label": "fixture_generic_er_output_exists",
-            "ok": generated_er_path.exists(),
-            "path": str(generated_er_path),
-        }
-        stage["assertions"].append(assertion)
-        _require(assertion["ok"], f"fixture generic er output missing: {generated_er_path}")
-
-        stale_placeholder_size = (64, 64)
-        Image.new("RGB", stale_placeholder_size, (255, 255, 255)).save(generated_er_path)
-        stale_renderer_cfg = read_json(config_path)
-        stale_renderer_map = dict(stale_renderer_cfg.get("figure_map") or {})
-        stale_renderer_entry = dict(stale_renderer_map.get("4.2") or {})
-        stale_renderer_entry["spec_hash"] = "legacy-stale-er-output"
-        stale_renderer_map["4.2"] = stale_renderer_entry
-        stale_renderer_cfg["figure_map"] = stale_renderer_map
-        write_json(config_path, stale_renderer_cfg)
-
-        rerender_er_cmd = [sys.executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
-        rerender_er_result, rerender_er_stdout, _ = _run_command(
-            rerender_er_cmd,
-            "05a-prepare-figures-er-rerender-negative-adopt",
-            logs_dir,
-        )
-        stage["commands"].append(rerender_er_result)
-        _require(rerender_er_result["returncode"] == 0, "fixture prepare-figures failed during dbdia-er rerender regression")
-
-        with Image.open(generated_er_path) as rerendered_image:
-            rerendered_size = rerendered_image.size
-        for label, ok, actual in (
-            ("fixture_generic_er_rerender_status", "4.2 [rendered]" in rerender_er_stdout, rerender_er_stdout),
-            ("fixture_generic_er_rerender_not_placeholder", rerendered_size != stale_placeholder_size, rerendered_size),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture dbdia-er stale output regression did not force rerender as expected")
-
         generated_src_dir = fixture_workspace / "docs" / "images" / "generated_src"
-        stem = Path(_default_er_output_name("4.2")).stem
-        for filename in (f"{stem}.dbdia", f"{stem}.dot", f"{stem}.svg"):
-            path = generated_src_dir / filename
+        if "dbdia-er" not in blocked_renderers:
+            figure_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.2", {})
             assertion = {
-                "label": f"fixture_generic_er_sidecar:{filename}",
-                "ok": path.exists(),
-                "path": str(path),
+                "label": "fixture_generic_er_renderer",
+                "ok": str(figure_cfg.get("renderer") or "") == "dbdia-er",
+                "actual": str(figure_cfg.get("renderer") or ""),
             }
             stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"fixture generic er sidecar missing: {path}")
+            _require(assertion["ok"], "fixture generic er spec did not render with dbdia-er")
+
+            generated_er_path = fixture_workspace / str(figure_cfg.get("path") or "")
+            assertion = {
+                "label": "fixture_generic_er_output_exists",
+                "ok": generated_er_path.exists(),
+                "path": str(generated_er_path),
+            }
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], f"fixture generic er output missing: {generated_er_path}")
+
+            stale_placeholder_size = (64, 64)
+            Image.new("RGB", stale_placeholder_size, (255, 255, 255)).save(generated_er_path)
+            stale_renderer_cfg = read_json(config_path)
+            stale_renderer_map = dict(stale_renderer_cfg.get("figure_map") or {})
+            stale_renderer_entry = dict(stale_renderer_map.get("4.2") or {})
+            stale_renderer_entry["spec_hash"] = "legacy-stale-er-output"
+            stale_renderer_map["4.2"] = stale_renderer_entry
+            stale_renderer_cfg["figure_map"] = stale_renderer_map
+            write_json(config_path, stale_renderer_cfg)
+
+            rerender_er_cmd = [sys.executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
+            rerender_er_result, rerender_er_stdout, _ = _run_command(
+                rerender_er_cmd,
+                "05a-prepare-figures-er-rerender-negative-adopt",
+                logs_dir,
+            )
+            stage["commands"].append(rerender_er_result)
+            _require(rerender_er_result["returncode"] == 0, "fixture prepare-figures failed during dbdia-er rerender regression")
+
+            with Image.open(generated_er_path) as rerendered_image:
+                rerendered_size = rerendered_image.size
+            for label, ok, actual in (
+                ("fixture_generic_er_rerender_status", "4.2 [rendered]" in rerender_er_stdout, rerender_er_stdout),
+                ("fixture_generic_er_rerender_not_placeholder", rerendered_size != stale_placeholder_size, rerendered_size),
+            ):
+                assertion = {"label": label, "ok": ok, "actual": actual}
+                stage["assertions"].append(assertion)
+                _require(assertion["ok"], "fixture dbdia-er stale output regression did not force rerender as expected")
+
+            stem = Path(_default_er_output_name("4.2")).stem
+            for filename in (f"{stem}.dbdia", f"{stem}.dot", f"{stem}.svg"):
+                path = generated_src_dir / filename
+                assertion = {
+                    "label": f"fixture_generic_er_sidecar:{filename}",
+                    "ok": path.exists(),
+                    "path": str(path),
+                }
+                stage["assertions"].append(assertion)
+                _require(assertion["ok"], f"fixture generic er sidecar missing: {path}")
+        else:
+            stage["assertions"].append(
+                {
+                    "label": "fixture_generic_er_runtime_blocked",
+                    "ok": True,
+                    "actual": sorted(blocked_renderers),
+                }
+            )
 
         refreshed_fixture_config = read_json(config_path)
-        plantuml_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("3.2", {})
-        assertion = {
-            "label": "fixture_plantuml_renderer",
-            "ok": str(plantuml_cfg.get("renderer") or "") == "plantuml",
-            "actual": str(plantuml_cfg.get("renderer") or ""),
-        }
-        stage["assertions"].append(assertion)
-        _require(assertion["ok"], "fixture plantuml figure did not render with plantuml renderer")
-
-        generated_plantuml_path = fixture_workspace / str(plantuml_cfg.get("path") or "")
-        assertion = {
-            "label": "fixture_plantuml_output_exists",
-            "ok": generated_plantuml_path.exists(),
-            "path": str(generated_plantuml_path),
-        }
-        stage["assertions"].append(assertion)
-        _require(assertion["ok"], f"fixture plantuml output missing: {generated_plantuml_path}")
-
-        plantuml_stem = Path(
-            str((fixture_config.get("plantuml_figure_specs") or {}).get("3.2", {}).get("output_name") or _default_plantuml_output_name("3.2"))
-        ).stem
-        for filename in (f"{plantuml_stem}.puml", f"{plantuml_stem}.svg"):
-            path = generated_src_dir / filename
+        if "plantuml" not in blocked_renderers:
+            plantuml_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("3.2", {})
             assertion = {
-                "label": f"fixture_plantuml_sidecar:{filename}",
-                "ok": path.exists(),
-                "path": str(path),
+                "label": "fixture_plantuml_renderer",
+                "ok": str(plantuml_cfg.get("renderer") or "") == "plantuml",
+                "actual": str(plantuml_cfg.get("renderer") or ""),
             }
             stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"fixture plantuml sidecar missing: {path}")
+            _require(assertion["ok"], "fixture plantuml figure did not render with plantuml renderer")
+
+            generated_plantuml_path = fixture_workspace / str(plantuml_cfg.get("path") or "")
+            assertion = {
+                "label": "fixture_plantuml_output_exists",
+                "ok": generated_plantuml_path.exists(),
+                "path": str(generated_plantuml_path),
+            }
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], f"fixture plantuml output missing: {generated_plantuml_path}")
+
+            plantuml_stem = Path(
+                str((fixture_config.get("plantuml_figure_specs") or {}).get("3.2", {}).get("output_name") or _default_plantuml_output_name("3.2"))
+            ).stem
+            for filename in (f"{plantuml_stem}.puml", f"{plantuml_stem}.svg"):
+                path = generated_src_dir / filename
+                assertion = {
+                    "label": f"fixture_plantuml_sidecar:{filename}",
+                    "ok": path.exists(),
+                    "path": str(path),
+                }
+                stage["assertions"].append(assertion)
+                _require(assertion["ok"], f"fixture plantuml sidecar missing: {path}")
+        else:
+            stage["assertions"].append(
+                {
+                    "label": "fixture_plantuml_runtime_blocked",
+                    "ok": True,
+                    "actual": sorted(blocked_renderers),
+                }
+            )
 
         chapter4_path = fixture_workspace / "polished_v3" / "04-系统设计.md"
         chapter5_path = fixture_workspace / "polished_v3" / "05-系统实现.md"
@@ -646,7 +709,6 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             _require(assertion["ok"], "fixture figure integration blocking regression did not clear after marker insertion")
 
         missing_asset_cfg = read_json(config_path)
-        missing_asset_figure_cfg = dict((missing_asset_cfg.get("figure_map") or {}).get("4.2") or {})
         missing_asset_figure_map = dict(missing_asset_cfg.get("figure_map") or {})
         missing_asset_figure_map.pop("4.2", None)
         missing_asset_cfg["figure_map"] = missing_asset_figure_map
@@ -660,42 +722,16 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
         )
         stage["commands"].append(missing_asset_check_result)
         for label, ok, actual in (
-            ("fixture_figure_asset_missing_negative_status", missing_asset_check_result["returncode"] != 0, missing_asset_check_result["returncode"]),
-            ("fixture_figure_asset_missing_negative_figure_no", "图4.2" in missing_asset_check_stdout, "图4.2" in missing_asset_check_stdout),
+            ("fixture_figure_asset_mapless_resolved_status", missing_asset_check_result["returncode"] == 0, missing_asset_check_result["returncode"]),
             (
-                "fixture_figure_asset_missing_negative_reason",
-                "no mapped figure asset is present" in missing_asset_check_stdout,
-                "no mapped figure asset is present" in missing_asset_check_stdout,
+                "fixture_figure_asset_mapless_resolved_none",
+                "Blocking figure integration issues:\n  - none" in missing_asset_check_stdout,
+                "Blocking figure integration issues:\n  - none" in missing_asset_check_stdout,
             ),
         ):
             assertion = {"label": label, "ok": ok, "actual": actual}
             stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture missing mapped figure asset regression did not trigger as expected")
-
-        restored_missing_asset_cfg = read_json(config_path)
-        restored_missing_asset_figure_map = dict(restored_missing_asset_cfg.get("figure_map") or {})
-        restored_missing_asset_figure_map["4.2"] = missing_asset_figure_cfg
-        restored_missing_asset_cfg["figure_map"] = restored_missing_asset_figure_map
-        write_json(config_path, restored_missing_asset_cfg)
-
-        restored_missing_asset_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-        restored_missing_asset_check_result, restored_missing_asset_check_stdout, _ = _run_command(
-            restored_missing_asset_check_cmd,
-            "07b-check-workspace-figure-mapped-asset-missing-restored",
-            logs_dir,
-        )
-        stage["commands"].append(restored_missing_asset_check_result)
-        for label, ok, actual in (
-            ("fixture_figure_asset_missing_restored_status", restored_missing_asset_check_result["returncode"] == 0, restored_missing_asset_check_result["returncode"]),
-            (
-                "fixture_figure_asset_missing_restored_none",
-                "Blocking figure integration issues:\n  - none" in restored_missing_asset_check_stdout,
-                "Blocking figure integration issues:\n  - none" in restored_missing_asset_check_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture missing mapped figure asset regression did not clear after restore")
+            _require(assertion["ok"], "fixture deterministic figure resolution regressed when figure_map entry was removed")
 
         refreshed_after_positive = read_json(config_path)
         figure5_cfg = (refreshed_after_positive.get("figure_map") or {}).get("5.1", {})
@@ -1149,6 +1185,16 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             stage["assertions"].append(assertion)
             _require(assertion["ok"], "fixture AI reference-guide prompt manifest regression failed")
 
+        post_ai_prepare_config = read_json(config_path)
+        post_ai_prepare_figure_cfg = (post_ai_prepare_config.get("figure_map") or {}).get("5.1", {})
+        assertion = {
+            "label": "fixture_ai_prepare_does_not_write_figure_map",
+            "ok": str(post_ai_prepare_figure_cfg.get("renderer") or "") != "ai-image",
+            "actual": str(post_ai_prepare_figure_cfg.get("renderer") or ""),
+        }
+        stage["assertions"].append(assertion)
+        _require(assertion["ok"], "prepare-ai-figures should not be the final figure_map writer")
+
         ai_preflight_cmd = [sys.executable, str(cli_path), "release-preflight", "--config", str(config_path)]
         ai_preflight_result, ai_preflight_stdout, _ = _run_command(
             ai_preflight_cmd,
@@ -1172,6 +1218,49 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             assertion = {"label": label, "ok": ok, "actual": actual}
             stage["assertions"].append(assertion)
             _require(assertion["ok"], "fixture AI override blocking regression did not trigger as expected")
+
+        current_ai_config = read_json(config_path)
+        ai_output_rel, ai_output_path = ai_figure_output_paths(current_ai_config, fixture_workspace, "5.1")
+        ai_output_path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (640, 360), (255, 255, 255)).save(ai_output_path)
+
+        ai_register_cmd = [sys.executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
+        ai_register_result, _, _ = _run_command(
+            ai_register_cmd,
+            "14-prepare-figures-register-ai-override",
+            logs_dir,
+        )
+        stage["commands"].append(ai_register_result)
+        _require(ai_register_result["returncode"] == 0, "fixture prepare-figures failed while registering prepared AI override")
+
+        ai_registered_config = read_json(config_path)
+        ai_registered_figure_cfg = (ai_registered_config.get("figure_map") or {}).get("5.1", {})
+        for label, ok, actual in (
+            ("fixture_ai_registered_renderer", str(ai_registered_figure_cfg.get("renderer") or "") == "ai-image", ai_registered_figure_cfg),
+            ("fixture_ai_registered_path", str(ai_registered_figure_cfg.get("path") or "") == ai_output_rel, ai_registered_figure_cfg),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": actual}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "prepare-figures did not register the prepared AI override into figure_map")
+
+        ai_restored_preflight_cmd = [sys.executable, str(cli_path), "release-preflight", "--config", str(config_path)]
+        ai_restored_preflight_result, ai_restored_preflight_stdout, _ = _run_command(
+            ai_restored_preflight_cmd,
+            "15-release-preflight-ai-override-ready",
+            logs_dir,
+        )
+        stage["commands"].append(ai_restored_preflight_result)
+        for label, ok, actual in (
+            ("fixture_ai_preflight_ready_status", ai_restored_preflight_result["returncode"] == 0, ai_restored_preflight_result["returncode"]),
+            (
+                "fixture_ai_preflight_ready_none",
+                "Blocking AI figure override issues:\n  - none" in ai_restored_preflight_stdout,
+                "Blocking AI figure override issues:\n  - none" in ai_restored_preflight_stdout,
+            ),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": actual}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "prepared AI override did not clear release-preflight blocking state")
 
         brief_dir = fixture_workspace / "docs" / "writing" / "chapter_briefs"
         packet_dir = fixture_workspace / "docs" / "writing" / "chapter_packets"

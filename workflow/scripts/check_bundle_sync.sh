@@ -2,8 +2,18 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+BUNDLE_ROOT="$ROOT/workflow_bundle"
 source "$ROOT/workflow_bundle/workflow/scripts/root_compat_manifest.sh"
 STATUS=0
+
+if [[ -e "$BUNDLE_ROOT/.git" ]]; then
+    TOPLEVEL="$(git -C "$BUNDLE_ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
+    if [[ "$TOPLEVEL" == "$BUNDLE_ROOT" && ! -d "$ROOT/tools/core" ]]; then
+        echo "[INFO] standalone workflow_bundle checkout detected; skipping parent root compatibility mirror checks"
+        echo "[PASS] bundle sync check passed"
+        exit 0
+    fi
+fi
 
 check_wrapper_contains() {
     local relative_path="$1"

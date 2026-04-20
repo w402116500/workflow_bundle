@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from core.ai_image_generation import ai_override_blocking_entries
+from core.figure_assets import figure_runtime_blocking_entries, resolved_figure_map
 from core.project_common import load_workspace_context, read_json, read_text_safe, writing_output_paths
 from core.runtime_state import get_workspace_lock_status, workflow_signature_status, workspace_mutation_safety
 
@@ -233,6 +234,7 @@ def _chapter_has_required_figure_reference(
 
 def _figure_integration_blocking_entries(
     config: dict[str, Any],
+    manifest: dict[str, Any],
     workspace_root: Path,
     writing_paths: dict[str, Path],
 ) -> list[dict[str, str]]:
@@ -252,6 +254,7 @@ def _figure_integration_blocking_entries(
         "processed_images",
     )
     raw_figure_map = config.get("figure_map") or {}
+    final_figure_map = resolved_figure_map(config, manifest, workspace_root)
 
     blocking_entries: list[dict[str, str]] = []
 
@@ -272,8 +275,9 @@ def _figure_integration_blocking_entries(
             if not figure_no:
                 continue
 
+            resolved_entry = final_figure_map.get(figure_no)
             figure_cfg = raw_figure_map.get(figure_no)
-            if not isinstance(figure_cfg, dict):
+            if resolved_entry is None and not isinstance(figure_cfg, dict):
                 blocking_entries.append(
                     {
                         "chapter": str(chapter_name),
@@ -289,7 +293,15 @@ def _figure_integration_blocking_entries(
                 )
                 continue
 
-            raw_path = str(figure_cfg.get("path") or "").strip()
+            active_caption = title
+            raw_path = ""
+            if resolved_entry is not None:
+                active_caption = resolved_entry.caption or title
+                raw_path = resolved_entry.path
+            elif isinstance(figure_cfg, dict):
+                active_caption = str(figure_cfg.get("caption") or title).strip() or title
+                raw_path = str(figure_cfg.get("path") or "").strip()
+
             if not raw_path:
                 blocking_entries.append(
                     {
@@ -307,12 +319,28 @@ def _figure_integration_blocking_entries(
                 continue
 
             source_path = _resolve_workspace_member(workspace_root, raw_path, raw_path)
-            if not source_path.exists():
+            if resolved_entry is not None and resolved_entry.source_kind == "ai-image" and not resolved_entry.ready:
                 blocking_entries.append(
                     {
                         "chapter": str(chapter_name),
                         "figure_no": figure_no,
-                        "title": title,
+                        "title": active_caption,
+                        "section": str(asset.get("section") or ""),
+                        "figure_path": raw_path,
+                        "reference_kind": "",
+                        "mismatched_reference_path": "",
+                        "mismatched_reference_kind": "",
+                        "issue_type": "blocked-ai-figure-asset",
+                    }
+                )
+                continue
+
+            if not source_path.exists() and (resolved_entry is None or resolved_entry.source_kind == "ai-image"):
+                blocking_entries.append(
+                    {
+                        "chapter": str(chapter_name),
+                        "figure_no": figure_no,
+                        "title": active_caption,
                         "section": str(asset.get("section") or ""),
                         "figure_path": str(source_path),
                         "reference_kind": "",
@@ -565,7 +593,8 @@ def run_workspace_check(config_path: Path) -> dict[str, Any]:
     citation_sentence_entries: list[dict[str, Any]] = []
     workspace_mutation_blocking_entries: list[dict[str, str]] = []
     ai_figure_blocking_entries = ai_override_blocking_entries(cfg_path)
-    figure_integration_blocking_entries = _figure_integration_blocking_entries(config, workspace_root, writing_paths)
+    figure_runtime_entries = figure_runtime_blocking_entries(config, ctx["manifest"], workspace_root)
+    figure_integration_blocking_entries = _figure_integration_blocking_entries(config, ctx["manifest"], workspace_root, writing_paths)
     chapter5_page_screenshot_blocking_entries = _chapter5_page_screenshot_blocking_entries(config, workspace_root, writing_paths)
 
     if checks["chapter_queue_json"].exists():
@@ -696,9 +725,39 @@ def run_workspace_check(config_path: Path) -> dict[str, Any]:
         status = 1
         lines.extend(["", "Blocking AI figure override issues:"])
         for entry in ai_figure_blocking_entries:
-            lines.append(f"  - 图{entry['figure_no']}: missing prepared asset at {entry['expected_path']}")
+            reason = str(entry.get("reason") or "").strip()
+            guide_name = str(entry.get("guide_name") or "").strip()
+            if reason == "missing-ai-image":
+                lines.append(f"  - 图{entry['figure_no']}: missing prepared AI asset at {entry['expected_path']}")
+            elif reason == "missing-reference-guide":
+                lines.append(
+                    f"  - 图{entry['figure_no']}: reference guide {guide_name or '<unknown>'} is missing; "
+                    f"run prepare-reference-guides to create {entry['expected_path']}"
+                )
+            elif reason == "stale-reference-guide":
+                lines.append(
+                    f"  - 图{entry['figure_no']}: reference guide {guide_name or '<unknown>'} is stale; "
+                    f"rerun prepare-reference-guides to refresh {entry['expected_path']}"
+                )
+            elif reason == "invalid-reference-guide":
+                lines.append(
+                    f"  - 图{entry['figure_no']}: reference guide {guide_name or '<unknown>'} is invalid; "
+                    f"rerun prepare-reference-guides to rebuild {entry['expected_path']}"
+                )
+            else:
+                lines.append(f"  - 图{entry['figure_no']}: AI override is blocked ({reason or 'unknown'}) at {entry['expected_path']}")
     else:
         lines.extend(["", "Blocking AI figure override issues:", "  - none"])
+
+    if figure_runtime_entries:
+        status = 1
+        lines.extend(["", "Blocking figure runtime issues:"])
+        for entry in figure_runtime_entries:
+            lines.append(
+                f"  - 图{entry['figure_no']} [{entry['renderer']}]: {entry['message']}"
+            )
+    else:
+        lines.extend(["", "Blocking figure runtime issues:", "  - none"])
 
     if figure_integration_blocking_entries:
         status = 1
@@ -715,6 +774,10 @@ def run_workspace_check(config_path: Path) -> dict[str, Any]:
             elif issue_type == "mapped-figure-asset-missing-on-disk":
                 lines.append(
                     f"  - {entry['chapter']}: 图{entry['figure_no']} ({entry['title']}) maps to a missing file{section}; figure_path={entry['figure_path']}"
+                )
+            elif issue_type == "blocked-ai-figure-asset":
+                lines.append(
+                    f"  - {entry['chapter']}: 图{entry['figure_no']} ({entry['title']}) requires a prepared AI asset before release{section}; figure_path={entry['figure_path']}"
                 )
             elif mismatch_path:
                 if mismatch_kind.endswith("-unresolved"):
@@ -847,6 +910,7 @@ def run_workspace_check(config_path: Path) -> dict[str, Any]:
         "citation_reuse_entries": citation_reuse_entries,
         "citation_sentence_entries": citation_sentence_entries,
         "ai_figure_blocking_entries": ai_figure_blocking_entries,
+        "figure_runtime_entries": figure_runtime_entries,
         "figure_integration_blocking_entries": figure_integration_blocking_entries,
         "chapter5_page_screenshot_blocking_entries": chapter5_page_screenshot_blocking_entries,
     }

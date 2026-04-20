@@ -11,6 +11,8 @@
 
 ## 当前记录
 
+- `v0.6.2.md`
+  - 收口 AI 图准备与 `figure_map` 正式登记的职责边界，并补齐 runtime blocker、release preflight 与自测覆盖。
 - `v0.6.1.md`
   - 为 bundle 示例配置和 in-repo workspace 增加正式的变更型命令阻断，避免新项目写回公共 workflow 仓库。
 - `v0.6.0.md`

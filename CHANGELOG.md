@@ -1,7 +1,34 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.6.1`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.6.2`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
+
+## [0.6.2] - 2026-04-20
+
+### Fixed
+
+- 修正 `prepare-ai-figures` 与 `prepare-figures` 的职责边界，避免 AI 资产准备阶段直接改写 `workspace.json.figure_map`，并改由 `prepare-figures` 作为唯一正式登记入口。
+- 修正 `check-workspace` / `release-preflight` 对 AI override、deterministic figure runtime 与图件集成状态的阻断提示，避免只返回笼统失败而缺少可执行原因。
+- 修正 standalone `workflow_bundle` 仓库运行 `check_bundle_sync.sh` 时误把缺少父仓兼容镜像当成同步失败的问题。
+
+### Changed
+
+- `tools/core/figure_assets.py` 新增最终图件解析层，统一把确定性图件、已准备好的 AI override 与当前 spec 解析成正式 `figure_map`。
+- `tools/core/ai_image_generation.py` 现会显式区分：
+  - guide 缺失/过期
+  - builtin 图号未声明 `override_builtin`
+  - AI PNG 尚未准备完成
+- `tools/core/workspace_checks.py` 与 `tools/core/release_summary.py` 现会输出：
+  - `ai_figure_blocking_entries`
+  - `figure_runtime_entries`
+  - 基于当前 spec 解析出的图件集成阻塞项
+- `tools/core/selftest.py` 新增回归覆盖，明确验证：
+  - `prepare-ai-figures` 不直接写 `figure_map`
+  - AI PNG 准备完成后需再执行 `prepare-figures`
+  - 删除旧 `figure_map` 条目后仍能基于当前 spec 正确解析图件
+  - vendored `dbdia-er` / `PlantUML` 运行时阻塞项会被明确暴露
+- `tools/README.md`、`workflow/09-testing-and-regression.md` 与本次 release note 已同步到新的图件登记语义与回归要求。
+- 当前 bundle 正式版本提升为 `0.6.2`。
 
 ## [0.6.1] - 2026-04-18
 
@@ -93,6 +120,7 @@
 
 ## Historical Tags
 
+- `v0.6.2`
 - `v0.6.1`
 - `v0.6.0`
 - `v0.5.2`

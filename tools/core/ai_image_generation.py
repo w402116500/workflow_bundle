@@ -691,54 +691,108 @@ def ai_override_blocking_entries(config_path: Path) -> list[dict[str, Any]]:
     ctx = load_workspace_context(config_path)
     config = ctx["config"]
     workspace_root = ctx["workspace_root"]
-    overrides = [
-        spec
-        for spec in _enabled_ai_specs(config, workspace_root).values()
-        if spec["override_builtin"] and spec["figure_no"] in BUILTIN_GENERATED_FIGURE_NUMBERS
-    ]
     entries: list[dict[str, Any]] = []
-    for spec in overrides:
-        for guide_entry in reference_guide_dependency_entries(config, workspace_root, spec.get("reference_guides") or []):
+    for entry in resolved_ai_figure_entries(config, workspace_root).values():
+        if not entry["builtin_override"]:
+            continue
+        has_non_asset_blocker = False
+        for guide_entry in entry["blocking_entries"]:
+            if guide_entry["reason"] == "missing-ai-image":
+                continue
+            has_non_asset_blocker = True
             entries.append(
                 {
-                    "figure_no": spec["figure_no"],
-                    "caption": spec["caption"],
+                    "figure_no": entry["figure_no"],
+                    "caption": entry["caption"],
                     "expected_path": guide_entry["expected_path"],
-                    "guide_name": guide_entry["guide_name"],
+                    "guide_name": guide_entry.get("guide_name", ""),
                     "reason": guide_entry["reason"],
                 }
             )
-        output_rel, output_path = ai_figure_output_paths(config, workspace_root, spec["figure_no"])
-        if output_path.exists():
+        if has_non_asset_blocker or entry["output_path"].exists():
             continue
         entries.append(
             {
-                "figure_no": spec["figure_no"],
-                "caption": spec["caption"],
-                "expected_path": output_rel,
+                "figure_no": entry["figure_no"],
+                "caption": entry["caption"],
+                "expected_path": entry["path"],
                 "reason": "missing-ai-image",
             }
         )
     return entries
 
 
-def ai_override_map(config: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
+def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
     settings = _image_generation_config(config, workspace_root)
-    overrides: dict[str, dict[str, Any]] = {}
+    metadata = config.get("metadata", {}) or {}
+    entries: dict[str, dict[str, Any]] = {}
     for spec in _enabled_ai_specs(config, workspace_root).values():
-        if not spec["override_builtin"] or spec["figure_no"] not in BUILTIN_GENERATED_FIGURE_NUMBERS:
-            continue
-        reference_guides = load_reference_guides_for_names(config, workspace_root, spec.get("reference_guides") or [])
-        prompt = _build_prompt(config.get("metadata", {}) or {}, spec, reference_guides)
-        spec_hash = _spec_hash(settings, config.get("metadata", {}) or {}, spec, prompt, reference_guides)
-        output_rel, output_path = ai_figure_output_paths(config, workspace_root, spec["figure_no"])
-        overrides[spec["figure_no"]] = {
-            "figure_no": spec["figure_no"],
+        figure_no = spec["figure_no"]
+        guide_blocking_entries = reference_guide_dependency_entries(config, workspace_root, spec.get("reference_guides") or [])
+        output_rel, output_path = ai_figure_output_paths(config, workspace_root, figure_no)
+        builtin_override = bool(spec["override_builtin"] and figure_no in BUILTIN_GENERATED_FIGURE_NUMBERS)
+        blocking_entries: list[dict[str, Any]] = list(guide_blocking_entries)
+        blocking_reason = ""
+        prompt = ""
+        spec_hash = ""
+
+        if figure_no in BUILTIN_GENERATED_FIGURE_NUMBERS and not spec["override_builtin"]:
+            blocking_reason = "builtin-conflict-without-override"
+            blocking_entries.append(
+                {
+                    "figure_no": figure_no,
+                    "expected_path": output_rel,
+                    "reason": blocking_reason,
+                }
+            )
+        elif guide_blocking_entries:
+            blocking_reason = str(guide_blocking_entries[0].get("reason", "") or "missing-reference-guide")
+        else:
+            reference_guides = load_reference_guides_for_names(config, workspace_root, spec.get("reference_guides") or [])
+            prompt = _build_prompt(metadata, spec, reference_guides)
+            spec_hash = _spec_hash(settings, metadata, spec, prompt, reference_guides)
+            if not output_path.exists():
+                blocking_reason = "missing-ai-image"
+                blocking_entries.append(
+                    {
+                        "figure_no": figure_no,
+                        "expected_path": output_rel,
+                        "reason": blocking_reason,
+                    }
+                )
+
+        entries[figure_no] = {
+            "figure_no": figure_no,
             "caption": spec["caption"],
+            "chapter": spec["chapter"],
+            "intent": spec["intent"],
+            "diagram_type": spec["diagram_type"],
             "path": output_rel,
             "output_path": output_path,
             "renderer": "ai-image",
+            "override_builtin": bool(spec["override_builtin"]),
+            "builtin_override": builtin_override,
             "spec_hash": spec_hash,
+            "prompt": prompt,
+            "ready": not blocking_entries and output_path.exists(),
+            "blocking_reason": blocking_reason,
+            "blocking_entries": blocking_entries,
+        }
+    return entries
+
+
+def ai_override_map(config: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
+    overrides: dict[str, dict[str, Any]] = {}
+    for entry in resolved_ai_figure_entries(config, workspace_root).values():
+        if not entry["builtin_override"] or not entry["ready"]:
+            continue
+        overrides[entry["figure_no"]] = {
+            "figure_no": entry["figure_no"],
+            "caption": entry["caption"],
+            "path": entry["path"],
+            "output_path": entry["output_path"],
+            "renderer": entry["renderer"],
+            "spec_hash": entry["spec_hash"],
         }
     return overrides
 
@@ -759,7 +813,6 @@ def run_prepare_ai_figures(
     settings["output_dir_path"].mkdir(parents=True, exist_ok=True)
     prompt_manifest = _load_prompt_manifest(config, workspace_root)
     prompt_entries = dict(prompt_manifest.get("figures") or {})
-    figure_map = dict(config.get("figure_map") or {})
 
     api_key = ""
     if not dry_run:
@@ -820,15 +873,6 @@ def run_prepare_ai_figures(
         prompt_entries[figure_no] = prompt_entry
         processed.append(prompt_entry)
 
-        if dry_run:
-            continue
-        figure_map[figure_no] = {
-            "caption": spec["caption"],
-            "path": output_rel,
-            "renderer": "ai-image",
-            "spec_hash": spec_hash,
-        }
-
     prompt_manifest_payload = {
         "schema_version": AI_IMAGE_SCHEMA_VERSION,
         "provider": settings["provider"],
@@ -837,10 +881,6 @@ def run_prepare_ai_figures(
         "figures": prompt_entries,
     }
     prompt_manifest_path = _save_prompt_manifest(config, workspace_root, prompt_manifest_payload)
-
-    if not dry_run:
-        config["figure_map"] = figure_map
-        write_json(ctx["config_path"], config)
 
     summary_path = _prepare_summary_path(config, workspace_root)
     summary_path.parent.mkdir(parents=True, exist_ok=True)

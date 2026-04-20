@@ -411,7 +411,7 @@ def _build_parser() -> argparse.ArgumentParser:
     prepare_figures_parser = subparsers.add_parser("prepare-figures", help="Generate project-specific figure assets and update figure_map for a workspace.")
     prepare_figures_parser.add_argument("--config", type=Path)
 
-    prepare_ai_figures_parser = subparsers.add_parser("prepare-ai-figures", help="Generate AI illustration assets into local files and update figure_map.")
+    prepare_ai_figures_parser = subparsers.add_parser("prepare-ai-figures", help="Generate AI illustration assets into local files for later prepare-figures registration.")
     prepare_ai_figures_parser.add_argument("--config", type=Path)
     prepare_ai_figures_parser.add_argument("--fig", action="append", dest="figures")
     prepare_ai_figures_parser.add_argument("--force", action="store_true")
