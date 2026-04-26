@@ -88,6 +88,8 @@
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
 | `document_format.profile` | 文档版式 profile，如 `legacy`。 | DOCX 构建器 | 需要切学校模板时改 |
+| `document_format.template_docx` | 现成 DOCX 母版路径；启用后基础稿从母版起稿。 | DOCX 构建器 | 有现成学校模板时可填 |
+| `document_format.template_body_style_source` | 母版模式下正文样式来源，`template` 或 `workflow`。 | DOCX 构建器 | 需保留封面但正文按工作流排版时填 `workflow` |
 | `document_format.code_blocks.render_mode` | 代码块导出方式，`image` 或 `text`。 | DOCX 构建器 | 按学校要求改 |
 | `document_format.code_blocks.text_style` | 文字代码块样式。 | DOCX 构建器 | 仅 `render_mode=text` 时关注 |
 | `postprocess.final_dir` | Windows 终稿目录。 | `postprocess`、final summary | 一般不改 |
@@ -164,6 +166,16 @@
 | `<fig>.reference_guides` | 依赖哪些 guide。 | `prepare-ai-figures` | 有 guide 时填 |
 | `<fig>.reference_images` | 直接给模型看的参考图。 | `prepare-ai-figures` | 可选 |
 
+### `static_figure_specs`
+
+| 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
+| --- | --- | --- | --- |
+| `<fig>.enabled` | 是否启用该静态图号。 | `prepare-figures` | 按需 |
+| `<fig>.caption` | 图题。 | `prepare-figures`、最终 `figure_map` | 要填 |
+| `<fig>.source_path` | 现成 PNG/JPG 路径。 | `prepare-figures` | 要填 |
+| `<fig>.output_name` | 输出 PNG 相对路径。 | `prepare-figures` | 可选 |
+| `<fig>.override_builtin` | 是否覆盖同图号默认图。 | `prepare-figures` | 覆盖时建议显式填 |
+
 ### `plantuml_figure_specs`
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
@@ -182,6 +194,7 @@
 | `<fig>.caption` | 图题。 | `prepare-figures`、最终 `figure_map` | 要填 |
 | `<fig>.source_path` | `.dbdia` 源文件路径。 | `prepare-figures` | 要填 |
 | `<fig>.output_name` | 输出 PNG 相对路径。 | `prepare-figures` | 可选 |
+| `<fig>.render_options` | 局部布局参数，如 `rankdir`、`nodesep`、`ranksep`、`fontsize`、`svg_width`。 | `prepare-figures` | 图太乱时建议填 |
 
 ## `figure_map`
 
@@ -192,4 +205,4 @@
 | `figure_map.<fig>.renderer` | 记录该图最终由谁生成。 | `check-workspace`、summary | 输出字段 |
 | `figure_map.<fig>.spec_hash` | 标记当前图是否可缓存复用。 | `prepare-figures` | 输出字段 |
 
-`figure_map` 现在是输出登记表。正式推荐做法是改 `ai_figure_specs`、`plantuml_figure_specs`、`er_figure_specs` 这些输入字段，然后重新执行 `prepare-figures`，不要把 `figure_map` 当成长期主配置手工改。
+`figure_map` 现在是输出登记表。正式推荐做法是改 `ai_figure_specs`、`static_figure_specs`、`plantuml_figure_specs`、`er_figure_specs` 这些输入字段，然后重新执行 `prepare-figures`，不要把 `figure_map` 当成长期主配置手工改。

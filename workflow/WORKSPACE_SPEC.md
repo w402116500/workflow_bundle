@@ -47,6 +47,7 @@
     "literature_pack_md": "docs/writing/literature_pack.md",
     "reference_registry_json": "docs/writing/reference_registry.json",
     "citation_audit_md": "docs/writing/citation_audit.md",
+    "reference_source_audit_md": "docs/writing/reference_source_audit.md",
     "research_dir": "docs/writing/research",
     "research_index_json": "docs/writing/research_index.json",
     "research_index_md": "docs/writing/research_index.md",
@@ -109,6 +110,7 @@
     "output_dir": "docs/images/reference_guides"
   },
   "ai_figure_specs": {},
+  "static_figure_specs": {},
   "reference_guide_specs": {},
   "plantuml_figure_specs": {},
   "er_figure_specs": {},
@@ -172,6 +174,14 @@
   AI 图默认应只生成图主体本身，不在 PNG 内嵌图号、图题、章节名、页眉页脚或 `Fig.` / `Figure`。论文题注由正文和导出流程统一插入。
   `prepare-ai-figures` 只负责生成 AI PNG、prompt manifest 与 prepare summary；最终 `figure_map` 一律由后续 `prepare-figures` 统一解析并回写。
   `enabled=false` 可用于按图号关闭 AI 覆盖并回退到 `prepare-figures` 的确定性生成结果，适合额度不足、质量不稳或该图不适合 AI 生成的场景。
+- `static_figure_specs` 用于按图号显式声明哪些图直接采用 workspace 内已验收的 PNG/JPG，而不是继续走 Mermaid、Pillow、PlantUML、dbdia 或 AI 生成。该字段是**输入配置**，适合已有学校模板定稿图、冻结样图或人工验收图必须原样复用的场景。
+  常用字段包括：
+  - `caption`
+  - `source_path`
+  - `enabled`
+  - `output_name`（可选，默认 `generated/fig<图号>-static.png`）
+  - `override_builtin`（可选，默认 `true`）
+  `source_path` 指向 workspace 根目录相对路径下的现成图片；启用后 `prepare-figures` 会把该图片同步到 `docs/images/generated/`，并以 `renderer=static-image` 写入最终 `figure_map`。
 - `plantuml_figure_specs` 用于按图号显式声明哪些流程图、用例图或 UML 图走本地 `PlantUML`。该字段是**输入配置**，适合需要传统正式图法、且希望保留可重复生成源码的项目。
   常用字段包括：
   - `caption`
@@ -186,10 +196,13 @@
   - `source_path`
   - `enabled`
   - `output_name`（可选，默认 `generated/fig<图号>-er-diagram.png`）
+  - `render_options`（可选，支持 `rankdir`、`nodesep`、`ranksep`、`fontsize`、`svg_width` 等布局参数）
   `source_path` 指向 workspace 根目录相对路径下的 `.dbdia` 源文件；启用后 `prepare-figures` 会在 `docs/images/generated_src/` 额外写出 `.dbdia/.dot/.svg` 侧车文件。
 - `postprocess` 段用于声明 Windows Word 终排输出位置，默认会写到 `final/`，不与 `word_output/` 中的基础排版稿混放。
 - `postprocess.windows_bridge` 用于声明 WSL -> Windows 终排桥接参数。默认通过 `powershell.exe + py` 调宿主 Windows PowerShell / Word；如宿主环境不同，可覆写 PowerShell 或 Python 启动器。
 - `document_format` 段用于声明当前 workspace 的文档版式 profile。默认 `legacy` 保持原有输出风格；如需贴近学校模板，可切换到如 `cuit-undergrad-zh` 这类 profile，并允许按字段覆写页边距、标题、题注、页眉页脚、图表编号风格与代码块导出方式。
+- `document_format.template_docx` 可选地指向一份现成 DOCX 母版；启用后基础稿会从该母版起稿，并保留第一个正文主标题之前的前缀内容（例如原创性声明），再用当前 workspace 正文重建摘要、目录和章节内容。
+- `document_format.template_body_style_source` 可选地控制母版模式下正文样式来源；默认 `template` 保留母版正文样式，设置为 `workflow` 时仅继承母版前置页与节结构，摘要到参考文献的段落样式按当前 profile 重写。
 - `document_format.code_blocks` 用于控制 Markdown fenced code block 的 DOCX 导出策略。当前支持：
   - `render_mode = image | text`
   - `text_style = plain-paper | mono-block`

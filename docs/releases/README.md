@@ -11,6 +11,8 @@
 
 ## 当前记录
 
+- `v0.6.4.md`
+  - 新增重庆城市科技学院本科毕业论文模板 profile、DOCX 母版接入、两级图表编号约束、中文参考文献渲染和引用错误校验增强。
 - `v0.6.3.md`
   - 新增仓库级 `AGENTS.md` contributor guide，补充 contributors 在 workflow bundle 中的常用命令、测试入口和提交规范。
 - `v0.6.2.md`

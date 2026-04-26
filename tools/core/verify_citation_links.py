@@ -16,6 +16,12 @@ W = f"{{{WORD_NS}}}"
 W_VAL = f"{W}val"
 W_FLD_CHAR_TYPE = f"{W}fldCharType"
 REF_FIELD_RE = re.compile(r"(^| )REF (ref_\d+)($| )")
+REFERENCE_FIELD_ERROR_MARKERS = (
+    "错误!未找到引用源",
+    "错误！未找到引用源",
+    "Error! Reference source not found",
+    "Error! Bookmark not defined",
+)
 
 
 def _read_document_xml(docx_path: Path) -> str:
@@ -106,7 +112,7 @@ def _collect_expected_figure_captions(config_path: Path | None) -> list[dict[str
     return captions
 
 
-def inspect_citation_links(docx_path: Path, config_path: Path | None = None) -> dict[str, object]:
+def inspect_citation_links(docx_path: Path, config_path: Path | None = None, *, require_update_fields: bool = True) -> dict[str, object]:
     docx_path = docx_path.resolve()
     if not docx_path.exists():
         return {
@@ -115,9 +121,11 @@ def inspect_citation_links(docx_path: Path, config_path: Path | None = None) -> 
             "bookmarks": 0,
             "anchors_missing_bookmarks": 0,
             "missing": [],
+            "duplicate_bookmark_start_ids": [],
             "toc_fields": 0,
             "page_fields": 0,
             "update_fields_enabled": False,
+            "require_update_fields": True,
             "code_media_paragraphs": 0,
             "code_media_single_spacing_violations": 0,
             "code_media_violation_examples": [],
@@ -138,6 +146,11 @@ def inspect_citation_links(docx_path: Path, config_path: Path | None = None) -> 
 
     ref_fields = set(re.findall(r" REF (ref_\d+)\b", document_xml))
     bookmarks = set(re.findall(r'w:name="(ref_\d+)"', document_xml))
+    bookmark_start_ids = re.findall(r'<w:bookmarkStart\b[^>]*w:id="(\d+)"', document_xml)
+    duplicate_bookmark_start_ids = sorted(
+        {item for item in bookmark_start_ids if bookmark_start_ids.count(item) > 1},
+        key=lambda item: int(item),
+    )
     missing = sorted(ref_fields - bookmarks)
     toc_fields = _count_toc_fields(document_xml)
     page_fields = _count_page_fields(footer_parts)
@@ -147,9 +160,10 @@ def inspect_citation_links(docx_path: Path, config_path: Path | None = None) -> 
     missing_figure_captions = [item["caption"] for item in expected_figure_captions if item["caption"] not in document_xml]
     failed = (
         bool(missing)
+        or bool(duplicate_bookmark_start_ids)
         or toc_fields < 1
         or page_fields < 1
-        or not update_fields_enabled
+        or (require_update_fields and not update_fields_enabled)
         or int(code_media_check["code_media_single_spacing_violations"]) > 0
         or bool(missing_figure_captions)
     )
@@ -159,9 +173,11 @@ def inspect_citation_links(docx_path: Path, config_path: Path | None = None) -> 
         "bookmarks": len(bookmarks),
         "anchors_missing_bookmarks": len(missing),
         "missing": missing,
+        "duplicate_bookmark_start_ids": duplicate_bookmark_start_ids,
         "toc_fields": toc_fields,
         "page_fields": page_fields,
         "update_fields_enabled": update_fields_enabled,
+        "require_update_fields": require_update_fields,
         **code_media_check,
         "expected_figure_captions": len(expected_figure_captions),
         "missing_figure_captions": missing_figure_captions,
@@ -246,7 +262,8 @@ def inspect_citation_superscripts(docx_path: Path) -> dict[str, object]:
                     result_runs = list(active_field.get("result_runs") or [])
                     result_text = "".join(str(item.get("text") or "") for item in result_runs)
                     text_runs = [item for item in result_runs if str(item.get("text") or "").strip()]
-                    missing_result = not text_runs
+                    field_error = any(marker in result_text for marker in REFERENCE_FIELD_ERROR_MARKERS)
+                    missing_result = not text_runs or field_error
                     non_sup_runs = [str(item.get("text") or "") for item in text_runs if item.get("superscript") is not True]
                     fields.append(
                         {
@@ -255,6 +272,7 @@ def inspect_citation_superscripts(docx_path: Path) -> dict[str, object]:
                             "paragraph_text": str(active_field.get("paragraph_text") or ""),
                             "result_text": result_text,
                             "missing_result": missing_result,
+                            "field_error": field_error,
                             "superscript_ok": (not missing_result) and not non_sup_runs,
                             "non_superscript_runs": non_sup_runs,
                         }
@@ -324,6 +342,7 @@ def verify_citation_links(docx_path: Path, config_path: Path | None = None) -> i
     print(f"ref fields: {result['ref_fields']}")
     print(f"bookmarks: {result['bookmarks']}")
     print(f"anchors missing bookmarks: {result['anchors_missing_bookmarks']}")
+    print(f"duplicate bookmarkStart ids: {len(result['duplicate_bookmark_start_ids'])}")
     print(f"toc fields: {result['toc_fields']}")
     print(f"page fields: {result['page_fields']}")
     print(f"update fields enabled: {result['update_fields_enabled']}")
@@ -339,6 +358,12 @@ def verify_citation_links(docx_path: Path, config_path: Path | None = None) -> i
         print("missing (first 30):")
         for x in missing[:30]:
             print(f"  - {x}")
+        return 1
+    duplicate_bookmark_start_ids = list(result.get("duplicate_bookmark_start_ids") or [])
+    if duplicate_bookmark_start_ids:
+        print("duplicate bookmarkStart ids (first 30):", file=sys.stderr)
+        for x in duplicate_bookmark_start_ids[:30]:
+            print(f"  - {x}", file=sys.stderr)
         return 1
 
     if int(result["toc_fields"]) < 1:

@@ -28,6 +28,15 @@ wdHeaderFooterPrimary = 1
 wdCollapseEnd = 0
 wdFieldPage = 33
 wdFieldNumPages = 26
+wdPageNumberStyleArabic = 0
+wdPageNumberStyleUppercaseRoman = 1
+wdPageNumberStyleLowercaseRoman = 2
+REFERENCE_FIELD_ERROR_MARKERS = (
+    "错误!未找到引用源",
+    "错误！未找到引用源",
+    "Error! Reference source not found",
+    "Error! Bookmark not defined",
+)
 
 
 def _load_document_format(config_path: Path | None) -> dict[str, object]:
@@ -152,6 +161,9 @@ def _verify_reference_field_superscripts(doc) -> list[str]:
                 if not result_text:
                     failures.append(f"{match.group(2)}:<empty>")
                     continue
+                if any(marker in result_text for marker in REFERENCE_FIELD_ERROR_MARKERS):
+                    failures.append(f"{match.group(2)}:{result_text}")
+                    continue
                 if not bool(result_range.Font.Superscript):
                     failures.append(f"{match.group(2)}:{result_text}")
             except Exception:
@@ -173,6 +185,7 @@ def _apply_header_footer(doc, document_format: dict[str, object]):
     footer_size = float(header_footer.get("footer_size_pt", 10.5))
     body = dict(document_format.get("body", {}))
     line_spacing = float(body.get("line_spacing_pt", 20.0))
+    start_section_index = int(header_footer.get("start_section_index", 1) or 1)
 
     for index in range(1, doc.Sections.Count + 1):
         section = doc.Sections(index)
@@ -187,11 +200,15 @@ def _apply_header_footer(doc, document_format: dict[str, object]):
         header_range.ParagraphFormat.Alignment = wdAlignParagraphCenter
         header_range.ParagraphFormat.LineSpacingRule = wdLineSpaceExactly
         header_range.ParagraphFormat.LineSpacing = line_spacing
-        header_range.Font.NameFarEast = header_font_cn
-        header_range.Font.Name = header_font_en
-        header_range.Font.Size = header_size
-        header_range.Font.Bold = False
-        header_range.Font.Color = wdColorBlack
+        if index < start_section_index:
+            header_range.Text = ""
+        else:
+            header_range.Font.NameFarEast = header_font_cn
+            header_range.Font.Name = header_font_en
+            header_range.Font.Size = header_size
+            header_range.Font.Bold = False
+            header_range.Font.Color = wdColorBlack
+            header_range.Text = header_text
 
         footer = section.Footers(wdHeaderFooterPrimary)
         try:
@@ -203,6 +220,8 @@ def _apply_header_footer(doc, document_format: dict[str, object]):
         footer_range.ParagraphFormat.Alignment = wdAlignParagraphCenter
         footer_range.ParagraphFormat.LineSpacingRule = wdLineSpaceExactly
         footer_range.ParagraphFormat.LineSpacing = line_spacing
+        if index < start_section_index:
+            continue
         footer_range.Font.NameFarEast = "SimSun"
         footer_range.Font.Name = "Times New Roman"
         footer_range.Font.Size = footer_size
@@ -219,6 +238,46 @@ def _apply_header_footer(doc, document_format: dict[str, object]):
         footer_range = footer.Range
         footer_range.Collapse(wdCollapseEnd)
         footer_range.InsertAfter("页")
+
+
+def _page_number_style_constant(style: str | None) -> int | None:
+    mapping = {
+        "arabic": wdPageNumberStyleArabic,
+        "decimal": wdPageNumberStyleArabic,
+        "upper-roman": wdPageNumberStyleUppercaseRoman,
+        "lower-roman": wdPageNumberStyleLowercaseRoman,
+    }
+    return mapping.get(str(style or "").strip().lower())
+
+
+def _apply_section_page_numbering(doc, document_format: dict[str, object]) -> None:
+    raw = document_format.get("section_page_numbering", []) or []
+    if not isinstance(raw, list):
+        return
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        try:
+            section_index = int(item.get("section_index", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if section_index <= 0 or section_index > doc.Sections.Count:
+            continue
+        section = doc.Sections(section_index)
+        try:
+            section.PageSetup.SectionStart = section.PageSetup.SectionStart
+        except Exception:
+            pass
+        try:
+            page_numbers = section.Footers(wdHeaderFooterPrimary).PageNumbers
+            page_numbers.RestartNumberingAtSection = True
+            if item.get("start") is not None:
+                page_numbers.StartingNumber = int(item.get("start"))
+            style_constant = _page_number_style_constant(str(item.get("style", "") or ""))
+            if style_constant is not None:
+                page_numbers.NumberStyle = style_constant
+        except Exception:
+            continue
 
 
 def _update_figure_log(doc, input_csv: Path, output_csv: Path):
@@ -305,6 +364,7 @@ def main(argv: list[str] | None = None):
         _set_hyperlinks_black(doc)
         _format_inline_shapes(doc, document_format)
         _apply_header_footer(doc, document_format)
+        _apply_section_page_numbering(doc, document_format)
 
         try:
             doc.Fields.Update()

@@ -108,8 +108,8 @@
   - `python3 -m py_compile tools/core/figure_assets.py tools/core/selftest.py`
   - `bash workflow/scripts/sync_root_compat.sh`
   - `python3 tools/cli.py selftest`
-  - `python3 tools/cli.py release-build --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --output-name selftest_release.docx`
-  - `python3 tools/cli.py release-verify --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --output-name selftest_release.docx`
+  - `python3 tools/cli.py release-build --config <workspace.json> --output-name selftest_release.docx`
+  - `python3 tools/cli.py release-verify --config <workspace.json> --output-name selftest_release.docx`
 
 ## 2026-04-18 (v0.5.2 release)
 
@@ -155,13 +155,13 @@
   - 在工作区示例中验证 `ai_figure_specs` 能输出黑白论文风格的传统 UML 用例图。
   - 验证当某图号转由 AI 接管时，可通过关闭对应 `plantuml_figure_specs` 项避免 `prepare-figures` 再次覆盖。
 - Validation:
-  - `python3 tools/cli.py sync-workflow-assets --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json`
-  - `python3 tools/cli.py prepare-ai-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --fig 3.2 --dry-run`
-  - `python3 tools/cli.py prepare-ai-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --fig 3.2`
-  - `python3 tools/cli.py prepare-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json`
-  - `python3 tools/cli.py release-preflight --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json`
-  - `python3 tools/cli.py release-build --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --output-name thesis-workspace_ai-usecase-check.docx`
-  - `python3 tools/cli.py release-verify --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --output-name thesis-workspace_ai-usecase-check.docx`
+  - `python3 tools/cli.py sync-workflow-assets --config <workspace.json>`
+  - `python3 tools/cli.py prepare-ai-figures --config <workspace.json> --fig 3.2 --dry-run`
+  - `python3 tools/cli.py prepare-ai-figures --config <workspace.json> --fig 3.2`
+  - `python3 tools/cli.py prepare-figures --config <workspace.json>`
+  - `python3 tools/cli.py release-preflight --config <workspace.json>`
+  - `python3 tools/cli.py release-build --config <workspace.json> --output-name ai-usecase-check.docx`
+  - `python3 tools/cli.py release-verify --config <workspace.json> --output-name ai-usecase-check.docx`
   - 已确认 `figure_map.3.2.renderer = ai-image`，并确认 `word_output/figure_insert_log.csv` 将 `图3-2` 插入自 `docs/images/generated_ai/fig3-2-ai.png`。
 
 ## 2026-04-18 (use-case straight-line constraint refinement)
@@ -174,9 +174,9 @@
     - 可轻微打破绝对均匀网格，但不能为了对称而生成折线
     - 多参与者与多用例示例按同高关系布局，降低 AI 生成折线的概率
 - Validation:
-  - `python3 tools/cli.py prepare-ai-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --fig 3.2`
-  - `python3 tools/cli.py release-build --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --output-name thesis-workspace_ai-usecase-straight.docx`
-  - `python3 tools/cli.py release-verify --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --output-name thesis-workspace_ai-usecase-straight.docx`
+  - `python3 tools/cli.py prepare-ai-figures --config <workspace.json> --fig 3.2`
+  - `python3 tools/cli.py release-build --config <workspace.json> --output-name ai-usecase-straight.docx`
+  - `python3 tools/cli.py release-verify --config <workspace.json> --output-name ai-usecase-straight.docx`
 
 ## 2026-04-18 (reference guide extraction workflow)
 
@@ -205,11 +205,44 @@
   - `python3 -m py_compile tools/core/reference_guides.py tools/core/ai_image_generation.py tools/core/selftest.py tools/cli.py tools/core/project_common.py`
   - `bash workflow/scripts/sync_root_compat.sh`
   - `python3 tools/cli.py selftest`
-  - `python3 tools/cli.py prepare-reference-guides --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --guide uml_use_case_traditional_zh --dry-run`
-  - `python3 tools/cli.py prepare-reference-guides --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --guide uml_use_case_traditional_zh`
-  - `python3 tools/cli.py prepare-ai-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --fig 3.2 --dry-run`
-  - `python3 tools/cli.py sync-workflow-assets --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json`
-  - `python3 tools/cli.py release-preflight --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py prepare-reference-guides --config <workspace.json> --guide uml_use_case_traditional_zh --dry-run`
+  - `python3 tools/cli.py prepare-reference-guides --config <workspace.json> --guide uml_use_case_traditional_zh`
+  - `python3 tools/cli.py prepare-ai-figures --config <workspace.json> --fig 3.2 --dry-run`
+  - `python3 tools/cli.py sync-workflow-assets --config <workspace.json>`
+  - `python3 tools/cli.py release-preflight --config <workspace.json>`
+
+## 2026-04-24 (static figure specs)
+
+- Purpose: 为已有学校定稿图提供正式的 workflow 入口，避免 `release-build` 每次都把人工验收过的图片重新渲染覆盖，并修复正文“图题/占位不连续”时容易出现的配图错位风险。
+- Changes:
+  - 扩展 `tools/core/figure_assets.py`，新增 `static_figure_specs` 输入配置，允许按图号直接采用 workspace 内已验收的 PNG/JPG，并以 `renderer=static-image` 回写 `figure_map`。
+  - 扩展 `tools/core/project_common.py`、`workflow/templates/workspace-config.template.json`、`workflow/configs/current_workspace.json`，把 `static_figure_specs` 收口为正式 workspace contract。
+  - 扩展 `tools/core/selftest.py`，为 workspace selftest 增加 `static-image` renderer 与输出文件存在性断言。
+
+## 2026-04-24 (chapter 5 screenshot reference parsing)
+
+- Purpose: 修复 workspace 第 5 章截图已经切换到 Markdown 参考式图片写法后，`selftest` 仍只识别内联图片路径而产生误报的问题。
+- Changes:
+  - 更新 `tools/core/selftest.py`，新增对 Markdown 参考式图片定义与引用的解析，支持同时识别 `![alt](path)` 和 `![alt][ref]` / `[ref]: path`。
+  - 将第 5 章截图校验改为复用统一图片提取逻辑，避免 `chapter5_page_screenshot_refs` 在实际图片已存在时仍误判为 0。
+  - 放宽普通编号插图图题断言，兼容学校模板导出后常见的 `图5-1` 与正文标号 `图5.1` 两种编号表现。
+  - 更新 `tools/core/build_final_thesis_docx.py`，让正式 DOCX 导出支持 Markdown 参考式图片，并跳过底部 `[ref]: path` 定义行，避免把原始图片语法写进正文。
+  - 更新 `tools/core/workspace_checks.py`，让 `check-workspace` / `release-preflight` 对参考式图片与第 5 章页面截图执行与内联图片一致的校验。
+  - 为 workspace selftest 增加“导出的 DOCX 不得残留第 5 章原始 Markdown 图片引用语法”的回归断言。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/workspace_checks.py tools/core/selftest.py`
+  - `python3 tools/cli.py release-build --config <workspace>/workflow/configs/workspace.json`
+  - `python3 tools/cli.py postprocess --config <workspace>/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-verify --config <workspace>/workflow/configs/workspace.json`
+  - `python3 tools/cli.py selftest --workspace-config <workspace>/workflow/configs/workspace.json`
+  - 更新 `workflow/README.md`、`tools/README.md`、`workflow/WORKSPACE_SPEC.md`、`workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md`，补充静态图输入字段与使用边界说明。
+- Validation:
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/selftest.py tools/core/project_common.py`
+  - `python3 tools/cli.py prepare-figures --config <workspace.json>`
+  - `python3 tools/cli.py release-build --config <workspace.json>`
+  - `python3 tools/cli.py release-verify --config <workspace.json>`
+  - `python3 tools/cli.py postprocess --config <workspace.json>`
+  - `python3 tools/cli.py selftest --workspace-config <workspace.json>` 目前仍会停在既有的 Chapter 5 page screenshot 断言，不影响本轮静态图接入与 DOCX 终稿生成
 
 ## 2026-04-18 (non-er reference-guide rollout)
 
@@ -228,15 +261,15 @@
   - 更新 `workflow/configs/current_workspace.json` 与 `workflow/templates/workspace-config.template.json`，新增稳定 guide source 的官方示例写法。
 - Validation:
   - `python3 -m py_compile tools/core/reference_guides.py tools/core/selftest.py tools/cli.py`
-  - `python3 tools/cli.py prepare-reference-guides --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --dry-run`
-  - `python3 tools/cli.py prepare-reference-guides --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --force`
-  - `python3 tools/cli.py prepare-ai-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --fig 3.2 --fig 4.1 --fig 4.3 --fig 4.4 --fig 4.5 --fig 5.1 --dry-run`
-  - `python3 tools/cli.py prepare-ai-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --fig 5.1 --force`
-  - `python3 tools/cli.py prepare-ai-figures --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json --fig 3.2 --fig 4.1 --fig 4.3 --fig 4.4 --fig 4.5 --fig 5.1`
+  - `python3 tools/cli.py prepare-reference-guides --config <workspace.json> --dry-run`
+  - `python3 tools/cli.py prepare-reference-guides --config <workspace.json> --force`
+  - `python3 tools/cli.py prepare-ai-figures --config <workspace.json> --fig 3.2 --fig 4.1 --fig 4.3 --fig 4.4 --fig 4.5 --fig 5.1 --dry-run`
+  - `python3 tools/cli.py prepare-ai-figures --config <workspace.json> --fig 5.1 --force`
+  - `python3 tools/cli.py prepare-ai-figures --config <workspace.json> --fig 3.2 --fig 4.1 --fig 4.3 --fig 4.4 --fig 4.5 --fig 5.1`
   - `bash workflow/scripts/sync_root_compat.sh`
   - `bash workflow/scripts/check_bundle_sync.sh`
-  - `python3 tools/cli.py sync-workflow-assets --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json`
-  - `python3 tools/cli.py release-preflight --config /home/ub/xianyu/wurenji_work/workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py sync-workflow-assets --config <workspace.json>`
+  - `python3 tools/cli.py release-preflight --config <workspace.json>`
   - `python3 tools/cli.py selftest`
   - `git diff --check`
 
@@ -324,3 +357,101 @@
   - `bash workflow/scripts/check_bundle_sync.sh`
   - `python3 tools/cli.py selftest`
   - `git diff --check`
+
+## 2026-04-24 (reference rendering format)
+
+- Purpose: 让工作流输出的 `REFERENCES.md` 与最终 DOCX 参考文献条目更贴近中文论文常用格式，避免默认英文式空格、年份后置和 DOI 尾缀不符合学校样式预期。
+- Changes:
+  - 调整 `tools/core/writing.py` 中 `_render_reference_text()` 的默认渲染规则，输出改为紧凑中文条目格式，例如 `[1]作者.题名[J].期刊,年份,卷(期):页码.`。
+  - 去除默认参考文献渲染中的英文空格样式与自动 DOI/URL 尾缀，使 `normalize-citations` 后的 `REFERENCES.md` 可直接用于中文毕业论文终稿。
+  - 保留 `reference_registry.json` 中的 DOI/URL 元数据，仅改变最终展示层，不影响注册表作为内部证据索引的作用。
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - `python3 tools/cli.py normalize-citations --config <workspace.json>`
+  - `python3 tools/cli.py release-build --config <workspace.json>`
+  - `python3 tools/cli.py release-verify --config <workspace.json>`
+
+## 2026-04-24 (ER layout options)
+
+- Purpose: 让 `dbdia-er` 在正式工作流里支持单图级布局微调，解决中文属性较多时固定横向排版过宽、交叉线过多的问题，而不需要回退成静态图片。
+- Changes:
+  - 更新 `tools/core/figure_assets.py`，为 `er_figure_specs.<fig>` 新增可选 `render_options`，支持 `rankdir`、`nodesep`、`ranksep`、`fontsize`、`svg_width` 等局部布局参数，并纳入 `spec_hash`。
+  - 更新 `tools/core/selftest.py`，为自测试 ER 图加入 `rankdir=TB` 回归断言，确保生成的 `.dot` 侧车真实体现布局覆盖。
+  - 更新 `workflow/README.md`、`tools/README.md`、`workflow/WORKSPACE_SPEC.md`、`workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md`，补充 `er_figure_specs.render_options` 的正式说明。
+- Validation:
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+  - `python3 tools/cli.py prepare-figures --config <workspace.json>`
+
+## 2026-04-25 (template-driven docx build)
+
+- Purpose: 让工作流支持“以现成学校 DOCX 为母版回填论文内容”，而不是只能从空白文档起稿，并在模板模式下显式阻断图表题注误用三级编号的问题。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `document_format.template_docx` 支持；启用后基础稿从母版 DOCX 起稿，保留前缀内容，并按 donor 中的正文前 section break 重新组织摘要、目录与正文，而不是删光后重插新的 section。
+  - 在模板模式下保留母版的样式、页眉页脚与节设置，不再重写页面版式与页脚页码字段；同时对 `FigureCaption` / `TableCaption` 段落显式清除编号属性，避免模板多级编号串入题注。
+  - 为模板模式补充两级图表编号收口，把子表号写法在输出阶段重排为连续的 `表4.x`，并同步替换正文引用；模板终稿中不再允许三级图表编号。
+  - 更新 `tools/core/selftest.py`，新增模板母版构建回归，覆盖“母版未被改写、声明页前缀保留、页眉保留、模板终稿不含三级图表编号”，并让简化母版 fixture 也能走模板模式。
+  - 更新 `workflow/10-document-format-profiles.md`、`workflow/README.md`、`workflow/WORKSPACE_SPEC.md`、`workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md` 与 `tools/README.md`，补充 `document_format.template_docx` 的正式说明。
+- Validation:
+  - `python3 -m py_compile tools/core/document_format.py tools/core/build_final_thesis_docx.py tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-04-26 (school-template profile configuration)
+
+- Purpose: 将“参考既有学校终稿视觉效果”的诉求收口为正式的工作流配置能力，而不是继续依赖一次性的 donor DOCX 套模实验。
+- Changes:
+  - 在 `tools/core/document_format.py` 中新增学校模板 profile `cqcst-undergrad-zh`，补齐 donor 对应的页边距、正文、标题、题注、页眉页脚与目录样式参数。
+  - 为 `build_final_thesis_docx.py` 新增 `front_matter`、`section_page_numbering`、`header_footer.start_section_index` 等配置面，使工作流能按配置生成原创性声明页、目录标题和前置页/正文分段页码，而不是写死在单个模板里。
+  - 为 `postprocess_word_format.py` / `.ps1` 新增分段页眉页脚与 section 页码样式设置，支持“声明页无页眉页脚、前置页罗马页、正文阿拉伯页”的学校模板终排需求。
+  - 保留图表两级编号规则，并把子表号写法在学校模板 profile 下收口为连续的 `表4.x`。
+- Validation:
+  - `python3 -m py_compile tools/core/document_format.py tools/core/build_final_thesis_docx.py tools/windows/postprocess_word_format.py`
+  - `python3 tools/cli.py selftest`
+  - `python3 tools/cli.py build --config <workspace.json> --output-name school-template-check.docx`
+  - `python3 tools/cli.py release-verify --config <workspace.json>`
+  - `python3 tools/cli.py postprocess --config <workspace.json>`
+
+## 2026-04-26 (template workflow body styles)
+
+- Purpose: 修复 `document_format.template_docx` 模式下正文段落直接继承 donor 样式，导致摘要到参考文献缺少工作流固定行距、首行缩进和题注样式的问题。
+- Changes:
+  - 为模板 DOCX 模式新增 `document_format.template_body_style_source` 配置；默认保留原模板样式行为，设置为 `workflow` 时仅继承母版前置页与节结构，正文段落样式按当前 profile 写入。
+  - 调整 `build_final_thesis_docx.py` 中的样式配置、正文段落格式、标题字体和图表题注生成逻辑，使学校模板配置可以保留封面/声明页，同时恢复工作流正文行距与缩进。
+  - 更新 `tools/core/selftest.py`，新增模板母版构建下的正文段落 XML 断言，校验固定 23 磅行距、首行缩进和段前段后设置。
+- Validation:
+  - `python3 -m py_compile tools/core/document_format.py tools/core/build_final_thesis_docx.py tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+  - `python3 tools/cli.py release-build --config <workspace.json>`
+  - `python3 tools/cli.py release-verify --config <workspace.json>`
+  - `python3 tools/cli.py postprocess --config <workspace.json>`
+
+## 2026-04-26 (template citation bookmark ids)
+
+- Purpose: 修复 donor DOCX 母版自带 `_Toc` 书签占用低位 `w:id` 后，参考文献 `ref_1` 书签复用同一 id，导致 Windows Word 终排时出现“错误!未找到引用源。”的问题。
+- Changes:
+  - 调整 `build_final_thesis_docx.py` 的参考文献 bookmark 分配逻辑，从当前 DOCX 已有最大 `bookmarkStart` id 之后开始生成 `ref_<n>`，避免与模板内置目录书签冲突。
+  - 扩展 `verify_citation_links.py` 和 final summary，检测重复 `bookmarkStart` id、终稿缺失引用 bookmark，以及 Word 本地化的“未找到引用源”字段结果。
+  - 更新 Windows postprocess Python/PowerShell 审计逻辑，使终排阶段遇到错误引用字段时直接失败。
+  - 更新 selftest，新增“模板已存在 bookmark id=1 时，`ref_1` 不得复用该 id”的回归断言。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/verify_citation_links.py tools/core/release_summary.py tools/core/selftest.py tools/windows/postprocess_word_format.py`
+  - `python3 tools/cli.py selftest`
+  - `python3 tools/cli.py release-build --config <workspace.json>`
+  - `python3 tools/cli.py release-verify --config <workspace.json>`
+  - `python3 tools/cli.py postprocess --config <workspace.json>`
+
+## 2026-04-26 (school-template documentation and reference provenance)
+
+- Purpose: 将学校模板 DOCX 接入、重庆城市科技学院 profile 使用方式、图表两级编号要求，以及中文参考文献来源审计规则沉淀为通用 workflow 文档，而不是只保留在单个项目对话中。
+- Changes:
+  - 更新 `workflow/10-document-format-profiles.md`，明确 `cqcst-undergrad-zh` 推荐与 `template_docx + template_body_style_source=workflow` 配合使用，并说明 donor 与 workflow 正文样式的职责边界。
+  - 更新 `workflow/README.md` 与 `workflow/references/command-map.md`，补充学校模板发布命令、两级图表编号检查和知网/维普来源审计要求。
+  - 更新 `workflow/CHAPTER_EXECUTION.md`，明确参考文献中文紧凑格式、`reference_registry` 来源字段、知网/维普可检索规则，以及避免 `[5][6]` 堆叠引用。
+  - 在 workspace config 模板与示例中新增可选 `writing.reference_source_audit_md` 路径，便于工作区显式登记来源审计材料。
+- Validation:
+  - `python3 tools/cli.py version`
+  - `python3 tools/cli.py selftest`
+  - `python3 tools/cli.py check-workspace --config <workspace.json>`
+  - `python3 tools/cli.py release-build --config <workspace.json>`
+  - `python3 tools/cli.py release-verify --config <workspace.json>`
+  - `python3 tools/cli.py postprocess --config <workspace.json>`

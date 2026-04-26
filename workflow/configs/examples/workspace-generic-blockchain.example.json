@@ -32,6 +32,7 @@
     "literature_pack_md": "docs/writing/literature_pack.md",
     "reference_registry_json": "docs/writing/reference_registry.json",
     "citation_audit_md": "docs/writing/citation_audit.md",
+    "reference_source_audit_md": "docs/writing/reference_source_audit.md",
     "research_dir": "docs/writing/research",
     "research_index_json": "docs/writing/research_index.json",
     "research_index_md": "docs/writing/research_index.md",

@@ -125,6 +125,9 @@
 
 - 不手工写编号
 - 由 `finalize-chapter` 按 registry 自动刷新
+- 参考文献条目采用中文紧凑格式：`[序号]作者.题名[J].期刊,年份,卷(期):页码.`
+- `reference_registry.json` 中应保留来源字段，至少包含 `source_query`，并优先记录 `source=cnki` 或 `source=vip`
+- 正式交付前应整理来源审计表，确认每条文献至少能在知网或维普之一检索到；无法确认来源时不得硬编为可检索
 
 ### 引用编号
 
@@ -132,7 +135,7 @@
 - `finalize-chapter` 会自动刷新 `docs/writing/citation_audit.md`
 - 如需单独整理一次，可执行 `python3 workflow_bundle/tools/cli.py normalize-citations --config <workspace.json>`
 - 同一文献尽量只在一个主要论证位置使用一次；若必须重复使用，允许保留，但应接受 `citation_audit.md` 中的重复引用告警
-- 同一句中尽量只保留一个引用；若确需多文献支撑，应拆成相邻句分别引用，并接受 `citation_audit.md` 中的单句多引用告警
+- 同一句中尽量只保留一个引用；避免 `[5][6]` 这类堆叠引用；若确需多文献支撑，应拆成相邻句分别引用，并接受 `citation_audit.md` 中的单句多引用告警
 
 ### 08-致谢.md
 

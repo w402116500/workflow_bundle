@@ -23,6 +23,15 @@ $wdHeaderFooterPrimary = 1
 $wdCollapseEnd = 0
 $wdFieldPage = 33
 $wdFieldNumPages = 26
+$wdPageNumberStyleArabic = 0
+$wdPageNumberStyleUppercaseRoman = 1
+$wdPageNumberStyleLowercaseRoman = 2
+$referenceFieldErrorMarkers = @(
+    "错误!未找到引用源",
+    "错误！未找到引用源",
+    "Error! Reference source not found",
+    "Error! Bookmark not defined"
+)
 
 function Get-DefaultDocumentFormats {
     @{
@@ -67,6 +76,32 @@ function Get-DefaultDocumentFormats {
                 header_size_pt = 10.5
                 footer_size_pt = 10.5
             }
+        }
+        "cqcst-undergrad-zh" = @{
+            profile = "cqcst-undergrad-zh"
+            body = @{
+                font_cn = "SimSun"
+                font_en = "Times New Roman"
+                line_spacing_pt = 23.0
+            }
+            captions = @{
+                figure = @{
+                    line_spacing_pt = 23.0
+                }
+            }
+            header_footer = @{
+                enabled = $true
+                header_text = "重庆城市科技学院毕业论文（设计）"
+                header_font_cn = "SimSun"
+                header_font_en = "Times New Roman"
+                header_size_pt = 10.5
+                footer_size_pt = 10.5
+                start_section_index = 2
+            }
+            section_page_numbering = @(
+                @{ section_index = 2; style = "upper-roman"; start = 4 },
+                @{ section_index = 3; style = "arabic"; start = 1 }
+            )
         }
     }
 }
@@ -249,6 +284,12 @@ function Test-ReferenceFieldSuperscripts {
                     $failures += "${refId}:<empty>"
                     continue
                 }
+                foreach ($marker in $referenceFieldErrorMarkers) {
+                    if ($resultText.Contains($marker)) {
+                        $failures += "${refId}:$resultText"
+                        continue 2
+                    }
+                }
                 if (-not [bool]$field.Result.Font.Superscript) {
                     $failures += "${refId}:$resultText"
                 }
@@ -302,6 +343,7 @@ function Apply-HeaderFooter {
     $headerFontEn = [string]$headerFooter.header_font_en
     $headerSize = [double]$headerFooter.header_size_pt
     $footerSize = [double]$headerFooter.footer_size_pt
+    $startSectionIndex = if ($headerFooter.start_section_index) { [int]$headerFooter.start_section_index } else { 1 }
 
     for ($index = 1; $index -le $Doc.Sections.Count; $index++) {
         $section = $Doc.Sections.Item($index)
@@ -310,15 +352,19 @@ function Apply-HeaderFooter {
         try { $section.Footers($wdHeaderFooterPrimary).LinkToPrevious = $false } catch {}
 
         $headerRange = $section.Headers($wdHeaderFooterPrimary).Range
-        $headerRange.Text = $headerText
         $headerRange.ParagraphFormat.Alignment = $wdAlignParagraphCenter
         $headerRange.ParagraphFormat.LineSpacingRule = $wdLineSpaceExactly
         $headerRange.ParagraphFormat.LineSpacing = $lineSpacing
-        $headerRange.Font.NameFarEast = $headerFontCn
-        $headerRange.Font.Name = $headerFontEn
-        $headerRange.Font.Size = $headerSize
-        $headerRange.Font.Bold = 0
-        $headerRange.Font.Color = $wdColorBlack
+        if ($index -lt $startSectionIndex) {
+            $headerRange.Text = ""
+        } else {
+            $headerRange.Text = $headerText
+            $headerRange.Font.NameFarEast = $headerFontCn
+            $headerRange.Font.Name = $headerFontEn
+            $headerRange.Font.Size = $headerSize
+            $headerRange.Font.Bold = 0
+            $headerRange.Font.Color = $wdColorBlack
+        }
 
         $footer = $section.Footers($wdHeaderFooterPrimary)
         $footerRange = $footer.Range
@@ -326,6 +372,9 @@ function Apply-HeaderFooter {
         $footerRange.ParagraphFormat.Alignment = $wdAlignParagraphCenter
         $footerRange.ParagraphFormat.LineSpacingRule = $wdLineSpaceExactly
         $footerRange.ParagraphFormat.LineSpacing = $lineSpacing
+        if ($index -lt $startSectionIndex) {
+            continue
+        }
         $footerRange.Font.NameFarEast = "SimSun"
         $footerRange.Font.Name = "Times New Roman"
         $footerRange.Font.Size = $footerSize
@@ -345,6 +394,51 @@ function Apply-HeaderFooter {
         $footerRange = $footer.Range
         $footerRange.Collapse($wdCollapseEnd)
         $footerRange.InsertAfter("页")
+    }
+}
+
+function Get-PageNumberStyleConstant {
+    param([string]$Style)
+    $normalized = if ($null -eq $Style) { "" } else { [string]$Style }
+    switch ($normalized.ToLowerInvariant()) {
+        "arabic" { return $wdPageNumberStyleArabic }
+        "decimal" { return $wdPageNumberStyleArabic }
+        "upper-roman" { return $wdPageNumberStyleUppercaseRoman }
+        "lower-roman" { return $wdPageNumberStyleLowercaseRoman }
+        default { return $null }
+    }
+}
+
+function Apply-SectionPageNumbering {
+    param($Doc, [hashtable]$DocumentFormat)
+
+    if (-not $DocumentFormat.ContainsKey("section_page_numbering")) {
+        return
+    }
+    $items = $DocumentFormat.section_page_numbering
+    if (-not ($items -is [System.Collections.IEnumerable])) {
+        return
+    }
+    foreach ($item in $items) {
+        if (-not ($item -is [System.Collections.IDictionary])) {
+            continue
+        }
+        $sectionIndex = if ($item.section_index) { [int]$item.section_index } else { 0 }
+        if ($sectionIndex -le 0 -or $sectionIndex -gt $Doc.Sections.Count) {
+            continue
+        }
+        try {
+            $pageNumbers = $Doc.Sections.Item($sectionIndex).Footers($wdHeaderFooterPrimary).PageNumbers
+            $pageNumbers.RestartNumberingAtSection = $true
+            if ($item.Contains("start") -and $null -ne $item.start) {
+                $pageNumbers.StartingNumber = [int]$item.start
+            }
+            $styleConstant = Get-PageNumberStyleConstant -Style ([string]$item.style)
+            if ($null -ne $styleConstant) {
+                $pageNumbers.NumberStyle = $styleConstant
+            }
+        } catch {
+        }
     }
 }
 
@@ -428,6 +522,7 @@ try {
     Set-HyperlinksBlack -Doc $doc
     Format-InlineShapes -Doc $doc -DocumentFormat $documentFormat
     Apply-HeaderFooter -Doc $doc -DocumentFormat $documentFormat
+    Apply-SectionPageNumbering -Doc $doc -DocumentFormat $documentFormat
 
     try { $doc.Fields.Update() | Out-Null } catch {}
     try {

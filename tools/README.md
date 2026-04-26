@@ -80,7 +80,9 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - 第 5 章 `prepare-chapter` 会强制消费工作区中的 `code_evidence_pack`，要求按模块输出后端实现、前端实现和真实代码截图
 - `prepare-figures` 会生成项目专属配图并同步更新 `workspace.json.figure_map`，发布脚本会在构建前自动调用该步骤
 - `prepare-figures` 会在 `word_output/figure_prepare_summary.json` 中记录本次图生成/缓存命中状态
+- `prepare-figures` 支持通过 `static_figure_specs` 按图号显式采用 workspace 内现成位图；该配置是输入，`figure_map` 只是输出登记
 - `prepare-figures` 支持通过 `er_figure_specs` 按图号显式启用 `dbdia-er`，用于把指定 E-R 图从本地 `.dbdia` 源稳定生成到 PNG；该配置是输入，`figure_map` 只是输出登记
+- `er_figure_specs.<fig>.render_options` 支持对单张 ER 图显式微调 `rankdir`、`nodesep`、`ranksep`、`fontsize`、`svg_width`
 - 启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 写出 `.dbdia/.dot/.svg` 侧车文件；运行时依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次恢复需要 `java/javac` 与 `node/npm`
 - `prepare-ai-figures` 会把 `ai_figure_specs` 中声明的 AI 插图生成到本地 PNG，写入 `docs/images/generated_ai/`，但不会直接更新 `workspace.json.figure_map`
 - `prepare-reference-guides` 会把 `reference_guide_specs` 中声明的教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
@@ -96,8 +98,10 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - 若单张 AI 图因额度不足或结果质量问题不再适合走联网生图，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures` 恢复该图号的确定性生成资源
 - `postprocess --config <workspace.json>` 会自动解析基础排版稿输入、Windows 终稿输出和终稿图页码日志输出
 - `postprocess --config <workspace.json>` 现在会读取 `document_format`，并在 WSL 环境下自动桥接宿主 Windows PowerShell / Word 做终排；若正文引用上标审计失败，命令会直接返回非零退出码
-- `document_format.profile` 用于控制基础排版稿的页边距、行距、标题、题注、页眉页脚与图表编号风格；当前内置 `legacy` 与 `cuit-undergrad-zh`
+- `document_format.profile` 用于控制基础排版稿的页边距、行距、标题、题注、页眉页脚与图表编号风格；当前内置 `legacy`、`cuit-undergrad-zh` 与 `cqcst-undergrad-zh`
 - `document_format.code_blocks` 用于控制 fenced code block 的 DOCX 导出方式，当前支持 `render_mode=image|text` 与 `text_style=plain-paper|mono-block`
+- `document_format.template_docx` 支持指定一份现成 DOCX 作为基础稿母版；构建器会保留母版前缀骨架并重建摘要、目录与正文
+- `document_format.template_body_style_source=workflow` 支持在母版模式下仅继承封面/声明页/节结构，正文段落样式仍按工作流 profile 写入
 - `write-build-summary` 会把 preflight、figure cache 和基础排版稿 DOCX 信息落到 `word_output/build_summary.json`
 - `write-release-summary` 会把 preflight、figure cache、DOCX 时间戳和引用校验结果落到 `word_output/release_summary.json`
 - `write-finalization-summary` 会把 Word 终排后的 base/final DOCX、终稿图页码日志，以及基础稿/终稿正文引用上标比对结果落到 `final/final_summary.json`

@@ -53,6 +53,11 @@
 - 校验引用锚点
   - `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
   - `bash workflow_bundle/workflow/scripts/verify_release.sh`
+- 学校模板发布建议仍走同一正式入口；区别只在 workspace config：
+  - `document_format.profile = cqcst-undergrad-zh`
+  - `document_format.template_docx = <学校模板或 donor DOCX>`
+  - `document_format.template_body_style_source = workflow`
+  - 发布顺序保持：`release-build` -> `release-verify` -> `postprocess`
 
 ## 官方工具 CLI
 
@@ -121,4 +126,6 @@
 - `figure_map` 是输出登记表；如需显式启用本地 E-R 图，使用 `er_figure_specs` 而不是手工长期编辑 `figure_map`
 - `dbdia-er` 依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次干净运行需要本机可用 `java/javac` 与 `node/npm`
 - `document_format` 是当前 workspace 的正式版式入口；如需学校模板式排版或文字代码块导出，应在 workspace config 中声明，而不是手工改 DOCX
+- 重庆城市科技学院模板类交付应使用 `cqcst-undergrad-zh`，并在交付前检查源稿和 DOCX 中不存在 `图/表x.x.x`、`图/表x.x-x`
+- 参考文献正式交付前应保留 `reference_registry.json`、`citation_audit.md` 与文献来源审计表；来源审计至少确认每条文献可在知网或维普之一检索到
 - `postprocess --config` 在 WSL 下会自动桥接宿主 Windows PowerShell / Word，并对正文引用上标做最终审计；如果桥接或审计失败，应先修 workflow 再重新发布

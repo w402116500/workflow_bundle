@@ -1,7 +1,28 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.6.3`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.6.4`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
+
+## [0.6.4] - 2026-04-26
+
+### Added
+
+- 新增 `cqcst-undergrad-zh` 文档格式 profile，用于重庆城市科技学院本科毕业论文（设计）模板化交付。
+- 新增 `document_format.template_docx` / `template_body_style_source=workflow` 模板母版模式，支持保留学校封面、英文封面、原创性声明、节结构和页码规则，同时让正文继续采用工作流稳定段落样式。
+- 新增 `static_figure_specs` 与 `er_figure_specs.<fig>.render_options`，支持显式接管静态图件和按图号微调 `dbdia-er` 布局。
+- 新增参考文献来源审计配置示例，鼓励工作区记录知网、维普等可检索来源证据。
+
+### Fixed
+
+- 修复模板 DOCX 自带书签 ID 与参考文献 bookmark 冲突后，Word 终排出现“错误!未找到引用源”的问题。
+- 修复 Markdown 参考式图片在 DOCX 导出、工作区检查和自测中的识别缺口。
+- 增强图表编号校验，阻断 `图/表 x.x.x` 这类三级编号进入最终文档。
+
+### Changed
+
+- 参考文献默认渲染调整为中文紧凑格式，例如 `[1]作者.题名[J].期刊,年份,卷(期):页码.`。
+- `release-verify`、Windows postprocess 与 final summary 现在会检测重复 bookmark ID、缺失引用 bookmark 和 Word 本地化错误引用字段。
+- 当前 bundle 正式版本提升为 `0.6.4`。
 
 ## [0.6.3] - 2026-04-20
 
@@ -130,6 +151,7 @@
 
 ## Historical Tags
 
+- `v0.6.4`
 - `v0.6.3`
 - `v0.6.2`
 - `v0.6.1`
