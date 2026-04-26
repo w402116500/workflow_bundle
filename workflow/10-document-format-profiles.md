@@ -48,9 +48,14 @@
   - 页眉：`重庆城市科技学院毕业论文（设计）`
   - 前置页支持独立“原创性声明”页
   - 图表编号保持两级 `图4.2 / 表4.3`
+- 默认内置模板路径：`workflow/templates/docx/cqcst-undergrad-template.docx`
 - 推荐与 `document_format.template_docx` 配合使用：
-  - donor DOCX 负责中英文封面、原创性声明、分节与页码骨架
+  - 不显式填写 `template_docx` 时，profile 会默认使用内置模板
+  - 如学校后续更新了官方母版，可在 workspace config 中用 `template_docx` 覆盖内置模板
+  - bundled 模板和说明文件会随 `sync-workflow-assets` 一起同步到 workspace
+  - donor DOCX 负责中英文封面与分节骨架
   - `template_body_style_source = workflow` 负责摘要到参考文献的正文行距、首行缩进、标题和题注样式
+  - `document_format.front_matter.cover_pages` 负责把标题、学院/School、专业班级、学号、姓名、导师、日期回填到封面
   - 构建与后处理都必须继续走 `tools/cli.py`，不要手工复制 Word 内容
 
 ## 3. 代码块导出策略
@@ -90,8 +95,27 @@
 {
   "document_format": {
     "profile": "cqcst-undergrad-zh",
-    "template_docx": "path/to/cqcst-template-or-donor.docx",
-    "template_body_style_source": "workflow"
+    "template_body_style_source": "workflow",
+    "front_matter": {
+      "cover_pages": {
+        "cn": {
+          "college": "（填写学院）",
+          "major_class": "（填写专业班级）",
+          "student_id": "2026000001",
+          "name": "张三",
+          "supervisor": "李四 讲师",
+          "date": "二〇二六年六月"
+        },
+        "en": {
+          "school": "(Fill in School)",
+          "major_class": "(Fill in Major and Class)",
+          "student_id": "2026000001",
+          "name": "Zhang San",
+          "supervisor": "Lecturer Li Si",
+          "date": "June, 2026"
+        }
+      }
+    }
   },
   "postprocess": {
     "windows_bridge": {
@@ -131,6 +155,7 @@ python3 workflow_bundle/tools/cli.py postprocess --config <workspace.json>
 ## 8. DOCX 母版模式
 
 - `document_format.template_docx` 适合“学校现成论文模板/成稿骨架”场景。
+- `cqcst-undergrad-zh` 默认已经绑定 bundle 内置模板；若直接使用内置模板，通常只需要补 `front_matter.cover_pages`，不必再手写 `template_docx`。
 - 当前正式行为是“样式骨架模式”：
   - 读取母版 DOCX
   - 保留母版中第一个正文主标题之前的前缀内容（例如原创性声明）

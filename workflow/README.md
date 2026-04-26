@@ -93,7 +93,9 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `document_format` 用于声明当前 workspace 的文档版式 profile 与代码块导出方式；当前支持 `legacy` / `cuit-undergrad-zh` / `cqcst-undergrad-zh`，以及 `document_format.code_blocks.render_mode=image|text`
 - `document_format.template_docx` 可把现成学校 DOCX 作为基础稿母版使用；当前正式模式会保留母版中第一个正文主标题之前的前缀内容，再用 workspace 正文重建后续章节
 - `document_format.template_body_style_source=workflow` 可在保留母版封面、声明页和节结构的同时，让摘要到参考文献继续套用工作流 profile 的段落行距、首行缩进、标题和题注样式
-- 重庆城市科技学院模板建议使用 `cqcst-undergrad-zh + template_docx + template_body_style_source=workflow`，让 donor 负责封面/声明/页码骨架，正文样式仍由工作流统一写入
+- `sync-workflow-assets` 现在会把 bundle 内置学校模板同步到 workspace 的 `workflow/templates/docx/`
+- 重庆城市科技学院模板建议使用 `cqcst-undergrad-zh + template_body_style_source=workflow`；该 profile 默认会引用内置模板 `workflow/templates/docx/cqcst-undergrad-template.docx`
+- 若需要把封面字段一起回填，应在 `document_format.front_matter.cover_pages.cn/en` 中填写标题、学院/School、专业班级、学号、姓名、导师、日期
 - 学校模板交付前应同时检查源稿和 DOCX：图表编号只能是 `图x.x / 表x.x`，不得出现 `x.x.x` 或 `x.x-x`
 - 参考文献应由 `reference_registry.json` 管理，格式化为中文紧凑条目；每条文献至少记录一个可追溯来源，默认要求能在知网或维普之一检索到
 - `postprocess --config` 会在 WSL 下自动桥接宿主 Windows PowerShell / Word 完成终排，并强制校验正文 `REF ref_<n>` 交叉引用是否仍保持上标

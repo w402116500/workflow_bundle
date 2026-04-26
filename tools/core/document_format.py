@@ -228,6 +228,7 @@ DOCUMENT_FORMAT_PROFILES: dict[str, dict[str, Any]] = {
     },
     "cqcst-undergrad-zh": {
         "profile": "cqcst-undergrad-zh",
+        "template_docx": "workflow/templates/docx/cqcst-undergrad-template.docx",
         "template_body_style_source": "workflow",
         "page": {
             "width_mm": 210.0,

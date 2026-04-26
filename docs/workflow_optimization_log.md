@@ -455,3 +455,19 @@
   - `python3 tools/cli.py release-build --config <workspace.json>`
   - `python3 tools/cli.py release-verify --config <workspace.json>`
   - `python3 tools/cli.py postprocess --config <workspace.json>`
+
+## 2026-04-26 (bundled cqcst template asset)
+
+- Purpose: 补齐 `cqcst-undergrad-zh` 学校模板链路中“profile 已有、但可分发模板资产缺失”的可用性断点，避免用户还要自行准备 donor DOCX 才能落地。
+- Changes:
+  - 在 `workflow/templates/docx/` 中新增 bundle 内置模板 `cqcst-undergrad-template.docx` 与说明文件。
+  - 更新 `tools/core/runtime_state.py`，让 `sync-workflow-assets` 与 bundle signature 同步纳入 `workflow/templates/docx/*` 这类托管模板资产。
+  - 更新 `tools/core/document_format.py`，让 `cqcst-undergrad-zh` 默认指向内置模板路径 `workflow/templates/docx/cqcst-undergrad-template.docx`。
+  - 更新 `tools/core/build_final_thesis_docx.py`，扩展 `document_format.front_matter.cover_pages.cn/en`，支持回填中英文封面的标题、学院/School、专业班级、学号、姓名、导师和日期。
+  - 扩展 `tools/core/selftest.py`，新增 bundled CQCST 模板分发、默认模板构建、封面字段替换和模板源文件不被改写的回归断言。
+  - 更新 `workflow/README.md`、`workflow/10-document-format-profiles.md`、`workflow/WORKSPACE_SPEC.md`、`workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md`、`workflow/references/command-map.md` 与 `tools/README.md`，明确默认模板路径、同步路径与封面配置方式。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/document_format.py tools/core/build_final_thesis_docx.py tools/core/selftest.py`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`

@@ -1,7 +1,21 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.6.4`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.6.5`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
+
+## [0.6.5] - 2026-04-26
+
+### Added
+
+- 新增 bundle 内置模板资产 `workflow/templates/docx/cqcst-undergrad-template.docx`，并附带说明文件。
+- `sync-workflow-assets` 现会同步 `workflow/templates/docx/*` 到 workspace，本地工作区可以直接消费内置学校模板。
+- `cqcst-undergrad-zh` 现在默认引用内置模板，无需再手工指定 `template_docx`。
+
+### Changed
+
+- 模板封面回填增强：`document_format.front_matter.cover_pages.cn/en` 现可回填中英文封面的标题、学院/School、专业班级、学号、姓名、导师和日期。
+- 自测新增 bundled CQCST 模板分发与构建回归，验证默认模板可被同步、封面字段可被覆盖、源模板不会被构建过程改写。
+- 当前 bundle 正式版本提升为 `0.6.5`。
 
 ## [0.6.4] - 2026-04-26
 
@@ -151,6 +165,7 @@
 
 ## Historical Tags
 
+- `v0.6.5`
 - `v0.6.4`
 - `v0.6.3`
 - `v0.6.2`

@@ -88,8 +88,10 @@
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
 | `document_format.profile` | 文档版式 profile，如 `legacy`。 | DOCX 构建器 | 需要切学校模板时改 |
-| `document_format.template_docx` | 现成 DOCX 母版路径；启用后基础稿从母版起稿。 | DOCX 构建器 | 有现成学校模板时可填 |
+| `document_format.template_docx` | 现成 DOCX 母版路径；启用后基础稿从母版起稿。 | DOCX 构建器 | 有现成学校模板时可填；`cqcst-undergrad-zh` 默认指向 bundle 内置模板 |
 | `document_format.template_body_style_source` | 母版模式下正文样式来源，`template` 或 `workflow`。 | DOCX 构建器 | 需保留封面但正文按工作流排版时填 `workflow` |
+| `document_format.front_matter.cover_pages.cn.*` | 中文封面回填字段，如 `title`、`college`、`major_class`、`student_id`、`name`、`supervisor`、`date`。 | DOCX 构建器 | 用 bundled 学校模板时建议填 |
+| `document_format.front_matter.cover_pages.en.*` | 英文封面回填字段，如 `title`、`school`、`major_class`、`student_id`、`name`、`supervisor`、`date`。 | DOCX 构建器 | 用 bundled 学校模板时建议填 |
 | `document_format.code_blocks.render_mode` | 代码块导出方式，`image` 或 `text`。 | DOCX 构建器 | 按学校要求改 |
 | `document_format.code_blocks.text_style` | 文字代码块样式。 | DOCX 构建器 | 仅 `render_mode=text` 时关注 |
 | `postprocess.final_dir` | Windows 终稿目录。 | `postprocess`、final summary | 一般不改 |

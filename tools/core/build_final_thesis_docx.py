@@ -458,6 +458,17 @@ def _cover_page_overrides() -> dict[str, dict[str, str]]:
     return result
 
 
+def _replace_cell_text_preserving_runs(cell, new_text: str) -> None:
+    for paragraph in cell.paragraphs:
+        if " ".join((paragraph.text or "").split()):
+            _replace_paragraph_text_preserving_run(paragraph, new_text)
+            return
+    if cell.paragraphs:
+        _replace_paragraph_text_preserving_run(cell.paragraphs[0], new_text)
+        return
+    cell.text = new_text
+
+
 def _apply_template_cover_overrides(doc: Document) -> None:
     overrides = _cover_page_overrides()
     if not (overrides["cn"] or overrides["en"]):
@@ -468,17 +479,39 @@ def _apply_template_cover_overrides(doc: Document) -> None:
 
     cn_title = str(overrides["cn"].get("title") or "").strip()
     if cn_title and len(tables[0].rows) >= 3:
-        for paragraph in tables[0].rows[2].cells[0].paragraphs:
-            if " ".join((paragraph.text or "").split()):
-                _replace_paragraph_text_preserving_run(paragraph, cn_title)
-                break
+        _replace_cell_text_preserving_runs(tables[0].rows[2].cells[0], cn_title)
+
+    cn_field_map = {
+        "college": (3, 3),
+        "school": (3, 3),
+        "major_class": (4, 3),
+        "student_id": (5, 3),
+        "name": (6, 3),
+        "supervisor": (7, 3),
+        "date": (8, 0),
+    }
+    for key, (row_idx, cell_idx) in cn_field_map.items():
+        value = str(overrides["cn"].get(key) or "").strip()
+        if value and len(tables[0].rows) > row_idx and len(tables[0].rows[row_idx].cells) > cell_idx:
+            _replace_cell_text_preserving_runs(tables[0].rows[row_idx].cells[cell_idx], value)
 
     en_title = str(overrides["en"].get("title") or "").strip()
     if en_title and len(tables[1].rows) >= 2:
-        for paragraph in tables[1].rows[1].cells[0].paragraphs:
-            if " ".join((paragraph.text or "").split()):
-                _replace_paragraph_text_preserving_run(paragraph, en_title)
-                break
+        _replace_cell_text_preserving_runs(tables[1].rows[1].cells[0], en_title)
+
+    en_field_map = {
+        "school": (2, 3),
+        "college": (2, 3),
+        "major_class": (3, 3),
+        "student_id": (4, 3),
+        "name": (5, 3),
+        "supervisor": (6, 3),
+        "date": (7, 0),
+    }
+    for key, (row_idx, cell_idx) in en_field_map.items():
+        value = str(overrides["en"].get(key) or "").strip()
+        if value and len(tables[1].rows) > row_idx and len(tables[1].rows[row_idx].cells) > cell_idx:
+            _replace_cell_text_preserving_runs(tables[1].rows[row_idx].cells[cell_idx], value)
 
 
 def _create_base_document() -> Document:

@@ -384,6 +384,15 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
         _require(config_path.exists(), f"fixture workspace config missing: {config_path}")
         material_pack_path = fixture_workspace / "docs" / "materials" / "material_pack.json"
         _require(material_pack_path.exists(), f"fixture material pack missing: {material_pack_path}")
+        bundled_template_path = fixture_workspace / "workflow" / "templates" / "docx" / "cqcst-undergrad-template.docx"
+        bundled_template_readme = fixture_workspace / "workflow" / "templates" / "docx" / "README.md"
+        for label, ok, actual in (
+            ("fixture_bundled_cqcst_template_exists", bundled_template_path.exists(), str(bundled_template_path)),
+            ("fixture_bundled_cqcst_template_readme_exists", bundled_template_readme.exists(), str(bundled_template_readme)),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": str(actual)}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "fixture workflow asset sync missed bundled template assets")
 
         resume_example_cmd = [
             sys.executable,
@@ -902,6 +911,82 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             assertion = {"label": label, "ok": ok, "actual": actual}
             stage["assertions"].append(assertion)
             _require(assertion["ok"], "fixture template-backed output validation failed")
+
+        bundled_template_build_config_path = fixture_workspace / "workflow" / "configs" / "bundled_template_workspace.json"
+        bundled_template_build_config = read_json(template_build_config_path)
+        bundled_template_build_config["document_format"] = {
+            "profile": "cqcst-undergrad-zh",
+            "template_body_style_source": "workflow",
+            "front_matter": {
+                "cover_pages": {
+                    "cn": {
+                        "college": "自测试学院",
+                        "major_class": "区块链工程测试班",
+                        "student_id": "2026000001",
+                        "name": "自测试学生",
+                        "supervisor": "自测试导师",
+                        "date": "二〇二六年六月",
+                    },
+                    "en": {
+                        "school": "Selftest School",
+                        "major_class": "Blockchain Test Class",
+                        "student_id": "2026000001",
+                        "name": "Selftest Student",
+                        "supervisor": "Selftest Supervisor",
+                        "date": "June, 2026",
+                    },
+                }
+            },
+        }
+        write_json(bundled_template_build_config_path, bundled_template_build_config)
+
+        bundled_template_sha_before = _sha1_path(bundled_template_path)
+        bundled_template_build_name = "selftest_cqcst_template.docx"
+        bundled_template_build_cmd = [
+            sys.executable,
+            str(cli_path),
+            "build",
+            "--config",
+            str(bundled_template_build_config_path),
+            "--output-name",
+            bundled_template_build_name,
+        ]
+        bundled_template_build_result, _, _ = _run_command(
+            bundled_template_build_cmd,
+            "05c-build-bundled-cqcst-template",
+            logs_dir,
+        )
+        stage["commands"].append(bundled_template_build_result)
+        _require(bundled_template_build_result["returncode"] == 0, "fixture bundled cqcst template build failed")
+
+        bundled_template_docx_path = fixture_workspace / "word_output" / bundled_template_build_name
+        bundled_template_docx_xml = _inspect_docx_xml(bundled_template_docx_path)
+        for label, ok, actual in (
+            ("fixture_bundled_template_output_exists", bundled_template_docx_path.exists(), str(bundled_template_docx_path)),
+            (
+                "fixture_bundled_template_source_unchanged",
+                _sha1_path(bundled_template_path) == bundled_template_sha_before,
+                str(bundled_template_path),
+            ),
+            (
+                "fixture_bundled_template_cover_fields_replaced",
+                all(
+                    token in bundled_template_docx_xml
+                    for token in ["自测试学院", "区块链工程测试班", "2026000001", "自测试学生", "Selftest School", "Selftest Student"]
+                ),
+                bundled_template_docx_xml,
+            ),
+            (
+                "fixture_bundled_template_two_level_caption_numbering",
+                "图4.2" in bundled_template_docx_xml
+                and re.search(r"图\d+\.\d+\.\d+", bundled_template_docx_xml) is None
+                and re.search(r"表\d+\.\d+\.\d+", bundled_template_docx_xml) is None,
+                bundled_template_docx_xml,
+            ),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": actual}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "fixture bundled cqcst template validation failed")
 
         chapter4_negative_text = chapter4_text.replace("<!-- figure:4.2 -->", "", 1)
         chapter4_path.write_text(chapter4_negative_text, encoding="utf-8")
