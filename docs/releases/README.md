@@ -11,6 +11,8 @@
 
 ## 当前记录
 
+- `v0.7.0.md`
+  - 从 `v0.6.3` 干净基线重建的通用核心版本，收口静态图输入、generic donor DOCX、通用引用校验与 generic purity guard。
 - `v0.6.3.md`
   - 新增仓库级 `AGENTS.md` contributor guide，补充 contributors 在 workflow bundle 中的常用命令、测试入口和提交规范。
 - `v0.6.2.md`

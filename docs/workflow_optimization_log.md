@@ -324,3 +324,18 @@
   - `bash workflow/scripts/check_bundle_sync.sh`
   - `python3 tools/cli.py selftest`
   - `git diff --check`
+
+## 2026-04-27 (generic core rebuild line)
+
+- Purpose: 从 `v0.6.3` 干净基线重新收口一条不含学校模板专属能力的 generic core 线，为后续 companion 增量保留清晰边界。
+- Changes:
+  - 回迁通用 figure asset controls，包括静态图输入与 E-R 局部布局参数。
+  - 回迁 generic donor DOCX 模式，包括 donor 前缀骨架保留、正文样式来源开关、reference-style Markdown 图片支持和 bookmark id 安全递增。
+  - 回迁通用 release verification 规则，包括 duplicate bookmark id 检测、本地化引用错误字段检测、reference-style 图片校验与中文紧凑参考文献渲染。
+  - 回迁 Windows 通用后处理中的引用错误字段检测，并补上通用两级图表编号约束。
+  - 为 generic 分支新增 repo 级 purity guard，自测会直接阻断学校模板专属标记重新混入。
+- Validation:
+  - `python3 -m py_compile` 覆盖当前 generic 分支所有已改 Python 文件
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`

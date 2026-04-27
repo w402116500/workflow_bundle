@@ -1,7 +1,32 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.6.3`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.7.0`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
+
+## [0.7.0] - 2026-04-27
+
+### Added
+
+- 回迁通用 figure asset controls：
+  - `static_figure_specs`
+  - `er_figure_specs.render_options`
+- 回迁 generic donor DOCX 模式：
+  - `template_docx`
+  - `template_body_style_source`
+  - donor 前缀骨架保留
+- 回迁通用发布校验增强：
+  - 重复 bookmark id 检测
+  - 本地化引用错误字段检测
+  - reference-style Markdown 图片支持
+  - 中文紧凑参考文献渲染
+- 为 generic 分支新增 repo 级 purity guard，自测会直接阻断学校模板专属标记重新混入。
+
+### Changed
+
+- `check_bundle_sync.sh` 现在兼容 standalone worktree 路径，不再假设外层目录名固定为 `workflow_bundle`。
+- Windows 通用后处理增强现在会把“引用字段结果为空”与“字段结果文本本身为错误提示”统一视为终排失败。
+- 通用两级图表编号约束现在会阻断 `x.x.x` 与 `x-x-x` 这类三级编号进入源稿或导出 DOCX。
+- 当前 bundle 正式版本提升为 `0.7.0`。
 
 ## [0.6.3] - 2026-04-20
 
@@ -130,6 +155,7 @@
 
 ## Historical Tags
 
+- `v0.7.0`
 - `v0.6.3`
 - `v0.6.2`
 - `v0.6.1`
