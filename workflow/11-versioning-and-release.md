@@ -68,3 +68,35 @@
 - `selftest_summary.json`
 
 这样可以反查“某个 DOCX 或某次回归是由哪个 workflow 版本生成的”。
+
+## 8. 分支治理拓扑
+
+自 `v0.7.0` 起，仓库采用“generic core + companion school template”的分支治理方式：
+
+- `main`
+  - 指向当前通用核心线
+  - 当前对应 `v0.7.0`
+- `release/vX.Y.Z-generic`
+  - 保留通用核心版本的发布分支
+  - 应与对应正式 semver tag 对齐
+- `companion/<school-template>`
+  - 承载学校模板专属增量
+  - 不直接替代 `main`
+  - 需要单独版本化、单独验证、单独发布
+- `legacy/<name>`
+  - 保留历史主线或专项版本的治理备份
+  - 用于回溯旧模板线，而不是继续承载新的通用能力
+
+当前仓库的正式拓扑为：
+
+- `main` -> `v0.7.0` generic core
+- `release/v0.7.0-generic` -> `v0.7.0`
+- `companion/cqcst-template` -> `v0.7.0-cqcst.1` 后续维护线
+- `legacy/v0.6.5-school-template` -> 旧学校模板主线备份
+
+对 companion 线而言，需要额外遵守两条规则：
+
+- 学校模板专属能力只在 `companion/<school-template>` 中演进，不回灌到 generic core
+- companion 的后续文档修正或模板兼容性修复可以继续在分支上追加提交，但不应隐式重写已发布的 prerelease tag
+
+这一规则的目的，是把通用工作流核心与学校模板增量解耦，同时保留学校模板线的独立验证与独立发布能力。
