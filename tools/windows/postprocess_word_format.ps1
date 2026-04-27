@@ -23,6 +23,12 @@ $wdHeaderFooterPrimary = 1
 $wdCollapseEnd = 0
 $wdFieldPage = 33
 $wdFieldNumPages = 26
+$referenceFieldErrorMarkers = @(
+    "错误!未找到引用源",
+    "错误！未找到引用源",
+    "Error! Reference source not found",
+    "Error! Bookmark not defined"
+)
 
 function Get-DefaultDocumentFormats {
     @{
@@ -248,6 +254,12 @@ function Test-ReferenceFieldSuperscripts {
                 if (-not $resultText) {
                     $failures += "${refId}:<empty>"
                     continue
+                }
+                foreach ($marker in $referenceFieldErrorMarkers) {
+                    if ($resultText.Contains($marker)) {
+                        $failures += "${refId}:$resultText"
+                        continue 2
+                    }
                 }
                 if (-not [bool]$field.Result.Font.Superscript) {
                     $failures += "${refId}:$resultText"

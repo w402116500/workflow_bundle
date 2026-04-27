@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import re
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,7 +25,8 @@ from core.code_image_renderer import (
     split_code_image_lines,
 )
 from core.document_format import (
-    NUMBER_TOKEN_RE,
+    FIGURE_TABLE_NUMBER_TOKEN_RE,
+    INVALID_FIGURE_TABLE_NUMBER_RE,
     normalize_caption_text,
     normalize_inline_reference_text,
     normalize_internal_figure_number,
@@ -46,13 +48,15 @@ MARKDOWN_REFERENCE_DEF_RE = re.compile(r"^\[(?P<label>[^\]]+)\]:\s*(?P<path><[^>
 HEADING_RE = re.compile(r"^(?P<level>#{1,6})\s+(?P<text>.+?)\s*$")
 TABLE_SEP_RE = re.compile(r"^\|\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|\s*$")
 TABLE_ROW_RE = re.compile(r"^\|.*\|\s*$")
-TABLE_CAPTION_RE = re.compile(rf"^表{NUMBER_TOKEN_RE}\s+.+")
-FIG_CAPTION_RE = re.compile(rf"^图{NUMBER_TOKEN_RE}\s+.+")
+TABLE_CAPTION_RE = re.compile(rf"^表{FIGURE_TABLE_NUMBER_TOKEN_RE}\s+.+")
+FIG_CAPTION_RE = re.compile(rf"^图{FIGURE_TABLE_NUMBER_TOKEN_RE}\s+.+")
 FIG_PLACEHOLDER_RE = re.compile(r"^（配图占位，终稿插入图(?P<figs>.+?)）\s*$")
 FIG_HIDDEN_MARKER_RE = re.compile(r"^<!--\s*figure:\s*(?P<figs>.+?)\s*-->\s*$")
 REF_ENTRY_RE = re.compile(r"^\[(\d+)\]\s*")
 CITE_RE = re.compile(r"\[(\d+)\]")
 TRAILING_URL_RE = re.compile(r"\s+(?:https?|ftp)://\S+\s*$", re.IGNORECASE)
+INVALID_FIGURE_REF_RE = re.compile(rf"图(?P<num>{INVALID_FIGURE_TABLE_NUMBER_RE})")
+INVALID_TABLE_REF_RE = re.compile(rf"表(?P<num>{INVALID_FIGURE_TABLE_NUMBER_RE})")
 
 
 DEFAULT_CHAPTER_ORDER = [
@@ -298,7 +302,7 @@ def _load_settings(config_path: Path | None) -> BuildSettings:
 
 
 def _extract_figure_number(text: str) -> str | None:
-    match = re.match(rf"^图(?P<num>{NUMBER_TOKEN_RE})\s+.+$", text.strip())
+    match = re.match(rf"^图(?P<num>{FIGURE_TABLE_NUMBER_TOKEN_RE})\s+.+$", text.strip())
     if not match:
         return None
     return normalize_internal_figure_number(match.group("num"))
@@ -434,6 +438,31 @@ def _clear_paragraph_numbering(paragraph) -> None:
     num_pr = p_pr.find(qn("w:numPr"))
     if num_pr is not None:
         p_pr.remove(num_pr)
+
+
+def _validate_two_level_figure_table_line(text: str, source_label: str, line_no: int) -> None:
+    fig_match = INVALID_FIGURE_REF_RE.search(text)
+    if fig_match:
+        raise RuntimeError(
+            f"{source_label}:{line_no} contains invalid figure numbering `{fig_match.group(0)}`; figure numbers must be two-level"
+        )
+    table_match = INVALID_TABLE_REF_RE.search(text)
+    if table_match:
+        raise RuntimeError(
+            f"{source_label}:{line_no} contains invalid table numbering `{table_match.group(0)}`; table numbers must be two-level"
+        )
+
+
+def _validate_workspace_caption_numbering(md_files: list[Path]) -> None:
+    for path in md_files:
+        for idx, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            _validate_two_level_figure_table_line(line, str(path), idx)
+
+
+def _validate_docx_caption_numbering(docx_path: Path) -> None:
+    with zipfile.ZipFile(docx_path) as archive:
+        document_xml = archive.read("word/document.xml").decode("utf-8", "ignore")
+    _validate_two_level_figure_table_line(document_xml, str(docx_path), 1)
 
 
 def _next_nonempty_line(lines: list[str], start_index: int) -> str:
@@ -2017,6 +2046,7 @@ def build():
     md_files = [SETTINGS.input_dir / n for n in SETTINGS.chapter_order if (SETTINGS.input_dir / n).exists()]
     if not md_files:
         raise RuntimeError(f"no md files found in: {SETTINGS.input_dir}")
+    _validate_workspace_caption_numbering(md_files)
 
     figures: list[FigureItem] = []
     for idx, f in enumerate(md_files):
@@ -2034,6 +2064,7 @@ def build():
     except PermissionError:
         out_docx = SETTINGS.output_dir / f"{SETTINGS.output_docx.stem}_v2{SETTINGS.output_docx.suffix}"
         doc.save(str(out_docx))
+    _validate_docx_caption_numbering(out_docx)
 
     with SETTINGS.figure_log.open("w", newline="", encoding="utf-8") as fp:
         w = csv.writer(fp)

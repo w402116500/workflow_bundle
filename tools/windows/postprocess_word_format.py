@@ -28,6 +28,12 @@ wdHeaderFooterPrimary = 1
 wdCollapseEnd = 0
 wdFieldPage = 33
 wdFieldNumPages = 26
+REFERENCE_FIELD_ERROR_MARKERS = (
+    "错误!未找到引用源",
+    "错误！未找到引用源",
+    "Error! Reference source not found",
+    "Error! Bookmark not defined",
+)
 
 
 def _load_document_format(config_path: Path | None) -> dict[str, object]:
@@ -151,6 +157,9 @@ def _verify_reference_field_superscripts(doc) -> list[str]:
                 result_text = str(result_range.Text or "").strip()
                 if not result_text:
                     failures.append(f"{match.group(2)}:<empty>")
+                    continue
+                if any(marker in result_text for marker in REFERENCE_FIELD_ERROR_MARKERS):
+                    failures.append(f"{match.group(2)}:{result_text}")
                     continue
                 if not bool(result_range.Font.Superscript):
                     failures.append(f"{match.group(2)}:{result_text}")

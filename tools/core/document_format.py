@@ -7,8 +7,10 @@ from typing import Any, Mapping
 
 DEFAULT_DOCUMENT_FORMAT_PROFILE = "legacy"
 NUMBER_TOKEN_RE = r"\d+(?:[.-]\d+)+"
-FIGURE_CAPTION_RE = re.compile(rf"^(?P<label>图)(?P<num>{NUMBER_TOKEN_RE})(?P<rest>\s+.+)$")
-TABLE_CAPTION_RE = re.compile(rf"^(?P<label>表)(?P<num>{NUMBER_TOKEN_RE})(?P<rest>\s+.+)$")
+FIGURE_TABLE_NUMBER_TOKEN_RE = r"\d+[.-]\d+(?![.-]\d)"
+INVALID_FIGURE_TABLE_NUMBER_RE = r"\d+(?:[.-]\d+){2,}"
+FIGURE_CAPTION_RE = re.compile(rf"^(?P<label>图)(?P<num>{FIGURE_TABLE_NUMBER_TOKEN_RE})(?P<rest>\s+.+)$")
+TABLE_CAPTION_RE = re.compile(rf"^(?P<label>表)(?P<num>{FIGURE_TABLE_NUMBER_TOKEN_RE})(?P<rest>\s+.+)$")
 
 
 DOCUMENT_FORMAT_PROFILES: dict[str, dict[str, Any]] = {
@@ -295,8 +297,8 @@ def normalize_inline_reference_text(text: str, document_format: Mapping[str, Any
         label = match.group("label")
         return f"{label}{left}{_normalize_number_token(match.group('num'), equation_style)}{right}"
 
-    value = re.sub(rf"图(?P<num>{NUMBER_TOKEN_RE})", _replace_figure, text)
-    value = re.sub(rf"表(?P<num>{NUMBER_TOKEN_RE})", _replace_table, value)
+    value = re.sub(rf"图(?P<num>{FIGURE_TABLE_NUMBER_TOKEN_RE})", _replace_figure, text)
+    value = re.sub(rf"表(?P<num>{FIGURE_TABLE_NUMBER_TOKEN_RE})", _replace_table, value)
     value = re.sub(rf"(?P<label>式|公式)\s*[（(](?P<num>{NUMBER_TOKEN_RE})[）)]", _replace_equation, value)
     return value
 
