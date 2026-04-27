@@ -93,6 +93,14 @@ SELFTEST_GENERIC_ER_TABLE_DETAILS = [
         ],
     },
 ]
+GENERIC_SCOPE_PROHIBITED_MARKERS = (
+    "cqcst" + "-undergrad-zh",
+    "workflow/templates/" + "docx",
+    "front_matter.cover_" + "pages",
+    "template_layout_" + "source",
+    "\u91cd\u5e86\u57ce\u5e02\u79d1\u6280\u5b66\u9662",
+)
+GENERIC_SCOPE_TEXT_SUFFIXES = {".py", ".md", ".json", ".sh", ".ps1", ".txt"}
 
 
 class SelftestFailure(RuntimeError):
@@ -111,6 +119,39 @@ def _slugify_name(text: str) -> str:
 def _tail_lines(text: str, limit: int = 20) -> list[str]:
     lines = [line for line in text.splitlines() if line.strip()]
     return lines[-limit:]
+
+
+def _iter_generic_scope_files(root: Path) -> list[Path]:
+    candidates: list[Path] = []
+    for relative in ("tools", "workflow", "docs", "README.md", "CHANGELOG.md", "VERSION", "AGENTS.md"):
+        path = root / relative
+        if not path.exists():
+            continue
+        if path.is_file():
+            candidates.append(path)
+            continue
+        for file_path in sorted(path.rglob("*")):
+            if not file_path.is_file():
+                continue
+            if file_path.name in {"task_plan.md", "findings.md", "progress.md"}:
+                continue
+            if file_path.suffix.lower() not in GENERIC_SCOPE_TEXT_SUFFIXES:
+                continue
+            candidates.append(file_path)
+    return candidates
+
+
+def _scan_generic_scope_markers(root: Path) -> list[dict[str, str]]:
+    hits: list[dict[str, str]] = []
+    template_dir = root / "workflow" / "templates" / "docx"
+    if template_dir.exists():
+        hits.append({"path": str(template_dir), "marker": "workflow/templates/" + "docx"})
+    for path in _iter_generic_scope_files(root):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for marker in GENERIC_SCOPE_PROHIBITED_MARKERS:
+            if marker in text:
+                hits.append({"path": str(path), "marker": marker})
+    return hits
 
 
 def _run_command(command: list[str], log_basename: str, logs_dir: Path) -> tuple[dict[str, Any], str, str]:
@@ -1827,12 +1868,22 @@ def run_selftest(workspace_config: Path | None = None, out_root: Path | None = N
         "out_root": str(created_out_root),
         "summary_json": str(created_out_root / "selftest_summary.json"),
         "status": 0,
+        "generic_scope": {},
         "fixture": {},
         "workspace": {},
         "error": "",
     }
 
     try:
+        generic_scope_hits = _scan_generic_scope_markers(PRIMARY_WORKFLOW_ROOT)
+        summary["generic_scope"] = {
+            "status": 0 if not generic_scope_hits else 1,
+            "prohibited_hits": generic_scope_hits[:50],
+        }
+        if generic_scope_hits:
+            rendered_hits = ", ".join(f"{item['marker']} @ {item['path']}" for item in generic_scope_hits[:10])
+            raise SelftestFailure(f"generic scope purity failed: {rendered_hits}")
+
         fixture_stage = _run_fixture_stage(created_out_root)
         summary["fixture"] = fixture_stage
         if fixture_stage["status"] != 0:
