@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -11,6 +12,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from docx import Document as DocxDocument
+from docx.enum.section import WD_SECTION_START
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Pt
 from PIL import Image
 
 from core.ai_image_generation import ai_figure_output_paths
@@ -202,6 +209,60 @@ def _enabled_static_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def _inspect_docx_xml(docx_path: Path) -> str:
     with zipfile.ZipFile(docx_path) as zf:
         return zf.read("word/document.xml").decode("utf-8", errors="replace")
+
+
+def _inspect_docx_part(docx_path: Path, member: str) -> str:
+    with zipfile.ZipFile(docx_path) as zf:
+        return zf.read(member).decode("utf-8", errors="replace")
+
+
+def _docx_paragraph_xml_for_text(docx_xml: str, text: str) -> str:
+    for paragraph_xml in re.findall(r"<w:p\b.*?</w:p>", docx_xml, flags=re.DOTALL):
+        if text in paragraph_xml:
+            return paragraph_xml
+    return ""
+
+
+def _duplicate_bookmark_start_ids(docx_xml: str) -> list[str]:
+    ids = re.findall(r'<w:bookmarkStart\b[^>]*w:id="(\d+)"', docx_xml)
+    return sorted({item for item in ids if ids.count(item) > 1}, key=lambda item: int(item))
+
+
+def _sha1_path(path: Path) -> str:
+    return hashlib.sha1(path.read_bytes()).hexdigest()
+
+
+def _create_template_fixture_docx(path: Path) -> None:
+    doc = DocxDocument()
+    section = doc.sections[0]
+    section.header.paragraphs[0].text = "自测试模板页眉"
+
+    figure_caption = doc.styles.add_style("FigureCaption", 1) if "FigureCaption" not in doc.styles else doc.styles["FigureCaption"]
+    figure_caption.font.size = Pt(12)
+    figure_caption.font.bold = True
+    figure_caption.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    table_caption = doc.styles.add_style("TableCaption", 1) if "TableCaption" not in doc.styles else doc.styles["TableCaption"]
+    table_caption.font.size = Pt(12)
+    table_caption.font.bold = True
+    table_caption.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    template_bookmark_paragraph = doc.add_paragraph("自测试模板声明页")
+    bookmark_start = OxmlElement("w:bookmarkStart")
+    bookmark_start.set(qn("w:id"), "1")
+    bookmark_start.set(qn("w:name"), "_TocSelftest")
+    bookmark_end = OxmlElement("w:bookmarkEnd")
+    bookmark_end.set(qn("w:id"), "1")
+    template_bookmark_paragraph._p.insert(0, bookmark_start)
+    template_bookmark_paragraph._p.append(bookmark_end)
+    doc.add_page_break()
+    doc.add_paragraph("摘 要", style="Heading 1")
+    doc.add_paragraph("旧模板摘要占位")
+    doc.add_section(WD_SECTION_START.NEW_PAGE)
+    doc.add_paragraph("1 绪论", style="Heading 1")
+    doc.add_paragraph("旧模板正文占位")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(path)
 
 
 def _extract_docx_image_extents_cm(docx_xml: str) -> list[tuple[float, float]]:
@@ -692,6 +753,107 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
                     "actual": sorted(blocked_renderers),
                 }
             )
+
+        fixture_template_path = fixture_workspace / "docs" / "templates" / "selftest-template.docx"
+        _create_template_fixture_docx(fixture_template_path)
+        template_input_dir = fixture_workspace / "polished_template_test"
+        template_input_dir.mkdir(parents=True, exist_ok=True)
+        (template_input_dir / "00-摘要.md").write_text(
+            "# 摘要\n自测试模板摘要正文。\n\n关键词：自测试；模板；工作流\n",
+            encoding="utf-8",
+        )
+        (template_input_dir / "00-Abstract.md").write_text(
+            "# Abstract\nTemplate selftest abstract body.\n\nKey words: selftest; template; workflow\n",
+            encoding="utf-8",
+        )
+        (template_input_dir / "04-系统设计.md").write_text(
+            "\n".join(
+                [
+                    "# 4 系统设计",
+                    "## 4.3 数据库设计",
+                    "### 4.3.2 概念模型 E-R",
+                    "图4.2 自测试数据库ER图",
+                    "<!-- figure:4.2 -->",
+                    "## 4.7 本章小结",
+                    "本章给出自测试模板构建所需的最小正文。",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        (template_input_dir / "08-致谢.md").write_text("# 致谢\n感谢自测试模板。\n", encoding="utf-8")
+        (template_input_dir / "REFERENCES.md").write_text("[1]自测试作者.模板文档构建[J].测试期刊,2026,1(01):1-2.\n", encoding="utf-8")
+
+        template_build_config_path = fixture_workspace / "workflow" / "configs" / "template_build_workspace.json"
+        template_build_config = read_json(config_path)
+        template_build_config["build"] = dict(template_build_config.get("build") or {})
+        template_build_config["build"]["input_dir"] = "polished_template_test"
+        template_build_config["build"]["chapter_order"] = [
+            "04-系统设计.md",
+            "08-致谢.md",
+            "REFERENCES.md",
+        ]
+        template_build_config["figure_map"] = {
+            key: value
+            for key, value in dict(template_build_config.get("figure_map") or {}).items()
+            if str(key).strip() == "4.2"
+        }
+        template_build_config["document_format"] = dict(template_build_config.get("document_format") or {})
+        template_build_config["document_format"]["template_docx"] = "docs/templates/selftest-template.docx"
+        template_build_config["document_format"]["template_body_style_source"] = "workflow"
+        write_json(template_build_config_path, template_build_config)
+
+        template_sha_before = _sha1_path(fixture_template_path)
+        template_build_name = "selftest_template.docx"
+        template_build_cmd = [
+            sys.executable,
+            str(cli_path),
+            "build",
+            "--config",
+            str(template_build_config_path),
+            "--output-name",
+            template_build_name,
+        ]
+        template_build_result, _, _ = _run_command(template_build_cmd, "05b-build-template-docx", logs_dir)
+        stage["commands"].append(template_build_result)
+        _require(template_build_result["returncode"] == 0, "fixture template-backed build failed")
+
+        template_docx_path = fixture_workspace / "word_output" / template_build_name
+        for label, ok, actual in (
+            ("fixture_template_output_exists", template_docx_path.exists(), str(template_docx_path)),
+            ("fixture_template_source_unchanged", _sha1_path(fixture_template_path) == template_sha_before, fixture_template_path),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": str(actual)}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "fixture template docx regression detected")
+
+        template_docx_xml = _inspect_docx_xml(template_docx_path)
+        template_body_para_xml = _docx_paragraph_xml_for_text(template_docx_xml, "本章给出自测试模板构建所需的最小正文")
+        header_members = []
+        with zipfile.ZipFile(template_docx_path) as archive:
+            header_members = [name for name in archive.namelist() if name.startswith("word/header") and name.endswith(".xml")]
+        header_text = "\n".join(_inspect_docx_part(template_docx_path, name) for name in header_members)
+        for label, ok, actual in (
+            ("fixture_template_prefix_preserved", "自测试模板声明页" in template_docx_xml, template_docx_xml),
+            ("fixture_template_header_preserved", "自测试模板页眉" in header_text, header_text),
+            (
+                "fixture_template_ref_bookmark_id_unique",
+                'w:name="ref_1"' in template_docx_xml and not _duplicate_bookmark_start_ids(template_docx_xml),
+                template_docx_xml,
+            ),
+            (
+                "fixture_template_workflow_body_spacing",
+                'w:line="460"' in template_body_para_xml
+                and 'w:lineRule="exact"' in template_body_para_xml
+                and 'w:firstLine="480"' in template_body_para_xml
+                and 'w:before="0"' in template_body_para_xml
+                and 'w:after="0"' in template_body_para_xml,
+                template_body_para_xml,
+            ),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": actual}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "fixture template-backed output validation failed")
 
         chapter4_path = fixture_workspace / "polished_v3" / "04-系统设计.md"
         chapter5_path = fixture_workspace / "polished_v3" / "05-系统实现.md"

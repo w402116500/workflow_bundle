@@ -91,6 +91,8 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `er_figure_specs` 的正式输入是 workspace config；`figure_map` 仍然只是输出登记表。启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 额外写出 `.dbdia/.dot/.svg` 侧车文件，便于复核与回归
 - `dbdia-er` 使用 bundle 内 vendored `dbdia + Graphviz WASM` 运行时，首次干净运行需要本机可用 `java/javac` 与 `node/npm`，但不依赖系统 Graphviz `dot`
 - `document_format` 用于声明当前 workspace 的文档版式 profile 与代码块导出方式；当前支持 `legacy` / `cuit-undergrad-zh`，以及 `document_format.code_blocks.render_mode=image|text`
+- `document_format.template_docx` 可把现成学校/机构 DOCX 作为 donor 母版使用；当前正式模式会保留母版中第一个正文主标题之前的前缀内容，再用 workspace 正文重建后续章节
+- `document_format.template_body_style_source=workflow` 可在保留 donor 前缀骨架的同时，让摘要到参考文献继续套用工作流 profile 的段落行距、首行缩进、标题和题注样式
 - `postprocess --config` 会在 WSL 下自动桥接宿主 Windows PowerShell / Word 完成终排，并强制校验正文 `REF ref_<n>` 交叉引用是否仍保持上标
 
 对已有工作区发布：

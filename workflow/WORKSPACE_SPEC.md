@@ -200,6 +200,8 @@
 - `postprocess` 段用于声明 Windows Word 终排输出位置，默认会写到 `final/`，不与 `word_output/` 中的基础排版稿混放。
 - `postprocess.windows_bridge` 用于声明 WSL -> Windows 终排桥接参数。默认通过 `powershell.exe + py` 调宿主 Windows PowerShell / Word；如宿主环境不同，可覆写 PowerShell 或 Python 启动器。
 - `document_format` 段用于声明当前 workspace 的文档版式 profile。默认 `legacy` 保持原有输出风格；如需贴近学校模板，可切换到如 `cuit-undergrad-zh` 这类 profile，并允许按字段覆写页边距、标题、题注、页眉页脚、图表编号风格与代码块导出方式。
+- `document_format.template_docx` 可选地指向一份现成 DOCX donor 母版；启用后基础稿会从该母版起稿，并保留第一个正文主标题之前的前缀内容（例如封面或声明页），再用当前 workspace 正文重建摘要、目录和章节内容。
+- `document_format.template_body_style_source` 可选地控制 donor 模式下正文样式来源；默认 `template` 保留 donor 正文样式，设置为 `workflow` 时 donor 仍提供前缀骨架，但摘要到参考文献的段落样式按当前 profile 重写。
 - `document_format.code_blocks` 用于控制 Markdown fenced code block 的 DOCX 导出策略。当前支持：
   - `render_mode = image | text`
   - `text_style = plain-paper | mono-block`

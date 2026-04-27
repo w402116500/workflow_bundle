@@ -100,6 +100,8 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `postprocess --config <workspace.json>` 现在会读取 `document_format`，并在 WSL 环境下自动桥接宿主 Windows PowerShell / Word 做终排；若正文引用上标审计失败，命令会直接返回非零退出码
 - `document_format.profile` 用于控制基础排版稿的页边距、行距、标题、题注、页眉页脚与图表编号风格；当前内置 `legacy` 与 `cuit-undergrad-zh`
 - `document_format.code_blocks` 用于控制 fenced code block 的 DOCX 导出方式，当前支持 `render_mode=image|text` 与 `text_style=plain-paper|mono-block`
+- `document_format.template_docx` 支持指定一份现成 DOCX 作为 donor 母版；构建器会保留母版前缀骨架并重建摘要、目录与正文
+- `document_format.template_body_style_source=workflow` 支持在 donor 模式下仅继承前缀骨架，正文段落样式仍按工作流 profile 写入
 - `write-build-summary` 会把 preflight、figure cache 和基础排版稿 DOCX 信息落到 `word_output/build_summary.json`
 - `write-release-summary` 会把 preflight、figure cache、DOCX 时间戳和引用校验结果落到 `word_output/release_summary.json`
 - `write-finalization-summary` 会把 Word 终排后的 base/final DOCX、终稿图页码日志，以及基础稿/终稿正文引用上标比对结果落到 `final/final_summary.json`

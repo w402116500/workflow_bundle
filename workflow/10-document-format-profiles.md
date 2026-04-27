@@ -6,6 +6,8 @@
 
 - `document_format`：控制基础排版稿的页面、标题、题注、页眉页脚、编号风格和代码块导出方式
 - `postprocess`：控制 Windows/Word 终排输出路径，以及 WSL -> Windows 桥接参数
+- `document_format.template_docx`：可选地指定一份现成 DOCX 作为 donor 母版，基础稿会从该母版起稿而不是空白新建
+- `document_format.template_body_style_source`：当启用 donor DOCX 时，控制摘要到参考文献的正文样式来自 donor 还是来自 workflow profile
 
 这样可以避免把某一个学校模板直接写死成仓库全局默认行为。
 
@@ -88,7 +90,20 @@
 }
 ```
 
-## 6. WSL 终排说明
+## 6. DOCX 母版模式
+
+- `document_format.template_docx` 适合“学校现成模板/成稿骨架”场景。
+- 当前 donor 模式的正式行为是：
+  - 读取 donor DOCX
+  - 保留第一个正文主标题之前的前缀内容
+  - 用当前 workspace 的摘要、目录、正文、致谢、参考文献重建后续内容
+- `template_body_style_source = "template"` 时：
+  - donor 的正文样式保持不变
+- `template_body_style_source = "workflow"` 时：
+  - donor 仍提供前缀骨架
+  - 摘要到参考文献的正文段落重新套用当前 profile 的行距、首行缩进、标题和题注样式
+
+## 7. WSL 终排说明
 
 - 在 WSL 中执行 `python3 workflow_bundle/tools/cli.py postprocess --config <workspace.json>` 时：
   - 若本地 Python 缺少 `win32com`，CLI 会自动尝试 Windows bridge
