@@ -142,6 +142,7 @@
       ]
     }
   },
+  "static_figure_specs": {},
   "plantuml_figure_specs": {},
   "er_figure_specs": {},
   "figure_map": {

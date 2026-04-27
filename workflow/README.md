@@ -80,11 +80,14 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - AI 图号允许按单图回退：如果某张图遇到额度不足、结果质量不稳定或不适合 AI 生成，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures`，让 `figure_map` 对该图号回到确定性生成资源
 - `prepare-figures` 会从项目原始文档和当前第 5 章结构中生成项目专属图资源，写入 `docs/images/generated/`，并作为唯一正式出口回写 `workspace.json.figure_map`
 - `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重新请求 Mermaid 渲染
+- `prepare-figures` 额外支持 `static_figure_specs`：可按图号显式声明某张图直接采用 workspace 内已验收的 PNG/JPG，而不是继续使用内置自动生成图
+- `static_figure_specs` 的正式输入是 workspace config；启用后工作流会把源图同步到 `docs/images/generated/` 并以 `renderer=static-image` 回写 `figure_map`
 - `VERSION` 是当前 bundle 的正式版本单一真源；`python3 workflow_bundle/tools/cli.py version` 可查询版本号、建议 tag、tag 是否已存在、当前 commit 和 dirty 状态
 - `prepare-figures` 额外支持 `plantuml_figure_specs`：可按图号显式声明某张流程图、用例图或其他 UML 图走本地 `PlantUML` 源驱动渲染，而不是继续依赖临时位图
 - `plantuml_figure_specs` 的正式输入是 workspace config；启用后工作流会在 `docs/images/generated_src/` 额外写出 `.puml/.svg` 侧车文件，并把最终 PNG 写入 `figure_map`
 - `plantuml` renderer 使用 bundle 内 vendored PlantUML jar，并自动寻找 Java 11+ 运行时；建议在 `.puml` 中显式声明 `!pragma layout smetana`，以减少外部 Graphviz 依赖
 - `prepare-figures` 额外支持 `er_figure_specs`：可按图号显式声明某张 E-R 图走本地 `dbdia-er` 渲染，而不是依赖 Mermaid `erDiagram` 自动提取
+- `er_figure_specs.<fig>.render_options` 可按单图微调 `dbdia-er` 布局，例如把过宽的图切到 `rankdir=TB`
 - `er_figure_specs` 的正式输入是 workspace config；`figure_map` 仍然只是输出登记表。启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 额外写出 `.dbdia/.dot/.svg` 侧车文件，便于复核与回归
 - `dbdia-er` 使用 bundle 内 vendored `dbdia + Graphviz WASM` 运行时，首次干净运行需要本机可用 `java/javac` 与 `node/npm`，但不依赖系统 Graphviz `dot`
 - `document_format` 用于声明当前 workspace 的文档版式 profile 与代码块导出方式；当前支持 `legacy` / `cuit-undergrad-zh`，以及 `document_format.code_blocks.render_mode=image|text`

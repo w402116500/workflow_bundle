@@ -80,7 +80,9 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - 第 5 章 `prepare-chapter` 会强制消费工作区中的 `code_evidence_pack`，要求按模块输出后端实现、前端实现和真实代码截图
 - `prepare-figures` 会生成项目专属配图并同步更新 `workspace.json.figure_map`，发布脚本会在构建前自动调用该步骤
 - `prepare-figures` 会在 `word_output/figure_prepare_summary.json` 中记录本次图生成/缓存命中状态
+- `prepare-figures` 支持通过 `static_figure_specs` 按图号显式采用 workspace 内现成位图；该配置是输入，`figure_map` 只是输出登记
 - `prepare-figures` 支持通过 `er_figure_specs` 按图号显式启用 `dbdia-er`，用于把指定 E-R 图从本地 `.dbdia` 源稳定生成到 PNG；该配置是输入，`figure_map` 只是输出登记
+- `er_figure_specs.<fig>.render_options` 支持对单张 ER 图显式微调 `rankdir`、`nodesep`、`ranksep`、`fontsize`、`svg_width`
 - 启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 写出 `.dbdia/.dot/.svg` 侧车文件；运行时依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次恢复需要 `java/javac` 与 `node/npm`
 - `prepare-ai-figures` 会把 `ai_figure_specs` 中声明的 AI 插图生成到本地 PNG，写入 `docs/images/generated_ai/`，但不会直接更新 `workspace.json.figure_map`
 - `prepare-reference-guides` 会把 `reference_guide_specs` 中声明的教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`

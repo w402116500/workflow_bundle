@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 from datetime import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +43,7 @@ MERMAID_BLOCK_RE = re.compile(r"```mermaid\s*\n(.*?)\n```", re.S)
 HEADING_L2_RE = re.compile(r"^##\s+5\.(?P<num>\d+)\s+(?P<title>.+?)\s*$")
 HEADING_L3_RE = re.compile(r"^###\s+5\.\d+\.\d+\s+(?P<title>.+?)\s*$")
 FUNCTION_STRUCTURE_RENDERER_VERSION = "v2-monochrome-module-tree"
-DBDIA_ER_RENDERER_VERSION = "v2-generic-dbdia-chen-vendor-vizjs-no-adopt-rerender"
+DBDIA_ER_RENDERER_VERSION = "v3-generic-dbdia-chen-vendor-vizjs-layout-options"
 USE_CASE_RENDERER_VERSION = "v3-clustered-uml-use-case"
 ARCHITECTURE_RENDERER_VERSION = "v1-layered-domain-fallback-architecture"
 PLANTUML_RENDERER_VERSION = "v1-vendored-plantuml-source-driven"
@@ -66,6 +66,7 @@ class FigureSpec:
     renderer: str = "mermaid"
     source_paths: tuple[Path, ...] = ()
     override_builtin: bool = True
+    render_options: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -1051,6 +1052,108 @@ def _default_plantuml_output_name(figure_no: str) -> str:
     return f"generated/fig{_figure_no_slug(figure_no)}-plantuml.png"
 
 
+def _default_static_output_name(figure_no: str) -> str:
+    return f"generated/fig{_figure_no_slug(figure_no)}-static.png"
+
+
+def _normalize_dbdia_render_options(raw_options: Any, figure_no: str) -> dict[str, Any]:
+    if raw_options in (None, ""):
+        return {}
+    if not isinstance(raw_options, dict):
+        raise RuntimeError(f"er_figure_specs.{figure_no}.render_options must be an object")
+
+    allowed_keys = {"rankdir", "splines", "fontsize", "nodesep", "ranksep", "pad", "margin", "svg_width"}
+    unknown_keys = sorted(set(raw_options) - allowed_keys)
+    if unknown_keys:
+        raise RuntimeError(
+            f"er_figure_specs.{figure_no}.render_options contains unsupported keys: {', '.join(unknown_keys)}"
+        )
+
+    normalized: dict[str, Any] = {}
+
+    if "rankdir" in raw_options:
+        rankdir = str(raw_options.get("rankdir") or "").strip().upper()
+        if rankdir not in {"LR", "RL", "TB", "BT"}:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.rankdir must be one of LR/RL/TB/BT")
+        normalized["rankdir"] = rankdir
+
+    if "splines" in raw_options:
+        splines = str(raw_options.get("splines") or "").strip().lower()
+        if not splines:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.splines must not be empty")
+        normalized["splines"] = splines
+
+    for key in ("fontsize", "svg_width"):
+        if key not in raw_options:
+            continue
+        try:
+            value = int(raw_options.get(key))
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be an integer") from exc
+        if value <= 0:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be > 0")
+        normalized["%s" % key] = value
+
+    for key in ("nodesep", "ranksep", "pad", "margin"):
+        if key not in raw_options:
+            continue
+        try:
+            value = float(raw_options.get(key))
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be a number") from exc
+        if not math.isfinite(value) or value < 0:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be a finite number >= 0")
+        normalized["%s" % key] = f"{value:g}"
+
+    return normalized
+
+
+def _build_configured_static_specs(config: dict[str, Any], workspace_root: Path) -> dict[str, FigureSpec]:
+    raw_specs = config.get("static_figure_specs") or {}
+    if not isinstance(raw_specs, dict):
+        raise RuntimeError("static_figure_specs must be an object keyed by figure number")
+
+    existing_figure_map = config.get("figure_map") or {}
+    explicit_specs: dict[str, FigureSpec] = {}
+    for raw_figure_no, raw_spec in raw_specs.items():
+        figure_no = str(raw_figure_no).strip()
+        if not figure_no:
+            raise RuntimeError("static_figure_specs contains an empty figure number key")
+        if not isinstance(raw_spec, dict):
+            raise RuntimeError(f"static_figure_specs.{figure_no} must be an object")
+        if raw_spec.get("enabled", True) is False:
+            continue
+
+        source_rel = str(raw_spec.get("source_path") or "").strip()
+        if not source_rel:
+            raise RuntimeError(f"static_figure_specs.{figure_no}.source_path is required")
+        source_path = _resolve_workspace_path(workspace_root, source_rel)
+        if not source_path.exists():
+            raise RuntimeError(f"static_figure_specs.{figure_no}.source_path not found: {source_path}")
+
+        caption = str(raw_spec.get("caption") or "").strip()
+        if not caption:
+            existing_cfg = existing_figure_map.get(figure_no, {}) if isinstance(existing_figure_map.get(figure_no), dict) else {}
+            caption = str(existing_cfg.get("caption") or "").strip()
+        if not caption:
+            raise RuntimeError(f"static_figure_specs.{figure_no}.caption is required")
+
+        output_name = str(raw_spec.get("output_name") or "").strip() or _default_static_output_name(figure_no)
+        if Path(output_name).is_absolute():
+            raise RuntimeError(f"static_figure_specs.{figure_no}.output_name must be relative to build.diagram_dir")
+
+        explicit_specs[figure_no] = FigureSpec(
+            figure_no=figure_no,
+            caption=caption,
+            output_name=output_name,
+            code=str(source_path),
+            renderer="static-image",
+            source_paths=(source_path,),
+            override_builtin=raw_spec.get("override_builtin", True) is not False,
+        )
+    return explicit_specs
+
+
 def _build_configured_er_specs(config: dict[str, Any], workspace_root: Path) -> dict[str, FigureSpec]:
     raw_specs = config.get("er_figure_specs") or {}
     if not isinstance(raw_specs, dict):
@@ -1085,6 +1188,8 @@ def _build_configured_er_specs(config: dict[str, Any], workspace_root: Path) -> 
         if Path(output_name).is_absolute():
             raise RuntimeError(f"er_figure_specs.{figure_no}.output_name must be relative to build.diagram_dir")
 
+        render_options = _normalize_dbdia_render_options(raw_spec.get("render_options"), figure_no)
+
         explicit_specs[figure_no] = FigureSpec(
             figure_no=figure_no,
             caption=caption,
@@ -1092,6 +1197,7 @@ def _build_configured_er_specs(config: dict[str, Any], workspace_root: Path) -> 
             code=source_path.read_text(encoding="utf-8", errors="replace"),
             renderer="dbdia-er",
             source_paths=(source_path,),
+            render_options=render_options,
         )
     return explicit_specs
 
@@ -1470,15 +1576,25 @@ def _ensure_graphviz_wasm_runtime() -> None:
     )
 
 
-def _patch_dbdia_dot(dot_text: str) -> str:
-    replacements = {
-        '  layout="dot"\n': '  layout="dot"\n  nodesep="0.32"\n  ranksep="0.56"\n  pad="0.06"\n  margin="0.03"\n',
-        '  node [\n': '  node [\n    margin="0.10,0.06"\n',
-    }
+def _patch_dbdia_dot(dot_text: str, render_options: dict[str, Any] | None = None) -> str:
+    options = render_options or {}
+    nodesep = str(options.get("nodesep") or "0.32")
+    ranksep = str(options.get("ranksep") or "0.56")
+    pad = str(options.get("pad") or "0.06")
+    margin = str(options.get("margin") or "0.03")
+    rankdir = str(options.get("rankdir") or "LR")
+    splines = str(options.get("splines") or "line")
     patched = dot_text
-    for source, target in replacements.items():
-        if source in patched:
-            patched = patched.replace(source, target, 1)
+    if '  layout="dot"\n' in patched:
+        patched = patched.replace(
+            '  layout="dot"\n',
+            f'  layout="dot"\n  nodesep="{nodesep}"\n  ranksep="{ranksep}"\n  pad="{pad}"\n  margin="{margin}"\n',
+            1,
+        )
+    patched = re.sub(r'(?m)^  rankdir="[^"]+"\n', f'  rankdir="{rankdir}"\n', patched, count=1)
+    patched = re.sub(r'(?m)^  splines="[^"]+"\n', f'  splines="{splines}"\n', patched, count=1)
+    if '  node [\n' in patched:
+        patched = patched.replace('  node [\n', '  node [\n    margin="0.10,0.06"\n', 1)
     return patched
 
 
@@ -1723,6 +1839,10 @@ def _render_dbdia_er_diagram_png(spec: FigureSpec, output_path: Path, workspace_
 
     java = _resolve_java_tool("java")
     classpath = f"{classes_dir}:{antlr_jar}"
+    render_options = spec.render_options or {}
+    fontsize = int(render_options.get("fontsize") or 16)
+    rankdir = str(render_options.get("rankdir") or "LR")
+    splines = str(render_options.get("splines") or "line")
     _run_checked(
         [
             java,
@@ -1732,9 +1852,9 @@ def _render_dbdia_er_diagram_png(spec: FigureSpec, output_path: Path, workspace_
             "-info=_",
             "-format=none",
             f"-fontname={_preferred_dbdia_font_name()}",
-            "-fontsize=16",
-            "-rankdir=LR",
-            "-splines=line",
+            f"-fontsize={fontsize}",
+            f"-rankdir={rankdir}",
+            f"-splines={splines}",
             "-layout=dot",
             "-color=black",
             "-fillcolor=white",
@@ -1747,7 +1867,7 @@ def _render_dbdia_er_diagram_png(spec: FigureSpec, output_path: Path, workspace_
         label="dbdia er dot generation",
     )
 
-    patched_dot = _patch_dbdia_dot(dot_path.read_text(encoding="utf-8"))
+    patched_dot = _patch_dbdia_dot(dot_path.read_text(encoding="utf-8"), render_options)
     _write_text_if_changed(dot_path, patched_dot)
 
     _run_checked(
@@ -1756,7 +1876,8 @@ def _render_dbdia_er_diagram_png(spec: FigureSpec, output_path: Path, workspace_
         label="graphviz wasm svg render",
     )
 
-    cairosvg.svg2png(url=str(svg_path), write_to=str(output_path), output_width=SVG_RENDER_WIDTH_PX)
+    svg_width = int(render_options.get("svg_width") or SVG_RENDER_WIDTH_PX)
+    cairosvg.svg2png(url=str(svg_path), write_to=str(output_path), output_width=svg_width)
     with Image.open(output_path) as image:
         if image.mode == "RGBA":
             canvas = Image.new("RGB", image.size, (255, 255, 255))
@@ -1892,6 +2013,7 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
     docs = _iter_manifest_documents(manifest)
     overview_doc = _pick_doc_by_keyword(docs, "总体项目文档")
     database_doc = _pick_doc_by_keyword(docs, "数据库设计文档")
+    explicit_static_specs = _build_configured_static_specs(config, workspace_root)
     explicit_er_specs = _build_configured_er_specs(config, workspace_root)
     explicit_plantuml_specs = _build_configured_plantuml_specs(config, workspace_root)
 
@@ -1979,7 +2101,8 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
     if flowchart and not any(spec.figure_no == "4.4" and spec.code == flowchart.code for spec in specs):
         # Keep the original end-to-end business flow as an auxiliary fallback for future projects.
         pass
-    merged = _merge_explicit_specs(specs, explicit_er_specs)
+    merged = _merge_explicit_specs(specs, explicit_static_specs)
+    merged = _merge_explicit_specs(merged, explicit_er_specs)
     return _merge_explicit_specs(merged, explicit_plantuml_specs)
 
 
@@ -2037,6 +2160,7 @@ def _figure_spec_hash(spec: FigureSpec, config: dict[str, Any], manifest: dict[s
         payload["project_title"] = config.get("metadata", {}).get("title") or manifest.get("title", "系统图")
         payload["font_name"] = _preferred_dbdia_font_name()
         payload["code"] = spec.code
+        payload["render_options"] = spec.render_options
     elif spec.renderer == "use_case":
         payload["renderer_version"] = USE_CASE_RENDERER_VERSION
         payload["use_case_payload"] = json.loads(spec.code) if spec.code else {}
@@ -2046,6 +2170,11 @@ def _figure_spec_hash(spec: FigureSpec, config: dict[str, Any], manifest: dict[s
     elif spec.renderer == "plantuml":
         payload["renderer_version"] = PLANTUML_RENDERER_VERSION
         payload["plantuml_code"] = spec.code
+    elif spec.renderer == "static-image":
+        source_path = spec.source_paths[0] if spec.source_paths else None
+        payload["renderer_version"] = "v1-static-image-source-driven"
+        payload["source_path"] = str(source_path.resolve()) if source_path else spec.code
+        payload["source_sha1"] = hashlib.sha1(source_path.read_bytes()).hexdigest() if source_path and source_path.exists() else ""
     else:
         payload["code"] = spec.code
     serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True)
@@ -2221,6 +2350,10 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
                 _render_architecture_png(json.loads(spec.code), output_path)
             elif spec.renderer == "plantuml":
                 _render_plantuml_png(spec, output_path, workspace_root)
+            elif spec.renderer == "static-image":
+                if not spec.source_paths:
+                    raise RuntimeError(f"static-image figure {spec.figure_no} is missing source_paths")
+                shutil.copyfile(spec.source_paths[0], output_path)
             else:
                 _render_mermaid_png(spec.code, output_path)
         figure_map[spec.figure_no] = {

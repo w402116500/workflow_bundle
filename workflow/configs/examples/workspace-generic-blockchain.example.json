@@ -166,6 +166,7 @@
       ]
     }
   },
+  "static_figure_specs": {},
   "plantuml_figure_specs": {
     "3.2": {
       "enabled": false,

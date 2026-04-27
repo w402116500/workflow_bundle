@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-BUNDLE_ROOT="$ROOT/workflow_bundle"
-source "$ROOT/workflow_bundle/workflow/scripts/root_compat_manifest.sh"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PARENT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+if [[ -f "$PARENT_ROOT/workflow_bundle/workflow/scripts/root_compat_manifest.sh" ]]; then
+    ROOT="$PARENT_ROOT"
+    BUNDLE_ROOT="$ROOT/workflow_bundle"
+else
+    BUNDLE_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+    ROOT="$(dirname "$BUNDLE_ROOT")"
+fi
+source "$BUNDLE_ROOT/workflow/scripts/root_compat_manifest.sh"
 STATUS=0
 
 if [[ -e "$BUNDLE_ROOT/.git" ]]; then

@@ -156,6 +156,10 @@ def _default_plantuml_output_name(figure_no: str) -> str:
     return f"generated/fig{_figure_no_slug(figure_no)}-plantuml.png"
 
 
+def _default_static_output_name(figure_no: str) -> str:
+    return f"generated/fig{_figure_no_slug(figure_no)}-static.png"
+
+
 def _enabled_er_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     raw = config.get("er_figure_specs") or {}
     if not isinstance(raw, dict):
@@ -171,6 +175,19 @@ def _enabled_er_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 def _enabled_plantuml_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     raw = config.get("plantuml_figure_specs") or {}
+    if not isinstance(raw, dict):
+        return {}
+    enabled: dict[str, dict[str, Any]] = {}
+    for raw_figure_no, raw_spec in raw.items():
+        figure_no = str(raw_figure_no).strip()
+        if not figure_no or not isinstance(raw_spec, dict) or raw_spec.get("enabled", True) is False:
+            continue
+        enabled[figure_no] = raw_spec
+    return enabled
+
+
+def _enabled_static_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    raw = config.get("static_figure_specs") or {}
     if not isinstance(raw, dict):
         return {}
     enabled: dict[str, dict[str, Any]] = {}
@@ -451,11 +468,27 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             ),
             encoding="utf-8",
         )
+        fixture_static_source = fixture_workspace / "docs" / "figure_specs" / "selftest-static-figure.png"
+        fixture_static_source.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (320, 200), (255, 255, 255)).save(fixture_static_source)
+        fixture_config["static_figure_specs"] = {
+            "4.1": {
+                "caption": "图4.1 自测试静态架构图",
+                "source_path": "docs/figure_specs/selftest-static-figure.png",
+                "enabled": True,
+                "override_builtin": True,
+            }
+        }
         fixture_config["er_figure_specs"] = {
             "4.2": {
                 "caption": "图4.2 自测试通用E-R图",
                 "source_path": "docs/figure_specs/selftest-er.dbdia",
                 "enabled": True,
+                "render_options": {
+                    "rankdir": "TB",
+                    "nodesep": 0.24,
+                    "ranksep": 0.42,
+                },
             }
         }
         fixture_config["plantuml_figure_specs"] = {
@@ -534,6 +567,16 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
 
         refreshed_fixture_config = read_json(config_path)
         generated_src_dir = fixture_workspace / "docs" / "images" / "generated_src"
+        static_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.1", {})
+        static_output_path = fixture_workspace / str(static_cfg.get("path") or "")
+        for label, ok, actual in (
+            ("fixture_static_renderer", str(static_cfg.get("renderer") or "") == "static-image", str(static_cfg.get("renderer") or "")),
+            ("fixture_static_output_exists", static_output_path.exists(), str(static_output_path)),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": actual}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "fixture static figure spec did not resolve with static-image renderer")
+
         if "dbdia-er" not in blocked_renderers:
             figure_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.2", {})
             assertion = {
@@ -592,6 +635,14 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
                 }
                 stage["assertions"].append(assertion)
                 _require(assertion["ok"], f"fixture generic er sidecar missing: {path}")
+            dot_text = (generated_src_dir / f"{stem}.dot").read_text(encoding="utf-8")
+            for label, ok, actual in (
+                ("fixture_generic_er_render_options_rankdir", 'rankdir="TB"' in dot_text, dot_text),
+                ("fixture_generic_er_render_options_nodesep", 'nodesep="0.24"' in dot_text, dot_text),
+            ):
+                assertion = {"label": label, "ok": ok, "actual": actual}
+                stage["assertions"].append(assertion)
+                _require(assertion["ok"], "fixture er render_options did not reach patched dot output")
         else:
             stage["assertions"].append(
                 {
@@ -1416,9 +1467,31 @@ def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
             stage["assertions"].append(assertion)
             _require(assertion["ok"], f"workspace release summary failed assertion: {label}={actual}")
 
+        enabled_static_specs = _enabled_static_specs(ctx["config"])
         enabled_er_specs = _enabled_er_specs(ctx["config"])
         enabled_plantuml_specs = _enabled_plantuml_specs(ctx["config"])
         generated_src_dir = ctx["workspace_root"] / "docs" / "images" / "generated_src"
+        generated_dir = ctx["workspace_root"] / "docs" / "images"
+        for figure_no, static_spec in enabled_static_specs.items():
+            figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
+            assertion = {
+                "label": f"workspace_static_renderer:{figure_no}",
+                "ok": str(figure_cfg.get("renderer") or "") == "static-image",
+                "actual": str(figure_cfg.get("renderer") or ""),
+            }
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], f"workspace static figure {figure_no} renderer mismatch: expected static-image")
+
+            output_name = str(static_spec.get("output_name") or "").strip() or _default_static_output_name(figure_no)
+            path = generated_dir / output_name
+            assertion = {
+                "label": f"workspace_static_output:{figure_no}",
+                "ok": path.exists(),
+                "path": str(path),
+            }
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], f"workspace static figure output missing for figure {figure_no}: {path}")
+
         for figure_no, er_spec in enabled_er_specs.items():
             figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
             assertion = {

@@ -164,6 +164,16 @@
 | `<fig>.reference_guides` | 依赖哪些 guide。 | `prepare-ai-figures` | 有 guide 时填 |
 | `<fig>.reference_images` | 直接给模型看的参考图。 | `prepare-ai-figures` | 可选 |
 
+### `static_figure_specs`
+
+| 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
+| --- | --- | --- | --- |
+| `<fig>.enabled` | 是否启用该静态图号。 | `prepare-figures` | 按需 |
+| `<fig>.caption` | 图题。 | `prepare-figures`、最终 `figure_map` | 要填 |
+| `<fig>.source_path` | 现成 PNG/JPG 路径。 | `prepare-figures` | 要填 |
+| `<fig>.output_name` | 输出 PNG 相对路径。 | `prepare-figures` | 可选 |
+| `<fig>.override_builtin` | 是否覆盖同图号默认图。 | `prepare-figures` | 覆盖时建议显式填 |
+
 ### `plantuml_figure_specs`
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
@@ -182,6 +192,7 @@
 | `<fig>.caption` | 图题。 | `prepare-figures`、最终 `figure_map` | 要填 |
 | `<fig>.source_path` | `.dbdia` 源文件路径。 | `prepare-figures` | 要填 |
 | `<fig>.output_name` | 输出 PNG 相对路径。 | `prepare-figures` | 可选 |
+| `<fig>.render_options` | 局部布局参数，如 `rankdir`、`nodesep`、`ranksep`、`fontsize`、`svg_width`。 | `prepare-figures` | 图太乱时建议填 |
 
 ## `figure_map`
 
@@ -192,4 +203,4 @@
 | `figure_map.<fig>.renderer` | 记录该图最终由谁生成。 | `check-workspace`、summary | 输出字段 |
 | `figure_map.<fig>.spec_hash` | 标记当前图是否可缓存复用。 | `prepare-figures` | 输出字段 |
 
-`figure_map` 现在是输出登记表。正式推荐做法是改 `ai_figure_specs`、`plantuml_figure_specs`、`er_figure_specs` 这些输入字段，然后重新执行 `prepare-figures`，不要把 `figure_map` 当成长期主配置手工改。
+`figure_map` 现在是输出登记表。正式推荐做法是改 `ai_figure_specs`、`static_figure_specs`、`plantuml_figure_specs`、`er_figure_specs` 这些输入字段，然后重新执行 `prepare-figures`，不要把 `figure_map` 当成长期主配置手工改。
