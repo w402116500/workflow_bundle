@@ -339,3 +339,23 @@
   - `bash workflow/scripts/check_bundle_sync.sh`
   - `python3 tools/cli.py selftest`
   - `git diff --check`
+
+## 2026-04-27 (cqcst companion line)
+
+- Purpose: 在 `0.7.0` generic core 之上，将重庆城市科技学院模板能力重新挂回为独立 companion 增量，而不是重新污染 generic core。
+- Changes:
+  - 恢复 `cqcst-undergrad-zh` profile。
+  - 恢复 `workflow/templates/docx/` 中的 bundled 模板资产与说明。
+  - 恢复模板资产分发链、`front_matter.cover_pages` 与 `template_layout_source`。
+  - 恢复学校模板专属文档说明与 companion 自测覆盖。
+  - 用真实学校模板工作区验证该 companion 线能完整通过 `check-workspace`、`release-build`、`release-verify` 与 `postprocess`。
+- Validation:
+  - `python3 -m py_compile` 覆盖 companion 已改 Python 文件
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest`
+  - 真实学校模板工作区：
+    - `python3 tools/cli.py check-workspace --config /home/ub/xianyu/scoreApp_work/workspace_dir/workflow/configs/workspace_school_template.json`
+    - `python3 tools/cli.py sync-workflow-assets --config /home/ub/xianyu/scoreApp_work/workspace_dir/workflow/configs/workspace_school_template.json`
+    - `python3 tools/cli.py release-build --config /home/ub/xianyu/scoreApp_work/workspace_dir/workflow/configs/workspace_school_template.json`
+    - `python3 tools/cli.py release-verify --config /home/ub/xianyu/scoreApp_work/workspace_dir/workflow/configs/workspace_school_template.json`
+    - `python3 tools/cli.py postprocess --config /home/ub/xianyu/scoreApp_work/workspace_dir/workflow/configs/workspace_school_template.json`

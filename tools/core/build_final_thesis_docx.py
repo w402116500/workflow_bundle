@@ -57,6 +57,7 @@ CITE_RE = re.compile(r"\[(\d+)\]")
 TRAILING_URL_RE = re.compile(r"\s+(?:https?|ftp)://\S+\s*$", re.IGNORECASE)
 INVALID_FIGURE_REF_RE = re.compile(rf"图(?P<num>{INVALID_FIGURE_TABLE_NUMBER_RE})")
 INVALID_TABLE_REF_RE = re.compile(rf"表(?P<num>{INVALID_FIGURE_TABLE_NUMBER_RE})")
+CAPTION_SCAN_RE = re.compile(r"^(?P<label>[图表])(?P<num>\d+(?:[.-]\d+)+)(?P<rest>\s+.+)$")
 
 
 DEFAULT_CHAPTER_ORDER = [
@@ -183,6 +184,7 @@ class BuildSettings:
     chapter_order: list[str]
     default_keywords_cn: str
     default_keywords_en: str
+    metadata: dict[str, object]
     figure_map: dict[str, tuple[str, Path]]
     document_format: dict[str, object]
     template_docx: Path | None
@@ -229,6 +231,7 @@ def _default_settings(workspace_root: Path | None = None) -> BuildSettings:
         chapter_order=list(DEFAULT_CHAPTER_ORDER),
         default_keywords_cn=DEFAULT_KEYWORDS_CN,
         default_keywords_en=DEFAULT_KEYWORDS_EN,
+        metadata={},
         figure_map={
             "3.1": ("图3.1 系统用例图", diagram_dir / "image.png"),
             "4.1": ("图4.1 系统总体架构图", diagram_dir / "image-5.png"),
@@ -282,6 +285,7 @@ def _load_settings(config_path: Path | None) -> BuildSettings:
         chapter_order=list(build_cfg.get("chapter_order") or defaults.chapter_order),
         default_keywords_cn=defaults_cfg.get("keywords_cn", defaults.default_keywords_cn),
         default_keywords_en=defaults_cfg.get("keywords_en", defaults.default_keywords_en),
+        metadata=dict(raw.get("metadata") or {}),
         # Do not inherit legacy template figures when a workspace config is present.
         # Configured workspaces should opt in only to the figure assets they actually stage.
         figure_map={},
@@ -323,10 +327,20 @@ def _template_body_style_source() -> str:
     return str(_document_format().get("template_body_style_source", "template") or "template").strip().lower()
 
 
+def _template_layout_source() -> str:
+    return str(_document_format().get("template_layout_source", "template") or "template").strip().lower()
+
+
 def _use_workflow_body_styles() -> bool:
     if not _using_template_docx():
         return True
     return _template_body_style_source() in {"workflow", "profile", "document_format"}
+
+
+def _use_workflow_template_layout() -> bool:
+    if not _using_template_docx():
+        return True
+    return _template_layout_source() in {"workflow", "profile", "document_format"}
 
 
 def _next_bookmark_id(doc: Document) -> int:
@@ -425,12 +439,99 @@ def _move_appended_nodes_before_anchor(doc: Document, anchor_paragraph) -> None:
         anchor_paragraph._p.addprevious(child)
 
 
+def _replace_paragraph_text_preserving_run(paragraph, new_text: str) -> None:
+    runs = list(paragraph.runs)
+    if not runs:
+        paragraph.add_run(new_text)
+        return
+    runs[0].text = new_text
+    for run in runs[1:]:
+        run.text = ""
+
+
+def _cover_page_overrides() -> dict[str, dict[str, str]]:
+    front = _front_matter_format()
+    raw = front.get("cover_pages", {}) or {}
+    if not isinstance(raw, dict):
+        raw = {}
+    result = {
+        "cn": dict(raw.get("cn", {})) if isinstance(raw.get("cn"), dict) else {},
+        "en": dict(raw.get("en", {})) if isinstance(raw.get("en"), dict) else {},
+    }
+    metadata = _metadata()
+    cn_title = str(result["cn"].get("title") or metadata.get("title") or "").strip()
+    if cn_title:
+        result["cn"]["title"] = cn_title
+    en_title = str(result["en"].get("title") or metadata.get("title_en") or "").strip()
+    if en_title:
+        result["en"]["title"] = en_title
+    return result
+
+
+def _replace_cell_text_preserving_runs(cell, new_text: str) -> None:
+    for paragraph in cell.paragraphs:
+        if " ".join((paragraph.text or "").split()):
+            _replace_paragraph_text_preserving_run(paragraph, new_text)
+            return
+    if cell.paragraphs:
+        _replace_paragraph_text_preserving_run(cell.paragraphs[0], new_text)
+        return
+    cell.text = new_text
+
+
+def _apply_template_cover_overrides(doc: Document) -> None:
+    overrides = _cover_page_overrides()
+    if not (overrides["cn"] or overrides["en"]):
+        return
+    tables = list(doc.tables)
+    if len(tables) < 2:
+        return
+
+    cn_title = str(overrides["cn"].get("title") or "").strip()
+    if cn_title and len(tables[0].rows) >= 3:
+        _replace_cell_text_preserving_runs(tables[0].rows[2].cells[0], cn_title)
+
+    cn_field_map = {
+        "college": (3, 3),
+        "school": (3, 3),
+        "major_class": (4, 3),
+        "student_id": (5, 3),
+        "name": (6, 3),
+        "supervisor": (7, 3),
+        "date": (8, 0),
+    }
+    for key, (row_idx, cell_idx) in cn_field_map.items():
+        value = str(overrides["cn"].get(key) or "").strip()
+        if value and len(tables[0].rows) > row_idx and len(tables[0].rows[row_idx].cells) > cell_idx:
+            _replace_cell_text_preserving_runs(tables[0].rows[row_idx].cells[cell_idx], value)
+
+    en_title = str(overrides["en"].get("title") or "").strip()
+    if en_title and len(tables[1].rows) >= 2:
+        _replace_cell_text_preserving_runs(tables[1].rows[1].cells[0], en_title)
+
+    en_field_map = {
+        "school": (2, 3),
+        "college": (2, 3),
+        "major_class": (3, 3),
+        "student_id": (4, 3),
+        "name": (5, 3),
+        "supervisor": (6, 3),
+        "date": (7, 0),
+    }
+    for key, (row_idx, cell_idx) in en_field_map.items():
+        value = str(overrides["en"].get(key) or "").strip()
+        if value and len(tables[1].rows) > row_idx and len(tables[1].rows[row_idx].cells) > cell_idx:
+            _replace_cell_text_preserving_runs(tables[1].rows[row_idx].cells[cell_idx], value)
+
+
 def _create_base_document() -> Document:
     if SETTINGS.template_docx is None:
         return Document()
     if not SETTINGS.template_docx.exists():
         raise FileNotFoundError(f"template_docx not found: {SETTINGS.template_docx}")
-    return Document(str(SETTINGS.template_docx))
+    doc = Document(str(SETTINGS.template_docx))
+    _apply_template_cover_overrides(doc)
+    return doc
 
 
 def _clear_paragraph_numbering(paragraph) -> None:
@@ -440,22 +541,36 @@ def _clear_paragraph_numbering(paragraph) -> None:
         p_pr.remove(num_pr)
 
 
+def _set_section_page_numbering(section, start: int | None = None, style: str | None = None) -> None:
+    sect_pr = section._sectPr
+    pg_num_type = sect_pr.find(qn("w:pgNumType"))
+    if pg_num_type is None:
+        pg_num_type = OxmlElement("w:pgNumType")
+        sect_pr.append(pg_num_type)
+    if start is not None:
+        pg_num_type.set(qn("w:start"), str(int(start)))
+    fmt = _page_number_style_to_xml(style)
+    if fmt:
+        pg_num_type.set(qn("w:fmt"), fmt)
+
+
 def _validate_two_level_figure_table_line(text: str, source_label: str, line_no: int) -> None:
     fig_match = INVALID_FIGURE_REF_RE.search(text)
     if fig_match:
         raise RuntimeError(
-            f"{source_label}:{line_no} contains invalid figure numbering `{fig_match.group(0)}`; figure numbers must be two-level"
+            f"{source_label}:{line_no} contains invalid figure numbering `{fig_match.group(0)}`; figure numbers must be x.x"
         )
     table_match = INVALID_TABLE_REF_RE.search(text)
     if table_match:
         raise RuntimeError(
-            f"{source_label}:{line_no} contains invalid table numbering `{table_match.group(0)}`; table numbers must be two-level"
+            f"{source_label}:{line_no} contains invalid table numbering `{table_match.group(0)}`; table numbers must be x.x"
         )
 
 
 def _validate_workspace_caption_numbering(md_files: list[Path]) -> None:
     for path in md_files:
-        for idx, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for idx, line in enumerate(lines, start=1):
             _validate_two_level_figure_table_line(line, str(path), idx)
 
 
@@ -463,6 +578,54 @@ def _validate_docx_caption_numbering(docx_path: Path) -> None:
     with zipfile.ZipFile(docx_path) as archive:
         document_xml = archive.read("word/document.xml").decode("utf-8", "ignore")
     _validate_two_level_figure_table_line(document_xml, str(docx_path), 1)
+
+
+def _build_caption_number_map(md_files: list[Path]) -> dict[str, dict[str, str]]:
+    if not _should_flatten_subtable_numbering():
+        return {"figure": {}, "table": {}}
+    mapping: dict[str, dict[str, str]] = {"figure": {}, "table": {}}
+    chapter_counters: dict[tuple[str, str], int] = {}
+
+    for path in md_files:
+        for raw_line in path.read_text(encoding="utf-8").splitlines():
+            match = CAPTION_SCAN_RE.match(raw_line.strip())
+            if not match:
+                continue
+            kind = "figure" if match.group("label") == "图" else "table"
+            old_token = normalize_internal_figure_number(match.group("num"))
+            if not old_token:
+                continue
+            chapter_no = old_token.split(".", 1)[0]
+            counter_key = (kind, chapter_no)
+            next_index = chapter_counters.get(counter_key, 0) + 1
+            chapter_counters[counter_key] = next_index
+            mapping[kind][old_token] = f"{chapter_no}.{next_index}"
+
+    return mapping
+
+
+def _remap_caption_numbers_in_text(text: str, caption_number_map: dict[str, dict[str, str]] | None) -> str:
+    if not text or not caption_number_map:
+        return text
+
+    def _replace(label: str, kind: str, value: str) -> str:
+        canonical = normalize_internal_figure_number(value)
+        target = caption_number_map.get(kind, {}).get(canonical)
+        if not target:
+            return f"{label}{value}"
+        return f"{label}{target}"
+
+    updated = re.sub(
+        r"图(?P<num>\d+(?:[.-]\d+)+)",
+        lambda match: _replace("图", "figure", match.group("num")),
+        text,
+    )
+    updated = re.sub(
+        r"表(?P<num>\d+(?:[.-]\d+)+)",
+        lambda match: _replace("表", "table", match.group("num")),
+        updated,
+    )
+    return updated
 
 
 def _next_nonempty_line(lines: list[str], start_index: int) -> str:
@@ -498,8 +661,28 @@ def _document_format() -> dict[str, object]:
     return SETTINGS.document_format
 
 
+def _metadata() -> dict[str, object]:
+    return dict(SETTINGS.metadata or {})
+
+
 def _body_format() -> dict[str, object]:
     return dict(_document_format().get("body", {}))
+
+
+def _front_matter_format() -> dict[str, object]:
+    return dict(_document_format().get("front_matter", {}))
+
+
+def _section_page_numbering_configs() -> list[dict[str, object]]:
+    raw = _document_format().get("section_page_numbering", []) or []
+    if not isinstance(raw, list):
+        return []
+    return [dict(item) for item in raw if isinstance(item, dict)]
+
+
+def _should_flatten_subtable_numbering() -> bool:
+    numbering = dict(_document_format().get("numbering", {}))
+    return bool(numbering.get("flatten_subtable_to_chapter_sequence", False))
 
 
 def _code_block_render_mode() -> str:
@@ -531,6 +714,16 @@ def _title_spacing_pt() -> float:
 def _body_first_line_indent_pt() -> float:
     body = _body_format()
     return float(body.get("first_line_indent_pt", BODY_FIRST_LINE_INDENT_PT))
+
+
+def _page_number_style_to_xml(style: str | None) -> str | None:
+    mapping = {
+        "arabic": "decimal",
+        "decimal": "decimal",
+        "upper-roman": "upperRoman",
+        "lower-roman": "lowerRoman",
+    }
+    return mapping.get(str(style or "").strip().lower())
 
 
 def _alignment_from_name(name: str | None) -> WD_ALIGN_PARAGRAPH:
@@ -644,7 +837,7 @@ def _add_field_run(paragraph, instruction: str) -> None:
 
 
 def _apply_header_footer(doc: Document) -> None:
-    if _using_template_docx():
+    if not _use_workflow_template_layout():
         return
     header_footer = dict(_document_format().get("header_footer", {}))
     if not header_footer.get("enabled"):
@@ -656,8 +849,9 @@ def _apply_header_footer(doc: Document) -> None:
     header_size = float(header_footer.get("header_size_pt", 10.5))
     footer_size = float(header_footer.get("footer_size_pt", 10.5))
     footer_line_spacing = _line_spacing_pt()
+    start_section_index = int(header_footer.get("start_section_index", 1) or 1)
 
-    for section in doc.sections:
+    for idx, section in enumerate(doc.sections, start=1):
         section.header.is_linked_to_previous = False
         section.footer.is_linked_to_previous = False
 
@@ -668,7 +862,7 @@ def _apply_header_footer(doc: Document) -> None:
         header_para.paragraph_format.space_after = Pt(0)
         header_para.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
         header_para.paragraph_format.line_spacing = Pt(footer_line_spacing)
-        if header_text:
+        if idx >= start_section_index and header_text:
             run = header_para.add_run(header_text)
             run.font.size = Pt(header_size)
             _set_run_rfonts(run, east_asia=header_font_cn, ascii_font=header_font_en)
@@ -681,6 +875,8 @@ def _apply_header_footer(doc: Document) -> None:
         footer_para.paragraph_format.space_after = Pt(0)
         footer_para.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
         footer_para.paragraph_format.line_spacing = Pt(footer_line_spacing)
+        if idx < start_section_index:
+            continue
 
         text_run = footer_para.add_run("第")
         text_run.font.size = Pt(footer_size)
@@ -701,7 +897,7 @@ def _apply_header_footer(doc: Document) -> None:
 
 
 def _configure_page(doc: Document):
-    if _using_template_docx():
+    if not _use_workflow_template_layout():
         return
     page = dict(_document_format().get("page", {}))
     for section in doc.sections:
@@ -712,6 +908,10 @@ def _configure_page(doc: Document):
         section.bottom_margin = Mm(float(page.get("bottom_margin_mm", 20.0)))
         section.left_margin = Mm(float(page.get("left_margin_mm", 25.0)))
         section.right_margin = Mm(float(page.get("right_margin_mm", 20.0)))
+        if "header_distance_mm" in page:
+            section.header_distance = Mm(float(page.get("header_distance_mm", 15.0)))
+        if "footer_distance_mm" in page:
+            section.footer_distance = Mm(float(page.get("footer_distance_mm", 17.5)))
 
 
 def _configure_styles(doc: Document):
@@ -865,12 +1065,14 @@ def _apply_body_paragraph_format(paragraph, indent: bool = True):
         if not indent:
             paragraph.paragraph_format.first_line_indent = Pt(0)
         return
+    body = _body_format()
     pf = paragraph.paragraph_format
     pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     pf.line_spacing = Pt(_line_spacing_pt())
     pf.space_before = Pt(0)
     pf.space_after = Pt(0)
     pf.first_line_indent = Pt(_body_first_line_indent_pt()) if indent else Pt(0)
+    pf.alignment = _alignment_from_name(str(body.get("align", "justify") or "justify"))
 
 
 def _fix_zoom_percent(doc: Document):
@@ -1006,6 +1208,41 @@ def _add_title(doc: Document, text: str, font: str, bold: bool, style: str | Non
     _set_run_rfonts(r, east_asia=str(heading_cfg.get("font_cn", font)), ascii_font=str(heading_cfg.get("font_en", "Times New Roman")))
     _set_run_color_black(r)
     return p
+
+
+def _front_matter_title_cfg(key: str, default_font: str, default_bold: bool) -> dict[str, object]:
+    titles = dict(_front_matter_format().get("title_styles", {}))
+    cfg = dict(titles.get(key, {}))
+    if not cfg:
+        cfg = {
+            "style_name": "Heading 1",
+            "font_cn": default_font,
+            "font_en": "Times New Roman",
+            "size_pt": 18.0,
+            "bold": default_bold,
+            "align": "center",
+            "space_before_pt": _title_spacing_pt(),
+            "space_after_pt": _title_spacing_pt(),
+        }
+    return cfg
+
+
+def _add_configured_title(doc: Document, text: str, cfg: dict[str, object]):
+    style_name = str(cfg.get("style_name", "") or "").strip() or None
+    paragraph = doc.add_paragraph(style=style_name) if style_name else doc.add_paragraph()
+    _clear_paragraph_numbering(paragraph)
+    paragraph.alignment = _alignment_from_name(str(cfg.get("align", "center") or "center"))
+    paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    paragraph.paragraph_format.line_spacing = Pt(float(cfg.get("line_spacing_pt", _line_spacing_pt())))
+    paragraph.paragraph_format.space_before = Pt(float(cfg.get("space_before_pt", _title_spacing_pt())))
+    paragraph.paragraph_format.space_after = Pt(float(cfg.get("space_after_pt", _title_spacing_pt())))
+    run = paragraph.add_run(text)
+    run.font.size = Pt(float(cfg.get("size_pt", 18.0)))
+    run.font.bold = bool(cfg.get("bold", False))
+    run.font.name = str(cfg.get("font_en", "Times New Roman") or "Times New Roman")
+    _set_run_rfonts(run, east_asia=str(cfg.get("font_cn", "SimHei") or "SimHei"), ascii_font=str(cfg.get("font_en", "Times New Roman") or "Times New Roman"))
+    _set_run_color_black(run)
+    return paragraph
 
 
 def _add_keywords_cn(doc: Document, keywords: str):
@@ -1321,8 +1558,10 @@ def _clear_paragraph_content(paragraph) -> None:
 
 
 def _configure_page_number_footers(doc: Document) -> None:
-    if _using_template_docx():
+    if not _use_workflow_template_layout():
         return
+    header_footer = dict(_document_format().get("header_footer", {}))
+    start_section_index = int(header_footer.get("start_section_index", 1) or 1)
     for idx, section in enumerate(doc.sections):
         footer = section.footer
         if idx > 0 and footer.is_linked_to_previous:
@@ -1330,6 +1569,8 @@ def _configure_page_number_footers(doc: Document) -> None:
             footer = section.footer
         paragraph = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
         _clear_paragraph_content(paragraph)
+        if idx + 1 < start_section_index:
+            continue
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
         paragraph.paragraph_format.space_before = Pt(0)
         paragraph.paragraph_format.space_after = Pt(0)
@@ -1639,8 +1880,12 @@ def _add_image_with_caption(doc: Document, fig: FigureItem):
     run.add_picture(str(fig.processed_path), width=Mm(width_mm), height=Mm(height_mm))
 
     if fig.show_caption and fig.caption.strip():
+        fig_cap = dict(_document_format().get("captions", {}).get("figure", {}))
         p_cap = doc.add_paragraph(normalize_caption_text(fig.caption, "figure", _document_format()), style="FigureCaption")
-        p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        _clear_paragraph_numbering(p_cap)
+        p_cap.alignment = _alignment_from_name(str(fig_cap.get("align", "center") or "center"))
+        p_cap.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        p_cap.paragraph_format.line_spacing = Pt(float(fig_cap.get("line_spacing_pt", _line_spacing_pt())))
         p_cap.paragraph_format.keep_together = True
         p_cap.paragraph_format.space_before = Pt(0)
         p_cap.paragraph_format.space_after = Pt(0)
@@ -1648,7 +1893,17 @@ def _add_image_with_caption(doc: Document, fig: FigureItem):
 
 def _add_table(doc: Document, caption: str | None, headers: list[str], rows: list[list[str]]):
     if caption:
-        doc.add_paragraph(normalize_caption_text((caption or "").replace("`", "").replace("**", ""), "table", _document_format()), style="TableCaption")
+        tbl_cap = dict(_document_format().get("captions", {}).get("table", {}))
+        paragraph = doc.add_paragraph(
+            normalize_caption_text((caption or "").replace("`", "").replace("**", ""), "table", _document_format()),
+            style="TableCaption",
+        )
+        _clear_paragraph_numbering(paragraph)
+        paragraph.alignment = _alignment_from_name(str(tbl_cap.get("align", "center") or "center"))
+        paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        paragraph.paragraph_format.line_spacing = Pt(float(tbl_cap.get("line_spacing_pt", _line_spacing_pt())))
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
 
     table = doc.add_table(rows=1, cols=len(headers))
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -1678,7 +1933,15 @@ def _add_table(doc: Document, caption: str | None, headers: list[str], rows: lis
     _apply_three_line_table(table)
 
 
-def _parse_md_and_add(doc: Document, md_path: Path, figures: list[FigureItem], page_state: dict, ref_nums: set[str], bookmark_state: dict):
+def _parse_md_and_add(
+    doc: Document,
+    md_path: Path,
+    figures: list[FigureItem],
+    page_state: dict,
+    ref_nums: set[str],
+    bookmark_state: dict,
+    caption_number_map: dict[str, dict[str, str]] | None = None,
+):
     lines = md_path.read_text(encoding="utf-8").splitlines()
     reference_definitions = _collect_markdown_reference_definitions(lines)
     i = 0
@@ -1694,7 +1957,7 @@ def _parse_md_and_add(doc: Document, md_path: Path, figures: list[FigureItem], p
             inserted_reference_title = True
 
     def add_paragraph(text: str):
-        text = text.strip()
+        text = _remap_caption_numbers_in_text(text, caption_number_map).strip()
         if not text:
             return
         if md_path.name == "REFERENCES.md" and REF_ENTRY_RE.match(text):
@@ -1706,6 +1969,7 @@ def _parse_md_and_add(doc: Document, md_path: Path, figures: list[FigureItem], p
 
     while i < len(lines):
         line = lines[i].rstrip()
+        content_line = _remap_caption_numbers_in_text(line, caption_number_map)
 
         if md_path.name == "REFERENCES.md" and REF_ENTRY_RE.match(line.strip()):
             _add_reference_paragraph(doc, line.strip(), bookmark_state)
@@ -1829,13 +2093,13 @@ def _parse_md_and_add(doc: Document, md_path: Path, figures: list[FigureItem], p
             i += 1
             continue
 
-        if TABLE_CAPTION_RE.match(line.strip()):
-            pending_table_caption = normalize_caption_text(line.strip(), "table", _document_format())
+        if TABLE_CAPTION_RE.match(content_line.strip()):
+            pending_table_caption = normalize_caption_text(content_line.strip(), "table", _document_format())
             i += 1
             continue
 
-        if FIG_CAPTION_RE.match(line.strip()):
-            s = normalize_caption_text(line.strip(), "figure", _document_format())
+        if FIG_CAPTION_RE.match(content_line.strip()):
+            s = normalize_caption_text(content_line.strip(), "figure", _document_format())
             if "。" not in s and len(s) <= 40:
                 fig_num = _extract_figure_number(s)
                 next_nonempty = _next_nonempty_line(lines, i + 1)
@@ -1854,7 +2118,7 @@ def _parse_md_and_add(doc: Document, md_path: Path, figures: list[FigureItem], p
                     continue
                 has_followup_figure = bool(
                     (next_nonempty and (FIG_HIDDEN_MARKER_RE.match(next_nonempty) or FIG_PLACEHOLDER_RE.match(next_nonempty)))
-                    or _parse_markdown_image_line(next_normalized, reference_definitions)
+                    or (next_normalized and _parse_markdown_image_line(next_normalized, reference_definitions))
                 )
                 if fig_num and not has_followup_figure and fig_num in SETTINGS.figure_map:
                     cap_text, src = SETTINGS.figure_map[fig_num]
@@ -1873,8 +2137,12 @@ def _parse_md_and_add(doc: Document, md_path: Path, figures: list[FigureItem], p
                     i += 1
                     continue
                 pending_fig_caption = s
-                i += 1
-                continue
+            i += 1
+            continue
+
+        if MARKDOWN_REFERENCE_DEF_RE.match(line.strip()):
+            i += 1
+            continue
 
         m_fig_marker = FIG_HIDDEN_MARKER_RE.match(line.strip()) or FIG_PLACEHOLDER_RE.match(line.strip())
         if m_fig_marker:
@@ -1904,10 +2172,6 @@ def _parse_md_and_add(doc: Document, md_path: Path, figures: list[FigureItem], p
             continue
 
         normalized_line = _normalize_markdown_image_line(line)
-        if MARKDOWN_REFERENCE_DEF_RE.match(line.strip()):
-            i += 1
-            continue
-
         parsed_image = _parse_markdown_image_line(normalized_line, reference_definitions)
         if parsed_image:
             alt, rel = parsed_image
@@ -1992,6 +2256,97 @@ def _read_abstract_file(path: Path) -> tuple[str, str] | None:
     return body, keywords
 
 
+def _append_declaration_page(doc: Document) -> bool:
+    cfg = dict(_front_matter_format().get("declaration_page", {}))
+    if not cfg.get("enabled"):
+        return False
+
+    title_cfg = {
+        "style_name": str(cfg.get("style_name", "Normal") or "Normal"),
+        "font_cn": str(cfg.get("title_font_cn", "SimSun") or "SimSun"),
+        "font_en": str(cfg.get("title_font_en", "Times New Roman") or "Times New Roman"),
+        "size_pt": float(cfg.get("title_size_pt", 18.0)),
+        "bold": bool(cfg.get("title_bold", False)),
+        "align": str(cfg.get("title_align", "center") or "center"),
+        "space_before_pt": float(cfg.get("title_space_before_pt", _title_spacing_pt())),
+        "space_after_pt": float(cfg.get("title_space_after_pt", _title_spacing_pt())),
+        "line_spacing_pt": _line_spacing_pt(),
+    }
+    _add_configured_title(doc, str(cfg.get("title", "原创性声明") or "原创性声明"), title_cfg)
+
+    for line in cfg.get("body_lines", []) or []:
+        paragraph = doc.add_paragraph()
+        _apply_body_paragraph_format(paragraph, indent=True)
+        _add_text_with_cite_links(paragraph, str(line), set())
+
+    signature_line = str(cfg.get("signature_line", "") or "").rstrip()
+    if signature_line:
+        paragraph = doc.add_paragraph()
+        _apply_body_paragraph_format(paragraph, indent=False)
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        paragraph.paragraph_format.first_line_indent = Pt(float(cfg.get("signature_indent_pt", 0.0)))
+        run = paragraph.add_run(signature_line)
+        body = _body_format()
+        run.font.size = Pt(float(body.get("size_pt", 12.0)))
+        run.font.bold = False
+        _set_run_rfonts(run, east_asia=str(body.get("font_cn", "SimSun")), ascii_font=str(body.get("font_en", "Times New Roman")))
+        _set_run_color_black(run)
+
+    if cfg.get("separate_section"):
+        _add_section_break(doc)
+    elif cfg.get("page_break_after", True):
+        _add_page_break(doc)
+    return True
+
+
+def _apply_section_page_numbering(doc: Document) -> None:
+    if not _use_workflow_template_layout():
+        return
+    for cfg in _section_page_numbering_configs():
+        try:
+            section_index = int(cfg.get("section_index", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if section_index <= 0 or section_index > len(doc.sections):
+            continue
+        _set_section_page_numbering(
+            doc.sections[section_index - 1],
+            start=int(cfg.get("start")) if cfg.get("start") is not None else None,
+            style=str(cfg.get("style", "") or ""),
+        )
+
+
+def _append_cn_abstract_block(doc: Document) -> None:
+    _add_configured_title(doc, "摘  要", _front_matter_title_cfg("abstract_cn", "SimHei", True))
+    cn = _read_abstract_file(SETTINGS.input_dir / SETTINGS.abstract_cn_file)
+    cn_body = cn[0] if cn else f"（请在此处填写中文摘要正文，行间距固定{int(_line_spacing_pt())}磅。）"
+    cn_kw = cn[1] if cn and cn[1] else SETTINGS.default_keywords_cn
+    p = doc.add_paragraph(normalize_inline_reference_text(cn_body, _document_format()))
+    _apply_body_paragraph_format(p, indent=True)
+    _add_keywords_cn(doc, cn_kw)
+    _add_page_break(doc)
+
+
+def _append_en_abstract_block(doc: Document) -> None:
+    _add_configured_title(doc, "Abstract", _front_matter_title_cfg("abstract_en", "SimHei", True))
+    en = _read_abstract_file(SETTINGS.input_dir / SETTINGS.abstract_en_file)
+    en_body = en[0] if en else "(Fill in the English abstract here.)"
+    en_kw = en[1] if en and en[1] else SETTINGS.default_keywords_en
+    p = doc.add_paragraph(en_body)
+    _apply_body_paragraph_format(p, indent=True)
+    _add_keywords_en(doc, en_kw)
+    _add_page_break(doc)
+
+
+def _append_toc_block(doc: Document) -> None:
+    toc_cfg = dict(_front_matter_format().get("toc_title", {}))
+    toc_text = str(toc_cfg.get("text", "目  录") or "目  录")
+    _add_configured_title(doc, toc_text, _front_matter_title_cfg("toc", "SimHei", False))
+    _add_toc(doc)
+    if not _using_template_docx():
+        _add_section_break(doc)
+
+
 def build():
     doc = _create_base_document()
     template_body_anchor = _prepare_template_body(doc) if _using_template_docx() else None
@@ -2011,34 +2366,20 @@ def build():
             if m:
                 ref_nums.add(m.group(1))
 
-    _add_title(doc, "摘  要", font="SimHei", bold=False, style="Heading 1")
-    cn = _read_abstract_file(SETTINGS.input_dir / SETTINGS.abstract_cn_file)
-    cn_body = cn[0] if cn else f"（请在此处填写中文摘要正文，行间距固定{int(_line_spacing_pt())}磅。）"
-    cn_kw = cn[1] if cn and cn[1] else SETTINGS.default_keywords_cn
-    p = doc.add_paragraph(normalize_inline_reference_text(cn_body, _document_format()))
-    _apply_body_paragraph_format(p, indent=True)
-    _add_keywords_cn(doc, cn_kw)
-    _add_page_break(doc)
+    if _append_declaration_page(doc):
+        page_state["page"] += 1
+
+    _append_cn_abstract_block(doc)
     if template_body_anchor is not None:
         _move_appended_nodes_before_anchor(doc, template_body_anchor)
     page_state["page"] += 1
 
-    _add_title(doc, "Abstract", font="Times New Roman", bold=True, style="Heading 1")
-    en = _read_abstract_file(SETTINGS.input_dir / SETTINGS.abstract_en_file)
-    en_body = en[0] if en else "(Fill in the English abstract here.)"
-    en_kw = en[1] if en and en[1] else SETTINGS.default_keywords_en
-    p = doc.add_paragraph(en_body)
-    _apply_body_paragraph_format(p, indent=True)
-    _add_keywords_en(doc, en_kw)
-    _add_page_break(doc)
+    _append_en_abstract_block(doc)
     if template_body_anchor is not None:
         _move_appended_nodes_before_anchor(doc, template_body_anchor)
     page_state["page"] += 1
 
-    _add_title(doc, "目  录", font="SimHei", bold=False)
-    _add_toc(doc)
-    if not _using_template_docx():
-        _add_section_break(doc)
+    _append_toc_block(doc)
     if template_body_anchor is not None:
         _move_appended_nodes_before_anchor(doc, template_body_anchor)
     page_state["page"] += 1
@@ -2046,15 +2387,16 @@ def build():
     md_files = [SETTINGS.input_dir / n for n in SETTINGS.chapter_order if (SETTINGS.input_dir / n).exists()]
     if not md_files:
         raise RuntimeError(f"no md files found in: {SETTINGS.input_dir}")
-    _validate_workspace_caption_numbering(md_files)
+    caption_number_map = _build_caption_number_map(md_files) if (_using_template_docx() or _should_flatten_subtable_numbering()) else {"figure": {}, "table": {}}
 
     figures: list[FigureItem] = []
     for idx, f in enumerate(md_files):
-        _parse_md_and_add(doc, f, figures, page_state, ref_nums, bookmark_state)
+        _parse_md_and_add(doc, f, figures, page_state, ref_nums, bookmark_state, caption_number_map)
         if idx != len(md_files) - 1:
             _add_page_break(doc)
             page_state["page"] += 1
 
+    _apply_section_page_numbering(doc)
     _configure_page_number_footers(doc)
     _apply_header_footer(doc)
 
@@ -2064,7 +2406,8 @@ def build():
     except PermissionError:
         out_docx = SETTINGS.output_dir / f"{SETTINGS.output_docx.stem}_v2{SETTINGS.output_docx.suffix}"
         doc.save(str(out_docx))
-    _validate_docx_caption_numbering(out_docx)
+    if _using_template_docx() or _should_flatten_subtable_numbering():
+        _validate_docx_caption_numbering(out_docx)
 
     with SETTINGS.figure_log.open("w", newline="", encoding="utf-8") as fp:
         w = csv.writer(fp)

@@ -56,6 +56,10 @@ MANAGED_WORKFLOW_SKILLS = [
     "paper-research-agent",
     "paper-reader",
 ]
+MANAGED_WORKFLOW_ASSETS = [
+    "templates/docx/README.md",
+    "templates/docx/cqcst-undergrad-template.docx",
+]
 
 
 class WorkspaceMutationBlockedError(RuntimeError):
@@ -201,6 +205,7 @@ def _render_workspace_workflow_readme(ctx: dict[str, Any]) -> str:
         "- `workflow/*.md` execution docs",
         "- `workflow/references/command-map.md`",
         "- `workflow/skills/*`",
+        "- `workflow/templates/docx/*`",
         "",
         "When `workflow_signature_status` is `drifted`, sync the local workflow assets before trusting old workspace docs or skills.",
         "",
@@ -214,6 +219,10 @@ def _managed_workflow_doc_targets(workspace_root: Path) -> list[Path]:
 
 def _managed_workflow_skill_targets(workspace_root: Path) -> list[Path]:
     return [workspace_root / "workflow" / "skills" / name for name in MANAGED_WORKFLOW_SKILLS]
+
+
+def _managed_workflow_asset_targets(workspace_root: Path) -> list[Path]:
+    return [workspace_root / "workflow" / relative for relative in MANAGED_WORKFLOW_ASSETS]
 
 
 def _iter_managed_signature_entries(ctx: dict[str, Any]) -> list[tuple[str, bytes]]:
@@ -233,6 +242,10 @@ def _iter_managed_signature_entries(ctx: dict[str, Any]) -> list[tuple[str, byte
                 continue
             relative = path.relative_to(PRIMARY_WORKFLOW_ROOT).as_posix()
             entries.append((relative, path.read_bytes()))
+
+    for relative in MANAGED_WORKFLOW_ASSETS:
+        source_path = source_workflow_root / relative
+        entries.append((f"workflow/{relative}", source_path.read_bytes()))
 
     return entries
 
@@ -268,6 +281,13 @@ def sync_workspace_workflow_assets(config_path: Path | None = None) -> dict[str,
         shutil.copytree(source_dir, target_dir)
         synced_items.append(str(target_dir.relative_to(workspace_root)))
 
+    for relative in MANAGED_WORKFLOW_ASSETS:
+        source_path = source_workflow_root / relative
+        target_path = workflow_root / relative
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, target_path)
+        synced_items.append(str(target_path.relative_to(workspace_root)))
+
     bundle_signature = compute_bundle_signature(ctx)
     state_payload = {
         "synced_at": _now_iso(),
@@ -287,6 +307,7 @@ def sync_workspace_workflow_assets(config_path: Path | None = None) -> dict[str,
         "synced_items": synced_items,
         "synced_doc_count": len(MANAGED_WORKFLOW_DOCS) + 1,
         "synced_skill_count": len(MANAGED_WORKFLOW_SKILLS),
+        "synced_asset_count": len(MANAGED_WORKFLOW_ASSETS),
     }
 
 

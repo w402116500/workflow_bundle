@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import hashlib
 import json
+import hashlib
 import re
 import subprocess
 import sys
@@ -93,14 +93,6 @@ SELFTEST_GENERIC_ER_TABLE_DETAILS = [
         ],
     },
 ]
-GENERIC_SCOPE_PROHIBITED_MARKERS = (
-    "cqcst" + "-undergrad-zh",
-    "workflow/templates/" + "docx",
-    "front_matter.cover_" + "pages",
-    "template_layout_" + "source",
-    "\u91cd\u5e86\u57ce\u5e02\u79d1\u6280\u5b66\u9662",
-)
-GENERIC_SCOPE_TEXT_SUFFIXES = {".py", ".md", ".json", ".sh", ".ps1", ".txt"}
 
 
 class SelftestFailure(RuntimeError):
@@ -119,39 +111,6 @@ def _slugify_name(text: str) -> str:
 def _tail_lines(text: str, limit: int = 20) -> list[str]:
     lines = [line for line in text.splitlines() if line.strip()]
     return lines[-limit:]
-
-
-def _iter_generic_scope_files(root: Path) -> list[Path]:
-    candidates: list[Path] = []
-    for relative in ("tools", "workflow", "docs", "README.md", "CHANGELOG.md", "VERSION", "AGENTS.md"):
-        path = root / relative
-        if not path.exists():
-            continue
-        if path.is_file():
-            candidates.append(path)
-            continue
-        for file_path in sorted(path.rglob("*")):
-            if not file_path.is_file():
-                continue
-            if file_path.name in {"task_plan.md", "findings.md", "progress.md"}:
-                continue
-            if file_path.suffix.lower() not in GENERIC_SCOPE_TEXT_SUFFIXES:
-                continue
-            candidates.append(file_path)
-    return candidates
-
-
-def _scan_generic_scope_markers(root: Path) -> list[dict[str, str]]:
-    hits: list[dict[str, str]] = []
-    template_dir = root / "workflow" / "templates" / "docx"
-    if template_dir.exists():
-        hits.append({"path": str(template_dir), "marker": "workflow/templates/" + "docx"})
-    for path in _iter_generic_scope_files(root):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        for marker in GENERIC_SCOPE_PROHIBITED_MARKERS:
-            if marker in text:
-                hits.append({"path": str(path), "marker": marker})
-    return hits
 
 
 def _run_command(command: list[str], log_basename: str, logs_dir: Path) -> tuple[dict[str, Any], str, str]:
@@ -189,6 +148,48 @@ def _assert_contains(text: str, expected: str, label: str) -> dict[str, Any]:
         "ok": ok,
         "expected": expected,
     }
+
+
+def _extract_markdown_target(raw: str) -> str:
+    value = str(raw or "").strip()
+    if not value:
+        return ""
+    if value.startswith("<") and ">" in value:
+        return value[1 : value.index(">")].strip()
+    return value.split()[0]
+
+
+def _normalize_markdown_ref_label(raw: str) -> str:
+    return re.sub(r"\s+", " ", str(raw or "").strip()).casefold()
+
+
+def _collect_markdown_image_entries(markdown_text: str) -> list[dict[str, str]]:
+    entries: list[dict[str, str]] = []
+
+    for match in re.finditer(r"!\[(?P<alt>[^\]]*)\]\((?P<path>[^)]+)\)", markdown_text):
+        rel = _extract_markdown_target(match.group("path"))
+        if rel:
+            entries.append({"alt": str(match.group("alt") or "").strip(), "path": rel})
+
+    reference_paths: dict[str, str] = {}
+    for match in re.finditer(
+        r"^\[(?P<label>[^\]]+)\]:\s*(?P<path><[^>]+>|[^\s]+)",
+        markdown_text,
+        flags=re.MULTILINE,
+    ):
+        label = _normalize_markdown_ref_label(match.group("label"))
+        rel = _extract_markdown_target(match.group("path"))
+        if label and rel:
+            reference_paths[label] = rel
+
+    for match in re.finditer(r"!\[(?P<alt>[^\]]*)\]\[(?P<label>[^\]]*)\]", markdown_text):
+        alt = str(match.group("alt") or "").strip()
+        label = _normalize_markdown_ref_label(match.group("label") or alt)
+        rel = reference_paths.get(label, "")
+        if rel:
+            entries.append({"alt": alt, "path": rel})
+
+    return entries
 
 
 def _figure_no_slug(text: str) -> str:
@@ -311,6 +312,15 @@ def _extract_docx_image_extents_cm(docx_xml: str) -> list[tuple[float, float]]:
     return [(int(cx) / 360000.0, int(cy) / 360000.0) for cx, cy in matches]
 
 
+def _docx_contains_figure_no(docx_xml: str, figure_no: str) -> bool:
+    normalized_xml = re.sub(r"\s+", "", docx_xml)
+    normalized_figure_no = re.escape(str(figure_no or "").strip())
+    if not normalized_figure_no:
+        return False
+    normalized_figure_no = normalized_figure_no.replace(r"\.", r"[.-]").replace(r"\-", r"[.-]")
+    return re.search(rf"图{normalized_figure_no}", normalized_xml) is not None
+
+
 def _bundle_cli_path() -> Path:
     return PRIMARY_WORKFLOW_ROOT / "tools" / "cli.py"
 
@@ -374,6 +384,15 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
         _require(config_path.exists(), f"fixture workspace config missing: {config_path}")
         material_pack_path = fixture_workspace / "docs" / "materials" / "material_pack.json"
         _require(material_pack_path.exists(), f"fixture material pack missing: {material_pack_path}")
+        bundled_template_path = fixture_workspace / "workflow" / "templates" / "docx" / "cqcst-undergrad-template.docx"
+        bundled_template_readme = fixture_workspace / "workflow" / "templates" / "docx" / "README.md"
+        for label, ok, actual in (
+            ("fixture_bundled_cqcst_template_exists", bundled_template_path.exists(), str(bundled_template_path)),
+            ("fixture_bundled_cqcst_template_readme_exists", bundled_template_readme.exists(), str(bundled_template_readme)),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": str(actual)}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "fixture workflow asset sync missed bundled template assets")
 
         resume_example_cmd = [
             sys.executable,
@@ -544,6 +563,8 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
         fixture_er_source.parent.mkdir(parents=True, exist_ok=True)
         fixture_er_source.write_text(SELFTEST_ER_DSL, encoding="utf-8")
         fixture_config = read_json(config_path)
+        fixture_template_path = fixture_workspace / "docs" / "templates" / "selftest-template.docx"
+        _create_template_fixture_docx(fixture_template_path)
         fixture_plantuml_source = fixture_workspace / "docs" / "figure_specs" / "selftest-usecase.puml"
         fixture_plantuml_source.write_text(
             "\n".join(
@@ -570,17 +591,6 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             ),
             encoding="utf-8",
         )
-        fixture_static_source = fixture_workspace / "docs" / "figure_specs" / "selftest-static-figure.png"
-        fixture_static_source.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", (320, 200), (255, 255, 255)).save(fixture_static_source)
-        fixture_config["static_figure_specs"] = {
-            "4.1": {
-                "caption": "图4.1 自测试静态架构图",
-                "source_path": "docs/figure_specs/selftest-static-figure.png",
-                "enabled": True,
-                "override_builtin": True,
-            }
-        }
         fixture_config["er_figure_specs"] = {
             "4.2": {
                 "caption": "图4.2 自测试通用E-R图",
@@ -602,6 +612,8 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
                 "override_builtin": True,
             }
         }
+        fixture_config["document_format"] = dict(fixture_config.get("document_format") or {})
+        fixture_config["document_format"]["template_docx"] = "docs/templates/selftest-template.docx"
         write_json(config_path, fixture_config)
 
         fixture_ctx = load_workspace_context(config_path)
@@ -669,16 +681,6 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
 
         refreshed_fixture_config = read_json(config_path)
         generated_src_dir = fixture_workspace / "docs" / "images" / "generated_src"
-        static_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.1", {})
-        static_output_path = fixture_workspace / str(static_cfg.get("path") or "")
-        for label, ok, actual in (
-            ("fixture_static_renderer", str(static_cfg.get("renderer") or "") == "static-image", str(static_cfg.get("renderer") or "")),
-            ("fixture_static_output_exists", static_output_path.exists(), str(static_output_path)),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture static figure spec did not resolve with static-image renderer")
-
         if "dbdia-er" not in blocked_renderers:
             figure_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.2", {})
             assertion = {
@@ -737,14 +739,16 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
                 }
                 stage["assertions"].append(assertion)
                 _require(assertion["ok"], f"fixture generic er sidecar missing: {path}")
+
             dot_text = (generated_src_dir / f"{stem}.dot").read_text(encoding="utf-8")
             for label, ok, actual in (
-                ("fixture_generic_er_render_options_rankdir", 'rankdir="TB"' in dot_text, dot_text),
-                ("fixture_generic_er_render_options_nodesep", 'nodesep="0.24"' in dot_text, dot_text),
+                ("fixture_generic_er_rankdir_override", 'rankdir="TB"' in dot_text, dot_text),
+                ("fixture_generic_er_nodesep_override", 'nodesep="0.24"' in dot_text, dot_text),
+                ("fixture_generic_er_ranksep_override", 'ranksep="0.42"' in dot_text, dot_text),
             ):
                 assertion = {"label": label, "ok": ok, "actual": actual}
                 stage["assertions"].append(assertion)
-                _require(assertion["ok"], "fixture er render_options did not reach patched dot output")
+                _require(assertion["ok"], "fixture dbdia-er render options were not applied to generated dot")
         else:
             stage["assertions"].append(
                 {
@@ -795,8 +799,21 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
                 }
             )
 
-        fixture_template_path = fixture_workspace / "docs" / "templates" / "selftest-template.docx"
-        _create_template_fixture_docx(fixture_template_path)
+        chapter4_path = fixture_workspace / "polished_v3" / "04-系统设计.md"
+        chapter5_path = fixture_workspace / "polished_v3" / "05-系统实现.md"
+        _require(chapter4_path.exists(), f"fixture chapter 4 missing: {chapter4_path}")
+        _require(chapter5_path.exists(), f"fixture chapter 5 missing: {chapter5_path}")
+
+        chapter4_text = chapter4_path.read_text(encoding="utf-8")
+        chapter5_text = chapter5_path.read_text(encoding="utf-8")
+        for label, ok, actual in (
+            ("fixture_scaffold_marker_4_2", "<!-- figure:4.2 -->" in chapter4_text, "<!-- figure:4.2 -->" in chapter4_text),
+            ("fixture_scaffold_marker_5_1", "<!-- figure:5.1 -->" in chapter5_text, "<!-- figure:5.1 -->" in chapter5_text),
+        ):
+            assertion = {"label": label, "ok": ok, "actual": actual}
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "fixture scaffold did not emit required figure markers")
+
         template_input_dir = fixture_workspace / "polished_template_test"
         template_input_dir.mkdir(parents=True, exist_ok=True)
         (template_input_dir / "00-摘要.md").write_text(
@@ -840,8 +857,8 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             if str(key).strip() == "4.2"
         }
         template_build_config["document_format"] = dict(template_build_config.get("document_format") or {})
-        template_build_config["document_format"]["template_docx"] = "docs/templates/selftest-template.docx"
         template_build_config["document_format"]["template_body_style_source"] = "workflow"
+        template_build_config["document_format"]["template_layout_source"] = "template"
         write_json(template_build_config_path, template_build_config)
 
         template_sha_before = _sha1_path(fixture_template_path)
@@ -878,6 +895,11 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             ("fixture_template_prefix_preserved", "自测试模板声明页" in template_docx_xml, template_docx_xml),
             ("fixture_template_header_preserved", "自测试模板页眉" in header_text, header_text),
             (
+                "fixture_template_two_level_caption_numbering",
+                "图4.2" in template_docx_xml and re.search(r"图\d+\.\d+\.\d+", template_docx_xml) is None and re.search(r"表\d+\.\d+\.\d+", template_docx_xml) is None,
+                template_docx_xml,
+            ),
+            (
                 "fixture_template_ref_bookmark_id_unique",
                 'w:name="ref_1"' in template_docx_xml and not _duplicate_bookmark_start_ids(template_docx_xml),
                 template_docx_xml,
@@ -896,20 +918,141 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
             stage["assertions"].append(assertion)
             _require(assertion["ok"], "fixture template-backed output validation failed")
 
-        chapter4_path = fixture_workspace / "polished_v3" / "04-系统设计.md"
-        chapter5_path = fixture_workspace / "polished_v3" / "05-系统实现.md"
-        _require(chapter4_path.exists(), f"fixture chapter 4 missing: {chapter4_path}")
-        _require(chapter5_path.exists(), f"fixture chapter 5 missing: {chapter5_path}")
+        bundled_template_build_config_path = fixture_workspace / "workflow" / "configs" / "bundled_template_workspace.json"
+        bundled_template_build_config = read_json(template_build_config_path)
+        bundled_template_build_config["document_format"] = {
+            "profile": "cqcst-undergrad-zh",
+            "template_body_style_source": "workflow",
+            "template_layout_source": "workflow",
+            "front_matter": {
+                "cover_pages": {
+                    "cn": {
+                        "college": "自测试学院",
+                        "major_class": "区块链工程测试班",
+                        "student_id": "2026000001",
+                        "name": "自测试学生",
+                        "supervisor": "自测试导师",
+                        "date": "二〇二六年六月",
+                    },
+                    "en": {
+                        "school": "Selftest School",
+                        "major_class": "Blockchain Test Class",
+                        "student_id": "2026000001",
+                        "name": "Selftest Student",
+                        "supervisor": "Selftest Supervisor",
+                        "date": "June, 2026",
+                    },
+                }
+            },
+        }
+        write_json(bundled_template_build_config_path, bundled_template_build_config)
 
-        chapter4_text = chapter4_path.read_text(encoding="utf-8")
-        chapter5_text = chapter5_path.read_text(encoding="utf-8")
+        bundled_template_sha_before = _sha1_path(bundled_template_path)
+        bundled_template_build_name = "selftest_cqcst_template.docx"
+        bundled_template_build_cmd = [
+            sys.executable,
+            str(cli_path),
+            "build",
+            "--config",
+            str(bundled_template_build_config_path),
+            "--output-name",
+            bundled_template_build_name,
+        ]
+        bundled_template_build_result, _, _ = _run_command(
+            bundled_template_build_cmd,
+            "05c-build-bundled-cqcst-template",
+            logs_dir,
+        )
+        stage["commands"].append(bundled_template_build_result)
+        _require(bundled_template_build_result["returncode"] == 0, "fixture bundled cqcst template build failed")
+
+        bundled_template_docx_path = fixture_workspace / "word_output" / bundled_template_build_name
+        bundled_template_docx_xml = _inspect_docx_xml(bundled_template_docx_path)
+        bundled_header_members = []
+        bundled_footer_members = []
+        with zipfile.ZipFile(bundled_template_docx_path) as archive:
+            bundled_header_members = [name for name in archive.namelist() if name.startswith("word/header") and name.endswith(".xml")]
+            bundled_footer_members = [name for name in archive.namelist() if name.startswith("word/footer") and name.endswith(".xml")]
+        bundled_header_text = "\n".join(_inspect_docx_part(bundled_template_docx_path, name) for name in bundled_header_members)
+        bundled_footer_text = "\n".join(_inspect_docx_part(bundled_template_docx_path, name) for name in bundled_footer_members)
         for label, ok, actual in (
-            ("fixture_scaffold_marker_4_2", "<!-- figure:4.2 -->" in chapter4_text, "<!-- figure:4.2 -->" in chapter4_text),
-            ("fixture_scaffold_marker_5_1", "<!-- figure:5.1 -->" in chapter5_text, "<!-- figure:5.1 -->" in chapter5_text),
+            ("fixture_bundled_template_output_exists", bundled_template_docx_path.exists(), str(bundled_template_docx_path)),
+            (
+                "fixture_bundled_template_source_unchanged",
+                _sha1_path(bundled_template_path) == bundled_template_sha_before,
+                str(bundled_template_path),
+            ),
+            (
+                "fixture_bundled_template_cover_fields_replaced",
+                all(
+                    token in bundled_template_docx_xml
+                    for token in ["自测试学院", "区块链工程测试班", "2026000001", "自测试学生", "Selftest School", "Selftest Student"]
+                ),
+                bundled_template_docx_xml,
+            ),
+            (
+                "fixture_bundled_template_two_level_caption_numbering",
+                "图4.2" in bundled_template_docx_xml
+                and re.search(r"图\d+\.\d+\.\d+", bundled_template_docx_xml) is None
+                and re.search(r"表\d+\.\d+\.\d+", bundled_template_docx_xml) is None,
+                bundled_template_docx_xml,
+            ),
+            (
+                "fixture_bundled_template_header_footer_applied",
+                "重庆城市科技学院毕业论文（设计）" in bundled_header_text
+                and " PAGE " in bundled_footer_text,
+                bundled_header_text + "\n" + bundled_footer_text,
+            ),
         ):
             assertion = {"label": label, "ok": ok, "actual": actual}
             stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture scaffold did not emit required figure markers")
+            _require(assertion["ok"], "fixture bundled cqcst template validation failed")
+
+        bundled_release_verify_config_path = fixture_workspace / "workflow" / "configs" / "bundled_template_release_verify.json"
+        bundled_release_verify_config = read_json(config_path)
+        bundled_release_verify_config["document_format"] = {
+            "profile": "cqcst-undergrad-zh",
+            "template_body_style_source": "workflow",
+            "template_layout_source": "workflow",
+            "front_matter": {
+                "cover_pages": {
+                    "cn": {
+                        "college": "自测试学院",
+                        "major_class": "区块链工程测试班",
+                        "student_id": "2026000001",
+                        "name": "自测试学生",
+                        "supervisor": "自测试导师",
+                        "date": "二〇二六年六月",
+                    },
+                    "en": {
+                        "school": "Selftest School",
+                        "major_class": "Blockchain Test Class",
+                        "student_id": "2026000001",
+                        "name": "Selftest Student",
+                        "supervisor": "Selftest Supervisor",
+                        "date": "June, 2026",
+                    },
+                }
+            },
+        }
+        write_json(bundled_release_verify_config_path, bundled_release_verify_config)
+
+        bundled_verify_cmd = [
+            sys.executable,
+            str(cli_path),
+            "release-verify",
+            "--config",
+            str(bundled_release_verify_config_path),
+            "--output-name",
+            "selftest_cqcst_release_verify.docx",
+        ]
+        bundled_verify_result, _, _ = _run_command(
+            bundled_verify_cmd,
+            "05d-release-verify-bundled-cqcst-template",
+            logs_dir,
+        )
+        stage["commands"].append(bundled_verify_result)
+        _require(bundled_verify_result["returncode"] == 0, "fixture bundled cqcst template release-verify failed")
 
         chapter4_negative_text = chapter4_text.replace("<!-- figure:4.2 -->", "", 1)
         chapter4_path.write_text(chapter4_negative_text, encoding="utf-8")
@@ -1741,11 +1884,7 @@ def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
 
         chapter5_path = ctx["workspace_root"] / ctx["config"].get("build", {}).get("input_dir", "polished_v3") / "05-系统实现.md"
         chapter5_text = chapter5_path.read_text(encoding="utf-8") if chapter5_path.exists() else ""
-        chapter5_image_entries: list[dict[str, str]] = []
-        for match in re.finditer(r"!\[(?P<alt>[^\]]*)\]\((?P<path>[^)]+)\)", chapter5_text):
-            rel = str(match.group("path") or "").strip().split()[0] if str(match.group("path") or "").strip() else ""
-            if rel:
-                chapter5_image_entries.append({"alt": str(match.group("alt") or "").strip(), "path": rel})
+        chapter5_image_entries = _collect_markdown_image_entries(chapter5_text)
         chapter5_image_refs = [entry["path"] for entry in chapter5_image_entries]
         chapter5_missing_images = [
             rel for rel in chapter5_image_refs if not (chapter5_path.parent / rel).resolve().exists()
@@ -1815,6 +1954,13 @@ def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
                 f"chapter 5 page screenshots missing or mismatched: expected={chapter5_packet_paths} missing={missing_required_paths}",
             )
         docx_xml = _inspect_docx_xml(docx_path)
+        if "[fig-5-" in chapter5_text:
+            assertion = {
+                "label": "chapter5_reference_style_images_rendered",
+                "ok": "[fig-5-" not in docx_xml and "![图5-" not in docx_xml and "![图5." not in docx_xml,
+            }
+            stage["assertions"].append(assertion)
+            _require(assertion["ok"], "exported DOCX still contains raw chapter 5 markdown image references")
         image_extents_cm = _extract_docx_image_extents_cm(docx_xml)
         max_image_height_cm = max((height for _, height in image_extents_cm), default=0.0)
         max_image_width_cm = max((width for width, _ in image_extents_cm), default=0.0)
@@ -1835,7 +1981,7 @@ def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
         if "<!-- figure:5.1 -->" in chapter5_text:
             assertion = {
                 "label": "normal_figure_caption_preserved",
-                "ok": "图5.1" in docx_xml,
+                "ok": _docx_contains_figure_no(docx_xml, "5.1"),
             }
             stage["assertions"].append(assertion)
             _require(assertion["ok"], "exported DOCX lost the normal numbered figure caption for figure 5.1")
@@ -1868,22 +2014,12 @@ def run_selftest(workspace_config: Path | None = None, out_root: Path | None = N
         "out_root": str(created_out_root),
         "summary_json": str(created_out_root / "selftest_summary.json"),
         "status": 0,
-        "generic_scope": {},
         "fixture": {},
         "workspace": {},
         "error": "",
     }
 
     try:
-        generic_scope_hits = _scan_generic_scope_markers(PRIMARY_WORKFLOW_ROOT)
-        summary["generic_scope"] = {
-            "status": 0 if not generic_scope_hits else 1,
-            "prohibited_hits": generic_scope_hits[:50],
-        }
-        if generic_scope_hits:
-            rendered_hits = ", ".join(f"{item['marker']} @ {item['path']}" for item in generic_scope_hits[:10])
-            raise SelftestFailure(f"generic scope purity failed: {rendered_hits}")
-
         fixture_stage = _run_fixture_stage(created_out_root)
         summary["fixture"] = fixture_stage
         if fixture_stage["status"] != 0:

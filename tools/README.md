@@ -98,10 +98,12 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - 若单张 AI 图因额度不足或结果质量问题不再适合走联网生图，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures` 恢复该图号的确定性生成资源
 - `postprocess --config <workspace.json>` 会自动解析基础排版稿输入、Windows 终稿输出和终稿图页码日志输出
 - `postprocess --config <workspace.json>` 现在会读取 `document_format`，并在 WSL 环境下自动桥接宿主 Windows PowerShell / Word 做终排；若正文引用上标审计失败，命令会直接返回非零退出码
-- `document_format.profile` 用于控制基础排版稿的页边距、行距、标题、题注、页眉页脚与图表编号风格；当前内置 `legacy` 与 `cuit-undergrad-zh`
+- `document_format.profile` 用于控制基础排版稿的页边距、行距、标题、题注、页眉页脚与图表编号风格；当前内置 `legacy`、`cuit-undergrad-zh` 与 `cqcst-undergrad-zh`
 - `document_format.code_blocks` 用于控制 fenced code block 的 DOCX 导出方式，当前支持 `render_mode=image|text` 与 `text_style=plain-paper|mono-block`
-- `document_format.template_docx` 支持指定一份现成 DOCX 作为 donor 母版；构建器会保留母版前缀骨架并重建摘要、目录与正文
-- `document_format.template_body_style_source=workflow` 支持在 donor 模式下仅继承前缀骨架，正文段落样式仍按工作流 profile 写入
+- `document_format.template_docx` 支持指定一份现成 DOCX 作为基础稿母版；构建器会保留母版前缀骨架并重建摘要、目录与正文；`cqcst-undergrad-zh` 默认会引用 bundle 内置模板 `workflow/templates/docx/cqcst-undergrad-template.docx`
+- `document_format.template_body_style_source=workflow` 支持在母版模式下仅继承封面/声明页/节结构，正文段落样式仍按工作流 profile 写入
+- `document_format.template_layout_source=workflow` 支持在母版模式下让 workflow 接管页边距、页眉页脚和页码字段；默认 `template` 继续保留 donor layout
+- `document_format.front_matter.cover_pages.cn/en` 支持在模板模式下回填中英文封面的标题、学院/School、专业班级、学号、姓名、导师和日期
 - `write-build-summary` 会把 preflight、figure cache 和基础排版稿 DOCX 信息落到 `word_output/build_summary.json`
 - `write-release-summary` 会把 preflight、figure cache、DOCX 时间戳和引用校验结果落到 `word_output/release_summary.json`
 - `write-finalization-summary` 会把 Word 终排后的 base/final DOCX、终稿图页码日志，以及基础稿/终稿正文引用上标比对结果落到 `final/final_summary.json`
@@ -110,6 +112,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `refresh-handoff` 会把当前 workspace 的章节状态、发布状态、阻塞项和下一步命令收敛到 `docs/workflow/handoff.json` / `handoff.md`
 - `resume` 会基于 active workspace 指针和 handoff 输出新的 AI 对话应当读取的最小文件集，而不是假定之前的聊天上下文仍然有效
 - `sync-workflow-assets` 会把 workspace 本地 `workflow/*.md`、`workflow/references/command-map.md` 和 `workflow/skills/*` 同步到当前 bundle 版本，并把 bundle 签名落到 `docs/workflow/workflow_assets_state.json`
+- `sync-workflow-assets` 也会同步 `workflow/templates/docx/*` 这类由 bundle 托管的学校模板资产
 - `refresh-handoff` 不会替代 `sync-workflow-assets` 把 drifted 状态改回 current；只有完成本地资产同步后，`workflow_signature_status` 才会恢复为 `current`
 - `lock-status` / `clear-lock` 用于管理 `docs/workflow/workspace.lock.json`，防止多个 AI 会话并发改写同一工作区
 - `thesis-workflow-orchestrator` 是新的总控技能入口，用于固定 `resume -> handoff -> chapter_briefs -> polish/research` 的执行顺序
