@@ -1,7 +1,24 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.7.0`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.7.0-cqcst.1`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
+
+## [0.7.0-cqcst.1] - 2026-04-27
+
+### Added
+
+- 在 `0.7.0` generic core 之上重新挂回重庆城市科技学院模板 companion 能力：
+  - `cqcst-undergrad-zh`
+  - bundled 模板资产 `workflow/templates/docx/cqcst-undergrad-template.docx`
+  - 模板资产分发链
+  - `front_matter.cover_pages`
+  - `template_layout_source`
+
+### Changed
+
+- companion 线恢复了学校模板专属文档口径与模板使用说明，但这些内容只存在于 companion 分支，不回流 generic core。
+- 真实学校模板工作区已在该 companion 线下通过 `check-workspace`、`release-build`、`release-verify` 与 `postprocess`。
+- 当前 bundle companion 版本提升为 `0.7.0-cqcst.1`。
 
 ## [0.7.0] - 2026-04-27
 
@@ -155,6 +172,7 @@
 
 ## Historical Tags
 
+- `v0.7.0-cqcst.1`
 - `v0.7.0`
 - `v0.6.3`
 - `v0.6.2`

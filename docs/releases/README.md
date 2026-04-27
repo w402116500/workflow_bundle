@@ -11,6 +11,8 @@
 
 ## 当前记录
 
+- `v0.7.0-cqcst.1.md`
+  - 建立在 `v0.7.0` generic core 之上的重庆城市科技学院模板 companion 预发布版本，收口学校模板 profile、bundled 模板资产和真实工作区验证链。
 - `v0.7.0.md`
   - 从 `v0.6.3` 干净基线重建的通用核心版本，收口静态图输入、generic donor DOCX、通用引用校验与 generic purity guard。
 - `v0.6.3.md`
