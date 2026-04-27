@@ -669,11 +669,32 @@ def _render_literature_md(pack: dict[str, Any]) -> str:
 
 
 def _render_reference_text(entry: dict[str, Any]) -> str:
-    authors = ", ".join(entry.get("authors") or ["Unknown"])
+    authors = ",".join(entry.get("authors") or ["Unknown"])
     type_code = REFERENCE_TYPE_MAP.get(entry.get("type", ""), "J")
-    venue = entry.get("venue") or "Unknown venue"
-    suffix = f" DOI: {entry['doi']}." if entry.get("doi") else (f" URL: {entry['url']}." if entry.get("url") else "")
-    return f"[{entry['id']}] {authors}. {entry['title']}[{type_code}]. {venue}, {entry['year']}.{suffix}"
+    title = str(entry.get("title") or "Untitled").strip()
+    year = str(entry.get("year") or "").strip()
+    venue = re.sub(r"\s+", " ", str(entry.get("venue") or "")).strip()
+    venue = re.sub(r"\s*,\s*", ",", venue)
+    venue = re.sub(r"\s*:\s*", ":", venue)
+
+    if venue:
+        if year and re.search(rf"(^|,){re.escape(year)}(?:,|\(|$)", venue):
+            venue_text = venue
+        elif year and "," in venue:
+            venue_name, rest = venue.split(",", 1)
+            venue_name = venue_name.strip()
+            rest = rest.strip()
+            venue_text = f"{venue_name},{year}"
+            if rest:
+                venue_text += rest if rest.startswith(("(", "（")) else f",{rest}"
+        elif year:
+            venue_text = f"{venue},{year}"
+        else:
+            venue_text = venue
+    else:
+        venue_text = year or "Unknown venue"
+
+    return f"[{entry['id']}]{authors}.{title}[{type_code}].{venue_text}."
 
 
 def _build_reference_registry(entries: list[dict[str, Any]]) -> dict[str, Any]:

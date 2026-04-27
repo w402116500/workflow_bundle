@@ -174,9 +174,16 @@ def run_write_finalization_summary(
     resolved_figure_log_path = figure_log_path.resolve() if figure_log_path else postprocess_paths["output_figure_log"]
     preflight = run_workspace_check(ctx["config_path"])
     figure_prepare_summary = _load_figure_prepare_summary(_summary_output_paths(ctx["config"], ctx["workspace_root"])["figure_prepare_summary_json"])
+    base_citation_verify = inspect_citation_links(resolved_base_docx_path, ctx["config_path"])
+    final_citation_verify = inspect_citation_links(resolved_final_docx_path, ctx["config_path"], require_update_fields=False)
     base_citation_superscript_audit = inspect_citation_superscripts(resolved_base_docx_path)
     final_citation_superscript_audit = inspect_citation_superscripts(resolved_final_docx_path)
     citation_superscript_compare = compare_citation_superscripts(resolved_base_docx_path, resolved_final_docx_path)
+    citation_finalization_ok = (
+        base_citation_verify.get("status") == 0
+        and final_citation_verify.get("status") == 0
+        and citation_superscript_compare.get("ok") is True
+    )
 
     summary = {
         "generated_at": _now_iso(),
@@ -186,6 +193,8 @@ def run_write_finalization_summary(
         "figure_prepare": figure_prepare_summary,
         "base_docx": _path_stat(resolved_base_docx_path),
         "final_docx": _path_stat(resolved_final_docx_path),
+        "base_citation_verify": base_citation_verify,
+        "final_citation_verify": final_citation_verify,
         "base_citation_superscript_audit": base_citation_superscript_audit,
         "final_citation_superscript_audit": final_citation_superscript_audit,
         "citation_superscript_compare": citation_superscript_compare,
@@ -197,7 +206,7 @@ def run_write_finalization_summary(
             "status": 0 if resolved_final_docx_path.exists() else 1,
             "artifact_type": "Windows终稿",
             "platform": "windows-word",
-            "verified": citation_superscript_compare.get("ok") is True,
+            "verified": citation_finalization_ok,
         },
     }
 
@@ -208,6 +217,6 @@ def run_write_finalization_summary(
     return {
         "final_summary_json": str(postprocess_paths["final_summary_json"]),
         "final_run_json": str(final_run_path),
-        "citation_superscript_compare_ok": "true" if citation_superscript_compare.get("ok") is True else "false",
+        "citation_superscript_compare_ok": "true" if citation_finalization_ok else "false",
         "final_citation_non_superscript_count": str(final_citation_superscript_audit.get("non_superscript_count", 0)),
     }

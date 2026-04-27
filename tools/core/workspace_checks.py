@@ -16,6 +16,8 @@ FIGURE_TITLE_RE = re.compile(r"^图(?P<figure_no>\d+\.\d+)\s*(?P<title>.*)$")
 FIGURE_MARKER_RE = re.compile(r"<!--\s*figure:\s*(?P<figs>.+?)\s*-->")
 FIGURE_PLACEHOLDER_RE = re.compile(r"^（配图占位，终稿插入图(?P<figs>.+?)）\s*$")
 MARKDOWN_IMAGE_RE = re.compile(r"!\[(?P<alt>[^\]]*)\]\((?P<path>[^)\s]+)(?:\s+\"[^\"]*\")?\)")
+MARKDOWN_REF_IMAGE_RE = re.compile(r"!\[(?P<alt>[^\]]*)\]\[(?P<label>[^\]]*)\]")
+MARKDOWN_REFERENCE_DEF_RE = re.compile(r"^\[(?P<label>[^\]]+)\]:\s*(?P<path><[^>]+>|[^\s]+)")
 HEADING_RE = re.compile(r"^(?P<level>#+)\s+(?P<title>.+?)\s*$")
 
 
@@ -33,6 +35,32 @@ def _resolve_workspace_member(workspace_root: Path, raw_path: str | None, fallba
     if path.is_absolute():
         return path
     return workspace_root / path
+
+
+def _extract_markdown_target(raw: str) -> str:
+    value = str(raw or "").strip()
+    if not value:
+        return ""
+    if value.startswith("<") and ">" in value:
+        return value[1 : value.index(">")].strip()
+    return value.split()[0]
+
+
+def _normalize_markdown_ref_label(raw: str) -> str:
+    return re.sub(r"\s+", " ", str(raw or "").strip()).casefold()
+
+
+def _collect_markdown_reference_definitions(chapter_text: str) -> dict[str, str]:
+    reference_definitions: dict[str, str] = {}
+    for raw_line in chapter_text.splitlines():
+        match = MARKDOWN_REFERENCE_DEF_RE.match(raw_line.strip())
+        if not match:
+            continue
+        label = _normalize_markdown_ref_label(match.group("label"))
+        target = _extract_markdown_target(match.group("path"))
+        if label and target:
+            reference_definitions[label] = target
+    return reference_definitions
 
 
 def _resolve_markdown_image_source(
@@ -126,9 +154,10 @@ def _chapter_markdown_image_entries(
     processed_image_dir: Path,
 ) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
+    reference_definitions = _collect_markdown_reference_definitions(chapter_text)
     for line_no, raw_line in enumerate(chapter_text.splitlines(), start=1):
         for match in MARKDOWN_IMAGE_RE.finditer(raw_line):
-            rel_path = str(match.group("path") or "").strip()
+            rel_path = _extract_markdown_target(match.group("path"))
             if not rel_path:
                 continue
             resolved = _resolve_markdown_image_source(
@@ -143,6 +172,28 @@ def _chapter_markdown_image_entries(
                 {
                     "line_no": line_no,
                     "alt": str(match.group("alt") or "").strip(),
+                    "rel_path": rel_path,
+                    "resolved_path": str(resolved) if resolved else "",
+                }
+            )
+        for match in MARKDOWN_REF_IMAGE_RE.finditer(raw_line):
+            alt = str(match.group("alt") or "").strip()
+            label = _normalize_markdown_ref_label(match.group("label") or alt)
+            rel_path = reference_definitions.get(label, "")
+            if not rel_path:
+                continue
+            resolved = _resolve_markdown_image_source(
+                chapter_path,
+                rel_path,
+                workspace_root,
+                diagram_dir,
+                output_dir,
+                processed_image_dir,
+            )
+            entries.append(
+                {
+                    "line_no": line_no,
+                    "alt": alt,
                     "rel_path": rel_path,
                     "resolved_path": str(resolved) if resolved else "",
                 }
@@ -171,6 +222,14 @@ def _chapter_has_required_figure_reference(
     processed_image_dir: Path,
 ) -> tuple[bool, str, str, str]:
     lines = chapter_text.splitlines()
+    image_entries = _chapter_markdown_image_entries(
+        chapter_path,
+        chapter_text,
+        workspace_root,
+        diagram_dir,
+        output_dir,
+        processed_image_dir,
+    )
     caption_prefix = f"图{figure_no}"
     valid_reference_kind = ""
     mismatched_reference_path = ""
@@ -184,36 +243,28 @@ def _chapter_has_required_figure_reference(
                 valid_reference_kind = "marker"
             continue
 
-        image_match = MARKDOWN_IMAGE_RE.search(line)
-        if not image_match:
-            continue
-
+    for image in image_entries:
         match_kind = ""
-        rel_path = image_match.group("path").strip()
-        alt = image_match.group("alt").strip()
-        if caption_prefix in alt:
+        rel_path = str(image.get("rel_path") or "").strip()
+        alt = str(image.get("alt") or "").strip()
+        line_index = max(0, int(image.get("line_no", 1) or 1) - 1)
+        if _extract_figure_no(alt) == figure_no:
             match_kind = "markdown-image-alt"
 
         if not match_kind:
-            for back_index in range(index - 1, -1, -1):
+            for back_index in range(line_index - 1, -1, -1):
                 previous = lines[back_index].strip()
                 if not previous:
                     continue
-                if previous.startswith(caption_prefix):
+                if _extract_figure_no(previous) == figure_no:
                     match_kind = "markdown-image-after-caption"
                 break
 
         if not match_kind:
             continue
 
-        resolved = _resolve_markdown_image_source(
-            chapter_path,
-            rel_path,
-            workspace_root,
-            diagram_dir,
-            output_dir,
-            processed_image_dir,
-        )
+        resolved_path = str(image.get("resolved_path") or "").strip()
+        resolved = Path(resolved_path) if resolved_path else None
         if resolved is None:
             mismatched_reference_path = rel_path
             mismatched_reference_kind = f"{match_kind}-unresolved"
