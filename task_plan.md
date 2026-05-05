@@ -4,7 +4,7 @@
 Stabilize the `workflow_bundle` repository-level workflow by inventorying current workflow issues, fixing high-confidence defects, validating the official entrypoints, and leaving a clear maintenance plan on disk.
 
 ## Current Phase
-Phase 24
+Phase 25
 
 ## Current Follow-up
 - [x] Extract `writing.py` literature/reference cluster into `core.authoring.literature`
@@ -21,6 +21,9 @@ Phase 24
 - [x] Revalidate `extract.py` after the three-layer pipeline extraction
 - [x] Extract `writing.py` citation-normalization command orchestration into `core.authoring.citation_orchestrator`
 - [x] Refresh `docs/repo_orientation/` current-state references so helper-retirement and priority docs match the live `tools/core` layout
+- [x] Lightly refresh the structure blueprint wording so historical migration labels are clearly separated from current live file layout
+- [x] Extract `workspace_checks.py` report-input gathering / execution layer into `core.runtime.workspace_checks_execution`
+- [x] Revalidate `workspace_checks.py` after the execution-layer split
 
 ## Phases
 
@@ -137,6 +140,14 @@ Phase 24
 - [x] Record the follow-up rule: keep the 11 official entrypoints stable first, decide the remaining transitional facade later, then prioritize historical-doc noise cleanup before any new monolith splits
 - [x] Re-evaluate the 2 transitional facades and narrow the true architectural transitional set to `page_screenshot_assets.py`
 - [x] Close the phase formally in planning/log artifacts and record the final root-level entrypoint policy
+- **Status:** complete
+
+### Phase 25: `workspace_checks.py` Execution-Layer Cleanup
+- [x] Recut the post-Phase-24 follow-up into a small blueprint wording cleanup plus one bounded `workspace_checks.py` split
+- [x] Add `tools/core/runtime/workspace_checks_execution.py` for report-input gathering and execution-layer orchestration
+- [x] Keep `tools/core/workspace_checks.py` as the stable official entrypoint / façade
+- [x] Refresh repo-orientation and maintenance-state docs to match the new `workspace_checks` helper boundary
+- [x] Revalidate syntax, selftest, bundle sync, and diff hygiene after the split
 - **Status:** complete
 
 ### Phase 10: Document Format Profile Externalization

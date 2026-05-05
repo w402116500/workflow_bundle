@@ -38,6 +38,10 @@ from core.runtime.workspace_checks_orchestrator import (
     build_workspace_check_context as _build_workspace_check_context_impl,
     mermaid_deprecation_warning_entries as _mermaid_deprecation_warning_entries_impl,
 )
+from core.runtime.workspace_checks_execution import (
+    collect_workspace_check_report_inputs as _collect_workspace_check_report_inputs_impl,
+    run_workspace_check as _run_workspace_check_impl,
+)
 from core.runtime.workspace_checks_queue import load_review_warning_summary as _load_review_warning_summary_impl
 from core.runtime.workspace_checks_report import build_workspace_check_result as _build_workspace_check_result_impl
 from core.shared.project_common import load_workspace_context, read_json, read_text_safe, writing_output_paths
@@ -228,88 +232,26 @@ def _build_workspace_check_context(
     )
 
 
+def _collect_workspace_check_report_inputs(config_path: Path) -> dict[str, Any]:
+    return _collect_workspace_check_report_inputs_impl(
+        config_path,
+        load_workspace_context=load_workspace_context,
+        writing_output_paths_fn=writing_output_paths,
+        build_workspace_check_context_fn=_build_workspace_check_context,
+        ai_override_blocking_entries_fn=ai_override_blocking_entries,
+        figure_runtime_blocking_entries_fn=figure_runtime_blocking_entries,
+        figure_integration_blocking_entries_fn=_figure_integration_blocking_entries,
+        chapter5_page_screenshot_blocking_entries_fn=_chapter5_page_screenshot_blocking_entries,
+        mermaid_deprecation_warning_entries_fn=_mermaid_deprecation_warning_entries,
+        load_review_warning_summary_fn=_load_review_warning_summary,
+    )
+
+
 def run_workspace_check(config_path: Path) -> dict[str, Any]:
-    ctx = load_workspace_context(config_path)
-    cfg_path = ctx["config_path"]
-    config = ctx["config"]
-    workspace_root = ctx["workspace_root"]
-    build = config.get("build", {})
-    writing_paths = writing_output_paths(config, workspace_root)
-    runtime_context = _build_workspace_check_context(
-        ctx=ctx,
-        build=build,
-        writing_paths=writing_paths,
-        cfg_path=cfg_path,
-    )
-    checks = runtime_context["checks"]
-    signature = runtime_context["signature"]
-    mutation_safety = runtime_context["mutation_safety"]
-    lock_status = runtime_context["lock_status"]
-
-    packet_status_counter: Counter[str] = Counter()
-    packet_kind_counter: Counter[str] = Counter()
-    blocking_entries: list[dict[str, str]] = []
-    style_warning_entries: list[dict[str, Any]] = []
-    placeholder_entries: list[dict[str, Any]] = []
-    style_subject_entries: list[dict[str, Any]] = []
-    style_source_entries: list[dict[str, Any]] = []
-    style_repository_entries: list[dict[str, Any]] = []
-    style_leadin_entries: list[dict[str, Any]] = []
-    style_opening_entries: list[dict[str, Any]] = []
-    style_summary_entries: list[dict[str, Any]] = []
-    citation_order_entries: list[dict[str, Any]] = []
-    citation_reuse_entries: list[dict[str, Any]] = []
-    citation_sentence_entries: list[dict[str, Any]] = []
-    workspace_mutation_blocking_entries: list[dict[str, str]] = []
-    ai_figure_blocking_entries = ai_override_blocking_entries(cfg_path)
-    figure_runtime_entries = figure_runtime_blocking_entries(config, ctx["manifest"], workspace_root)
-    figure_integration_blocking_entries = _figure_integration_blocking_entries(config, ctx["manifest"], workspace_root, writing_paths)
-    chapter5_page_screenshot_blocking_entries = _chapter5_page_screenshot_blocking_entries(config, workspace_root, writing_paths)
-    mermaid_deprecation_entries = _mermaid_deprecation_warning_entries(ctx["manifest"])
-
-    warning_summary = _load_review_warning_summary(
-        chapter_queue_json=checks["chapter_queue_json"],
-        reference_file=build.get("reference_file", "REFERENCES.md"),
-    )
-    packet_status_counter = warning_summary["packet_status_counter"]
-    packet_kind_counter = warning_summary["packet_kind_counter"]
-    blocking_entries = warning_summary["blocking_entries"]
-    style_warning_entries = warning_summary["style_warning_entries"]
-    placeholder_entries = warning_summary["placeholder_entries"]
-    style_subject_entries = warning_summary["style_subject_entries"]
-    style_source_entries = warning_summary["style_source_entries"]
-    style_repository_entries = warning_summary["style_repository_entries"]
-    style_leadin_entries = warning_summary["style_leadin_entries"]
-    style_opening_entries = warning_summary["style_opening_entries"]
-    style_summary_entries = warning_summary["style_summary_entries"]
-    citation_order_entries = warning_summary["citation_order_entries"]
-    citation_reuse_entries = warning_summary["citation_reuse_entries"]
-    citation_sentence_entries = warning_summary["citation_sentence_entries"]
-    return _build_workspace_check_result(
-        checks=checks,
-        signature=signature,
-        mutation_safety=mutation_safety,
-        lock_status=lock_status,
-        packet_status_counter=packet_status_counter,
-        packet_kind_counter=packet_kind_counter,
-        blocking_entries=blocking_entries,
-        workspace_mutation_blocking_entries=workspace_mutation_blocking_entries,
-        style_warning_entries=style_warning_entries,
-        placeholder_entries=placeholder_entries,
-        style_subject_entries=style_subject_entries,
-        style_source_entries=style_source_entries,
-        style_repository_entries=style_repository_entries,
-        style_leadin_entries=style_leadin_entries,
-        style_opening_entries=style_opening_entries,
-        style_summary_entries=style_summary_entries,
-        citation_order_entries=citation_order_entries,
-        citation_reuse_entries=citation_reuse_entries,
-        citation_sentence_entries=citation_sentence_entries,
-        ai_figure_blocking_entries=ai_figure_blocking_entries,
-        figure_runtime_entries=figure_runtime_entries,
-        figure_integration_blocking_entries=figure_integration_blocking_entries,
-        chapter5_page_screenshot_blocking_entries=chapter5_page_screenshot_blocking_entries,
-        mermaid_deprecation_entries=mermaid_deprecation_entries,
+    return _run_workspace_check_impl(
+        config_path,
+        collect_workspace_check_report_inputs_fn=_collect_workspace_check_report_inputs,
+        build_workspace_check_result_fn=_build_workspace_check_result,
         summarize_counter_fn=_summarize_counter,
         status_line_fn=_status_line,
     )

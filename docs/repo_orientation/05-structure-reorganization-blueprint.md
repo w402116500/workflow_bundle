@@ -2,6 +2,8 @@
 
 ## Purpose
 
+> Current-state note: names like `extract_*`, `figure_assets_*`, `writing_*`, and `docx_*` in this file are retained only as migration-family labels for older batches. They should not be read as a claim that those root-level helper files still exist in the current tree.
+
 本文件定义 `workflow_bundle` 下一轮仓库结构重整的目标，不直接改变正式入口和行为合同，而是先给出可执行的分层蓝图、迁移顺序和兼容约束。
 
 当前仓库已经完成了多轮“单文件内部拆分”，但新的问题变成了：
@@ -29,7 +31,7 @@
 
 ### `tools/core/`
 
-当前平铺问题主要体现在以下几类文件共存于同一层：
+当前平铺问题主要体现在以下几类文件或迁移叙事共存于同一层：
 
 - 正式 orchestrator / façade
   - `extract.py`
@@ -37,7 +39,7 @@
   - `writing.py`
   - `document_format.py`
   - `build_final_thesis_docx.py`
-- 已拆出的领域子模块
+- 历史迁移批次里常用的 family labels
   - `extract_*`
   - `figure_assets_*`
   - `writing_*`
@@ -115,6 +117,7 @@ tools/core/
     workspace_checks_report.py
     workspace_checks_warnings.py
     workspace_checks_orchestrator.py
+    workspace_checks_execution.py
   shared/
     __init__.py
     project_common.py
@@ -274,26 +277,34 @@ workflow/
 
 - `core.figures.*`
   - 已承接 figures 子系统 live implementation
-  - 平铺 `figure_assets*.py` 仅保留 compatibility shim 角色
+  - 根层当前仅 `figure_assets.py` 保留 compatibility shim 角色
 - `core.docx.*`
   - 已承接 docx 子系统 live implementation
-  - 平铺 `build_final_thesis_docx.py` 与 `docx_*.py` 仅保留 compatibility shim 角色
+  - 根层当前仅 `build_final_thesis_docx.py` 保留 compatibility shim 角色
+- `core.extraction.*`
+  - 已承接 extraction helper families 的 live implementation
+- `core.authoring.*`
+  - 已承接 writing-side helper families 的 live implementation
+- `core.docformat.*`
+  - 已承接 document-format helper families 的 live implementation
+- `core.validation.*`
+  - 已承接 citation verification 与 selftest helper/regression families 的 live implementation
 - `core.runtime.*`
   - 已承接 `release_summary`、`postprocess_paths` 以及 `runtime_state.py` 的大部分 helper clusters
+  - `workspace_checks_execution.py` 现在也承接 `run_workspace_check(...)` 的 report-input gathering / execution layer
 - `core.shared.*`
   - 已承接 `bundle_version`、`code_image_renderer`、`project_common` 的 live implementation
 
 在这些基础上，下一步最值得继续按 cluster split 收口的是：
 
-- `workspace_checks.py`
 - `selftest.py`
+- `runtime_state.py`
 
-其中 `workspace_checks.py` 当前更适合作为下一个目标，因为它仍保留着几簇边界清晰、可独立验证的 helper 逻辑：
+其中：
 
-- markdown figure/reference parsing helper
-- figure integration blocking evaluation
-- Chapter 5 page screenshot blocking evaluation
-- style/placeholder/citation warning summary render
+- `workspace_checks.py` 已经完成 markdown / figure / chapter 5 / warnings / execution-layer 的多轮 helper 下沉，当前更适合作为稳定 façade 保持。
+- `selftest.py` 仍然保留较重的 stage orchestration surface。
+- `runtime_state.py` 仍然保留较大的 command-facing runtime façade 和兼容支点。
 
 ## Validation Requirements
 

@@ -23,6 +23,7 @@
 - The official command entrypoint remains `tools/cli.py`.
 - Phase 24 is now treated as formally complete: the repository-structure reorganization blueprint, transition-package migration, shim retirement batches, and root-level entrypoint policy have been closed out in planning/log artifacts.
 - Current-facing repo-orientation docs have now been re-aligned with the live `tools/core` file layout, so retired helper-only flat files are no longer described as current maintenance targets.
+- The next bounded cleanup batch has now moved `workspace_checks.py` execution/report-input gathering into `core.runtime.workspace_checks_execution`, while keeping `tools/core/workspace_checks.py` as the stable command-facing façade.
 
 ## Compatibility Decision
 
@@ -205,6 +206,21 @@ This file is intentionally *not* treated as a long-term official root yet:
 - `docs/repo_orientation/04-template-vs-legacy-audit.md` and `05-structure-reorganization-blueprint.md` also now distinguish more clearly between:
   - historical helper names used as evidence labels
   - current live package/module ownership
+
+### Workspace Checks Execution Split
+
+- `tools/core/workspace_checks.py` no longer needs to keep the full report-input gathering and execution-layer orchestration inline.
+- `core.runtime.workspace_checks_execution` now owns:
+  - workspace-context loading for `run_workspace_check(...)`
+  - writing-path resolution for workspace checks
+  - runtime helper invocation and review-warning summary loading
+  - final report-input assembly before handing off to `core.runtime.workspace_checks_report`
+- This keeps `tools/core/workspace_checks.py` focused on:
+  - compatibility-facing wrappers around the extracted helper modules
+  - the stable `run_workspace_check(...)` entrypoint surface
+- With this split landed, the next higher-value bounded cleanup candidates shift more naturally toward:
+  - `selftest.py`
+  - `runtime_state.py`
 
 ### Workspace Checks
 

@@ -34,6 +34,39 @@
   - `git diff --check`
   - `python3 -m py_compile tools/cli.py tools/core/*.py tools/core/*/*.py`
 
+## 2026-05-05 (blueprint wording cleanup plus workspace_checks execution split)
+
+- Purpose: 在不改变 `check-workspace` 命令合同的前提下，先把 structure blueprint 对“历史迁移标签 vs 当前现状”的叙事收口，再对 `workspace_checks.py` 做下一轮 bounded split，抽离剩余的 report-input gathering / execution layer。
+- Changes:
+  - 更新 `docs/repo_orientation/05-structure-reorganization-blueprint.md`，明确 `extract_*` / `figure_assets_*` / `writing_*` / `docx_*` 这类名称在当前文件中只是历史迁移 family labels，而不是对当前根层文件存在性的声明。
+  - 新增 `tools/core/runtime/workspace_checks_execution.py`，承接：
+    - workspace-context loading for `run_workspace_check(...)`
+    - writing-path resolution
+    - runtime helper invocation
+    - review-warning summary loading
+    - final report-input assembly
+  - 更新 `tools/core/workspace_checks.py`，让 `run_workspace_check(...)` 收口为更薄的 façade / call-through surface。
+  - 同步 `docs/repo_orientation/01-architecture-map.md`、`task_plan.md`、`progress.md`、`findings.md`，记录新的 `workspace_checks` helper boundary 与下一步维护重心。
+- Validation:
+  - `python3 -m py_compile tools/cli.py tools/core/*.py tools/core/*/*.py`
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-05 (prepare local v0.7.2 release cut)
+
+- Purpose: 把 blueprint wording cleanup 与 `workspace_checks.py` execution-layer split 收口为本地 `v0.7.2` patch release，统一版本面与当前阶段状态。
+- Changes:
+  - 更新根层 `VERSION` 到 `0.7.2`。
+  - 更新 `CHANGELOG.md`，记录 `v0.7.2` 的 patch release 摘要与验证项。
+  - 更新 `workflow/11-versioning-and-release.md` 的当前版本示例到 `0.7.2`。
+  - 更新 `progress.md` 当前阶段状态到 `Phase 25 complete`。
+- Validation:
+  - `python3 tools/cli.py version`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
 ## 2026-05-05 (bounded split of writing literature/reference cluster)
 
 - Purpose: 在不改入口层和 writing-stage 输出合同的前提下，开始对 `tools/core/writing.py` 做第一刀 bounded split，先抽离边界最清楚的 literature/reference helper cluster。

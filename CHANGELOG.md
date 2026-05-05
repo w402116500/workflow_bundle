@@ -1,9 +1,28 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.7.1`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.7.2`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
 
 ## [Unreleased]
+
+## [0.7.2] - 2026-05-05
+
+### Added
+
+- 新增 `tools/core/runtime/workspace_checks_execution.py`，承接 `run_workspace_check(...)` 的 workspace-context loading、writing-path resolution、runtime helper invocation、review-warning summary loading 与 final report-input assembly。
+
+### Changed
+
+- `tools/core/workspace_checks.py` 继续收口为更薄的 façade：markdown/figure/chapter-5 helper、queue/review-warning loading、execution-layer report-input gathering 与 final report rendering 现通过 `core.runtime.workspace_checks_*` 子模块组合完成。
+- `docs/repo_orientation/05-structure-reorganization-blueprint.md` 现明确区分历史迁移 family labels 与当前 live file layout，不再把 `extract_*`、`writing_*`、`docx_*` 这类名称读成当前根层文件存在性声明。
+- `docs/repo_orientation/01-architecture-map.md`、`progress.md`、`findings.md`、`task_plan.md` 与 `docs/workflow_optimization_log.md` 已同步到 `Phase 25` 的 `workspace_checks.py` execution-layer cleanup 结果。
+
+### Validation
+
+- `python3 -m py_compile tools/cli.py tools/core/*.py tools/core/*/*.py`
+- `bash workflow/scripts/check_bundle_sync.sh`
+- `python3 tools/cli.py selftest`
+- `git diff --check`
 
 ## [0.7.1] - 2026-05-05
 

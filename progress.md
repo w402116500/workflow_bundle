@@ -10,7 +10,7 @@
 
 ## Current Status
 
-- Current phase: `Phase 24 complete`
+- Current phase: `Phase 25 complete`
 - Repository focus: structure reorganization close-out + compatibility stabilization
 - Official entrypoint remains: `tools/cli.py`
 - Root-level `tools/core/` policy is now defined as:
@@ -197,6 +197,16 @@
 - `docs/repo_orientation/03-maintenance-priorities.md` now treats `core.docx.*`, `core.figures.*`, and `core.validation.citation_links` as the maintained live surfaces, and no longer presents retired helper-only flat files as current priority targets.
 - `docs/repo_orientation/04-template-vs-legacy-audit.md` now references the current package paths for chapter-profile, code-evidence, screenshot, packet, and document-format profile logic.
 - `docs/repo_orientation/05-structure-reorganization-blueprint.md` now describes the current target package layout using the surviving package names and helper modules that still exist in the repository.
+
+### Blueprint Wording + `workspace_checks.py` Execution Split
+
+- `docs/repo_orientation/05-structure-reorganization-blueprint.md` now distinguishes historical migration-family labels such as `extract_*` / `writing_*` / `docx_*` from the current live root/file layout.
+- `tools/core/runtime/workspace_checks_execution.py` now owns `run_workspace_check(...)` report-input gathering and execution-layer orchestration.
+- `tools/core/workspace_checks.py` now acts as a thinner façade over:
+  - markdown/figure/chapter-5 helper modules
+  - queue/review-warning loading
+  - execution-layer report-input assembly
+  - final report rendering
 
 ### `workspace_checks.py` 第一轮收口
 

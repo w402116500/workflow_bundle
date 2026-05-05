@@ -172,12 +172,14 @@
 
 - `tools/core/workspace_checks.py`
   - 高信号发布前检查
+  - `run_workspace_check(...)` 当前已收口为 façade，live helper 簇分布在 `tools/core/runtime/workspace_checks_*.py`
   - 包含 packet sync、workflow signature、workspace mutation safety、AI 图阻塞、图件集成、Chapter 5 页面截图、样式/引用告警
 
 - `tools/core/runtime/`
   - 除 runtime-state helper clusters 之外，当前也承接：
     - `release_summary.py`
     - `postprocess_paths.py`
+    - `workspace_checks_execution.py`
   - `release_summary.py` 与 `postprocess_paths.py` 已不再保留 root-level helper 文件
 
 ## 3.8 Root-Level Classification
