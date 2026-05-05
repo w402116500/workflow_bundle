@@ -14,6 +14,8 @@
 
 ## 当前记录
 
+- `v0.7.1.md`
+  - Phase 24 结构收尾后的 patch 版本，收口 `tools/core/` 分层包布局、runtime/validation façade、authoring façade、extraction façade 与版本入口修复。
 - `v0.7.0.md`
   - 从 `v0.6.3` 干净基线重建的通用核心版本，收口静态图输入、generic donor DOCX、通用引用校验与 generic purity guard。
 - `v0.6.3.md`
