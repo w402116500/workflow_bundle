@@ -1,0 +1,307 @@
+# Task Plan: workflow_bundle workflow issue remediation
+
+## Goal
+Stabilize the `workflow_bundle` repository-level workflow by inventorying current workflow issues, fixing high-confidence defects, validating the official entrypoints, and leaving a clear maintenance plan on disk.
+
+## Current Phase
+Phase 24
+
+## Current Follow-up
+- [x] Extract `writing.py` literature/reference cluster into `core.authoring.literature`
+- [x] Extract `writing.py` chapter-asset contract cluster into `core.authoring.assets`
+- [x] Extract `writing.py` Chapter 5 code-contract cluster into `core.authoring.code_contracts`
+- [x] Extract `writing.py` packet builder render/prompt/envelope cluster into `core.authoring.packet_builder`
+- [x] Extract `writing.py` chapter prepare/start orchestration into `core.authoring.chapter_orchestrator`
+- [x] Extract `writing.py` chapter finalization orchestration into `core.authoring.chapter_finalizer`
+- [x] Extract `writing.py` prepare-writing queue/bootstrap orchestration into `core.authoring.writing_preparer`
+- [x] Extract `writing.py` outline/profile preparation chain into `core.authoring.outline_preparer`
+- [x] Extract `writing.py` shared outline-sync helper layer into `core.authoring.outline_sync`
+- [x] Extract `writing.py` chapter packet orchestration body into `core.authoring.chapter_packet_orchestrator`
+- [x] Extract `extract.py` top-level pipeline into `core.extraction.section_inputs` / `asset_pipeline` / `pack_emission`
+- [x] Revalidate `extract.py` after the three-layer pipeline extraction
+- [x] Extract `writing.py` citation-normalization command orchestration into `core.authoring.citation_orchestrator`
+
+## Phases
+
+### Phase 1: Requirements & Discovery
+- [x] Understand user intent
+- [x] Identify constraints and requirements
+- [x] Document findings in findings.md
+- **Status:** complete
+
+### Phase 2: Issue Inventory & Reproduction
+- [x] Audit official CLI, wrappers, and core workflow modules
+- [x] Reproduce current repo-level workflow failures
+- [x] Distinguish confirmed defects from suspected risks
+- **Status:** complete
+
+### Phase 3: High-Confidence Fixes
+- [x] Fix confirmed wrapper/entrypoint defects
+- [x] Fix confirmed direct-run/import defects in workflow utilities
+- [x] Record repo-level changes in bundle docs/logs
+- **Status:** complete
+
+### Phase 4: Validation & Remaining Issue Sweep
+- [x] Re-run critical workflow validation commands
+- [x] Check for additional repo-level workflow defects beyond the two confirmed issues
+- [x] Update findings/progress with validated results
+- **Status:** complete
+
+### Phase 5: Delivery & Maintenance Guidance
+- [x] Publish repo-level orientation and maintenance guidance
+- [x] Summarize fixed issues, remaining risks, and next recommended actions
+- [x] Deliver results to user
+- **Status:** complete
+
+### Phase 6: Deep Maintenance - `extract.py`
+- [x] Identify low-risk internal cleanup targets in `tools/core/extract.py`
+- [x] Apply the first small behavior-preserving helper extraction
+- [x] Re-run minimal validation after the first batch
+- [x] Continue small-batch cleanup or stop based on maintenance value
+- **Status:** complete
+
+### Phase 7: Deep Maintenance - `writing.py`
+- [x] Identify low-risk internal cleanup targets in `tools/core/writing.py`
+- [x] Apply the first small behavior-preserving helper extraction
+- [x] Re-run minimal validation after the first batch
+- [x] Continue small-batch cleanup or stop based on maintenance value
+- **Status:** complete
+
+### Phase 8: Legacy Residue Audit
+- [x] Audit core workflow files for reusable template logic vs project-specific residue
+- [x] Distinguish keep-in-core, keep-but-extract, and should-remove categories
+- [x] Publish a persistent audit note under `docs/repo_orientation/`
+- [x] Update planning artifacts with the audit result and recommended cleanup order
+- **Status:** complete
+
+### Phase 9: Legacy Residue Cleanup - `extract.py`
+- [x] Remove the strongest health-record evidence constants from core test-table generation
+- [x] Revalidate `tools/core/extract.py` after the first cleanup batch
+- [x] Continue removing screenshot-contract and residual evidence coupling from `extract.py`
+- [x] Stop or move to `page_screenshot_assets.py` based on maintenance value
+- **Status:** complete
+
+### Phase 20: Screenshot Profile Extraction
+- [x] Recut the screenshot residual path out of the old Phase 9 leftovers into an explicit follow-up batch
+- [x] Add a dedicated screenshot-profile data layer for canonical health-record stems and legacy compatibility rules
+- [x] Keep `page_screenshot_assets.py` as the canonical Chapter 5 filename/section resolver layer
+- [x] Thin `extract_screenshots.py` into a profile interpreter + resolver caller while preserving current screenshot output contracts
+- [x] Revalidate syntax, selftest, and diff hygiene after the split
+- **Status:** complete
+
+### Phase 21: Writing Traceability De-bias
+- [x] Recut the remaining writing-side residue out of the old Phase 9 leftovers into an explicit follow-up batch
+- [x] Audit `CHAPTER_THEME_MAP`, literature-query routing, and Chapter 1 prompt framing for remaining generic-default traceability bias
+- [x] Keep explicit traceability behavior only when the detected project domain is actually `traceability`
+- [x] Revalidate syntax, selftest, and diff hygiene after the de-bias batch
+- **Status:** complete
+
+### Phase 22: Extract Core Boundary Cleanup
+- [x] Recut the scattered “next maintenance targets” into one formal extract-focused follow-up batch
+- [x] Add a dedicated helper module for `extract.py` discovery/doc-parsing/synthesis primitives
+- [x] Keep `tools/core/extract.py` as the stable orchestrator/export surface while moving only low-risk helper clusters out
+- [x] Preserve `material_pack.json`, output paths, and downstream consumer behavior with no contract changes
+- [x] Revalidate syntax, selftest, and diff hygiene after the split
+- **Status:** complete
+
+### Phase 23: Figure Assets Boundary Cleanup
+- [x] Recut the remaining `figure_assets.py` helper follow-up into one formal close-out batch
+- [x] Move the remaining resolved-entry/runtime/output-adoption helper cluster into `tools/core/figure_assets_orchestration.py`
+- [x] Keep `tools/core/figure_assets.py` as the stable orchestrator/export surface without changing `figure_map`, CLI behavior, or runtime policy
+- [x] Revalidate syntax, selftest, bundle sync, and diff hygiene after the close-out
+- **Status:** complete
+
+### Phase 24: Repository Structure Reorganization Blueprint
+- [x] Recut the current “continue splitting files” momentum into an explicit repo-structure reorganization phase
+- [x] Publish a target package layout and migration rules for `tools/core/` and `workflow/`
+- [x] Add minimal package scaffolding for the target layered `tools/core/` layout without breaking current imports
+- [x] Revalidate planning/log synchronization, syntax safety, and diff hygiene after the first scaffold batch
+- [x] Migrate document-format helpers into `core.docformat.*` with flat compat shims
+- [x] Migrate extraction-side helper families into `core.extraction.*` with flat compat shims
+- [x] Migrate writing-side helper families into `core.authoring.*` with flat compat shims
+- [x] Migrate figure AI/reference/page-screenshot helper families into `core.figures.*` with flat compat shims
+- [x] Migrate citation verification into `core.validation.citation_links` with flat compat shim + direct-run compatibility preserved
+- [x] Revalidate full selftest / bundle sync after the transition-package batch
+- [x] Retire the first helper-only flat shim batch from `tools/core/` root after import/doc cleanup
+- [x] Revalidate full selftest / bundle sync after the first shim retirement batch
+- [x] Retire the second helper-only flat shim batch from `tools/core/` root after fallback-script/doc cleanup
+- [x] Revalidate full selftest / bundle sync after the second shim retirement batch
+- [x] Retire the third helper-only figures shim batch from `tools/core/` root after import/doc cleanup
+- [x] Revalidate full selftest / bundle sync after the third shim retirement batch
+- [x] Retire the fourth helper-only docx shim batch from `tools/core/` root after import/doc cleanup
+- [x] Revalidate full selftest / bundle sync after the fourth shim retirement batch
+- [x] Retire the fifth helper-only shared/runtime shim batch from `tools/core/` root while keeping `project_common.py`
+- [x] Revalidate full selftest / bundle sync after the fifth shim retirement batch
+- [x] Classify the remaining root-level files into long-term official entrypoints vs transitional facades
+- [x] Record the follow-up rule: keep the 11 official entrypoints stable first, decide the remaining transitional facade later, then prioritize historical-doc noise cleanup before any new monolith splits
+- [x] Re-evaluate the 2 transitional facades and narrow the true architectural transitional set to `page_screenshot_assets.py`
+- [x] Close the phase formally in planning/log artifacts and record the final root-level entrypoint policy
+- **Status:** complete
+
+### Phase 10: Document Format Profile Externalization
+- [x] Audit current Python/PowerShell document-format profile duplication
+- [x] Extract Python-side built-in profile data into a shared repository config file
+- [x] Move PowerShell-side profile defaults onto the same shared data source
+- [x] Update docs/logs and revalidate the document-format path
+- [x] Split one school-specific profile into an external profile pack
+- [x] Decide whether to keep `legacy` inline or move all profiles into packs
+- **Status:** complete
+
+### Phase 11: Build Final DOCX Structural Cleanup
+- [x] Audit repeated document-format access patterns in `tools/core/build_final_thesis_docx.py`
+- [x] Extract low-risk document-format accessor helpers
+- [x] Revalidate syntax and selftest after the first cleanup batch
+- [x] Continue small-batch cleanup or stop based on maintenance value
+- **Status:** complete
+
+### Phase 12: Figure Assets Structural Cleanup
+- [x] Audit cohesive renderer/payload/runtime clusters in `tools/core/figure_assets.py`
+- [x] Extract the first low-risk cluster with no intended behavior change
+- [x] Revalidate syntax and selftest after the first batch
+- [x] Extract the generic fallback E-R spec generation cluster into `figure_assets_specs.py`
+- [x] Revalidate syntax and selftest after the generic E-R extraction batch
+- [x] Remove Mermaid input and remote Kroki rendering from the formal figure pipeline
+- [x] Extract local renderer/runtime logic into `figure_assets_renderers.py`
+- [x] Revalidate `check_bundle_sync.sh`, `selftest`, and diff hygiene after Mermaid removal
+- **Status:** complete
+
+### Phase 13: Writing Structural Cleanup
+- [x] Audit `tools/core/writing.py` remaining large responsibility clusters and call sites
+- [x] Extract packet/brief/start rendering and queue/transition helpers into dedicated modules
+- [x] Extract citation/style/finalize diagnostics into a dedicated module
+- [x] Keep `core.writing` as the stable orchestrator/export surface
+- [x] Revalidate syntax and selftest after the split
+- [x] Continue low-risk traceability de-bias cleanup in query/theme routing
+- **Status:** complete
+
+### Phase 14: Document Format Cross-Platform Cleanup
+- [x] Audit `document_format` Python façade, PowerShell profile loader, and current selftest/template call paths
+- [x] Extract shared profile-loading logic into a dedicated module
+- [x] Extract numbering/caption/reference normalization rules into a dedicated module
+- [x] Keep `core.document_format` as the stable façade/export surface
+- [x] Align PowerShell profile resolution structure with the Python-side shared boundary
+- [x] Revalidate syntax, bundle sync, selftest, and diff hygiene after the split
+- **Status:** complete
+
+### Phase 15: Extract Screenshot And Image Asset Cleanup
+- [x] Audit `extract.py` screenshot/image asset boundaries and existing selftest coverage
+- [x] Extract screenshot/image asset profiling and visual asset generation into a dedicated module
+- [x] Keep `core.extract` as the stable orchestrator/export surface
+- [x] Continue low-risk cleanup of `workspace_filename` / `selection_group` / test-screenshot residual logic along the extracted path
+- [x] Revalidate syntax, selftest, and diff hygiene after the split
+- **Status:** complete
+
+### Phase 16: Extract Non-Screenshot Asset Builder Cleanup
+- [x] Audit `extract.py` remaining non-screenshot asset builder chain and helper boundaries
+- [x] Add `tools/core/extract_assets.py` and move non-screenshot asset schema/builders into it
+- [x] Keep `core.extract` as the stable orchestrator/export surface while switching live builder paths to the extracted module
+- [x] Preserve material-pack tail assembly in `extract.py`
+- [x] Revalidate syntax, import surface, selftest, and diff hygiene after the split
+- **Status:** complete
+
+### Phase 17: Chapter 5 Screenshot Contract Cleanup
+- [x] Audit `page_screenshot_assets.py`, `extract_screenshots.py`, packet staging, and Chapter 5 selftest assertions
+- [x] Replace the parallel selection-group/section maps with a canonical registry-driven Chapter 5 screenshot contract
+- [x] Add a unified resolver that reports canonical vs fallback naming sources
+- [x] Route `extract_screenshots.py` through the canonical resolver instead of local filename derivation
+- [x] Extend selftest to assert canonical/fallback diagnostic fields and forbid slug fallback on the required Chapter 5 screenshot path
+- [x] Revalidate syntax, selftest, and diff hygiene after the cleanup
+- **Status:** complete
+
+### Phase 18: Extract Pack Tail Cleanup
+- [x] Audit the remaining pack-tail / render-tail responsibilities in `tools/core/extract.py`
+- [x] Add `tools/core/extract_pack_tail.py` for section assembly, asset-bucket merging, validation, and markdown rendering
+- [x] Keep `core.extract` as the stable orchestrator/export surface while switching live pack-tail paths to the extracted module
+- [x] Preserve the existing `material_pack.json` top-level contract and section key set
+- [x] Extend selftest to assert fixture material-pack markdown outputs and ordered section keys
+- [x] Revalidate syntax, selftest, and diff hygiene after the split
+- **Status:** complete
+
+### Phase 19: Repository-wide Documentation Convergence
+- [x] Update planning artifacts and formal change logs to reflect the latest repair and refactor phases
+- [x] Refresh current-facing README/workflow/tool docs to match current command behavior and module boundaries
+- [x] Refresh repo-orientation docs and add historical snapshot notices without rewriting historical release narratives
+- [x] Revalidate command/docs consistency, selftest, bundle sync, and diff hygiene after the documentation sweep
+- **Status:** complete
+
+## Key Questions
+1. Beyond the fixed wrapper/direct-run issues already handled, are there still other repo-level workflow entrypoint defects in the standalone bundle checkout?
+2. Which issues are true workflow breakages versus maintainability risks that should be scheduled but not treated as immediate blockers?
+3. What minimum validation set should remain mandatory after future workflow changes?
+
+## Decisions Made
+| Decision | Rationale |
+|----------|-----------|
+| Use file-based planning in repo root | The user explicitly invoked `planning-with-files`, and this task spans many tool calls plus ongoing remediation work. |
+| Treat repo-level bundle issues separately from thesis workspace issues | The current cwd is the public `workflow_bundle` repo, so fixes should target bundle entrypoints and maintenance surfaces first. |
+| Fix only confirmed defects first | The user asked to repair current workflow issues; confirmed breakages should be cleared before broader refactors. |
+| Record repo orientation in `docs/repo_orientation/` | The user asked for a dedicated directory, and repo-level orientation should persist in the repository rather than in chat only. |
+| Keep standalone checkout behavior safe by default | This checkout has no parent repo mirror, so wrappers that assume a parent repo should degrade safely instead of writing outside the bundle. |
+
+## Errors Encountered
+| Error | Attempt | Resolution |
+|-------|---------|------------|
+| `bash workflow/scripts/selftest.sh` resolved `/home/ub/myproject/tools/cli.py` instead of bundle-local `tools/cli.py` | 1 | Fixed wrapper root from `../../..` to `../..`. |
+| `python3 tools/core/verify_citation_links.py --help` failed due to missing `core` import path | 1 | Injected `tools/` into `sys.path` before imports. |
+| `python3 tools/postprocess_word_format.py --help` failed on non-Windows hosts because the compat launcher imported Windows-only dependencies eagerly | 1 | Changed the compat launcher to delegate to `tools/cli.py postprocess`. |
+| `bash workflow/scripts/sync_root_compat.sh` would attempt parent-root writes in standalone checkout | 1 | Added a standalone-checkout early exit with an info message. |
+| `python3 tools/cli.py example generate-diagrams` and compat example launchers failed with stack traces because the public bundle excludes `tools/examples/health_record/` | 1 | Changed official and compat entrypoints to return a clear “example assets unavailable in this checkout” message. |
+| `build_release_docx.sh`, `compare_versions.sh`, `postprocess_release.sh`, and `postprocess_release_linux.sh` treated `--help` as real execution input | 1 | Added explicit help short-circuit behavior so wrapper help no longer requires an active workspace or real build output. |
+| `workflow/scripts/postprocess_release.ps1 --help` still failed under PowerShell due to early `chcp`/launcher assumptions and string indexing of the launcher command | 1 | Moved help handling before console setup, added `python3` fallback, and changed launcher resolution to a plain string call. |
+| `python3 tools/cli.py selftest` currently fails in the latest takeover recheck because bundled fixture `smoke-intake` times out inside `tools/core/figure_assets.py` while posting Mermaid text to `https://kroki.io/mermaid/png` | 1 | Fixed by moving the built-in flowchart figures off remote Kroki Mermaid rendering onto local Graphviz WASM rendering; `python3 tools/cli.py selftest` is green again in the latest recheck. |
+
+## Notes
+- Keep external or memory-derived context out of `task_plan.md`; only store trusted planning state here.
+- Re-run `check_bundle_sync.sh` and `selftest` after workflow-facing fixes.
+- If a new confirmed repo-level workflow defect is found, add it to `findings.md` and update this plan before patching.
+- The latest takeover recheck on 2026-05-04 found that an earlier selftest/interrupted smoke-intake path could leave `workflow/configs/active_workspace.json` pointing at a `/tmp/workflow_bundle_selftest_*` fixture workspace; this has now been mitigated by isolating the selftest active-workspace pointer from the global pointer path.
+- Phase 16 now treats the remaining `extract.py` builder bulk as complete: the non-screenshot asset schema/builders have been moved into `tools/core/extract_assets.py`, and future extract follow-up work should focus on pack-tail cleanup or `page_screenshot_assets.py`, not on the old mixed builder bulk.
+- Phase 17 now treats Chapter 5 page-screenshot naming as a dedicated contract surface: canonical `workspace_filename` / `selection_group` paths are formalized in `tools/core/page_screenshot_assets.py`, while section/slug paths remain visible fallback routes instead of hidden primary behavior.
+- Phase 18 now treats the remaining `extract.py` pack-tail as complete: `tools/core/extract_pack_tail.py` owns section assembly, asset-bucket merging, pack validation, and `material_pack.md` / `source_inventory.md` / `missing_items.md` rendering, while `extract.py` remains focused on discovery, extraction, summary synthesis, and `run_extract(...)`.
+- Phase 19 is documentation-only work: current-facing docs should describe the present orchestration boundaries and command behavior, while historical release notes and archived audits should remain historical snapshots with explicit forward links.
+- Phase 19 is now complete: planning artifacts, current-facing operator docs, repo-orientation notes, and historical snapshot notices have all been synchronized to the current codebase and validated with `selftest`, bundle-sync check, and diff hygiene.
+- Phase 23 now treats the figure-assets boundary cleanup as complete for this batch: `tools/core/figure_assets_orchestration.py` owns the remaining resolved-entry/runtime/output-adoption helper cluster, while `tools/core/figure_assets.py` remains the stable orchestrator/export surface.
+- Any further figure-system split should open a new follow-up phase instead of expanding Phase 23 into config, `figure_map`, runtime-policy, or screenshot-contract changes.
+- Phase 24 should start from repository information architecture, not from another immediate monolith split:
+  - first define the target package/document structure
+  - then add low-risk package scaffolding
+  - only after that decide whether `writing.py`, `selftest.py`, or `workflow/` docs/assets should move
+- Post-Phase-24 bounded splits inside `writing.py` now include:
+  - `tools/core/authoring/literature.py`
+  - `tools/core/authoring/assets.py`
+  - `tools/core/authoring/code_contracts.py`
+  - `tools/core/authoring/packet_builder.py`
+  - `tools/core/authoring/chapter_orchestrator.py`
+  - `tools/core/authoring/chapter_finalizer.py`
+- `_chapter_packet(...)` should now be treated as a thinner orchestration shell; future `writing.py` work should prefer bounded top-level orchestration cleanup instead of re-expanding prompt/render helpers in the main file.
+- `run_prepare_chapter(...)` / `run_start_chapter(...)` should now be treated as thin wrappers over `core.authoring.chapter_orchestrator`; any later `writing.py` follow-up should evaluate `run_finalize_chapter(...)` separately instead of re-merging prepare/start orchestration into the main file.
+- `run_finalize_chapter(...)` should now be treated as a thin wrapper over `core.authoring.chapter_finalizer`; any later `writing.py` follow-up should focus on whether shared helpers like `_resolve_packet_outline_sync(...)` deserve a separate shared/finalization utility layer.
+
+## Wrap-up
+- Repo-level workflow breakages identified in this session have been fixed.
+- Wrapper/help-path behavior is now substantially more predictable in the standalone public bundle checkout.
+- Low-risk structural cleanup has been applied to:
+  - `tools/core/verify_citation_links.py`
+  - `tools/windows/postprocess_word_format.py`
+  - `tools/core/writing.py` literature/reference helper cluster via `tools/core/authoring/literature.py`
+  - `tools/core/writing.py` chapter-asset contract helper cluster via `tools/core/authoring/assets.py`
+  - `tools/core/writing.py` Chapter 5 code-contract helper cluster via `tools/core/authoring/code_contracts.py`
+  - `tools/core/writing.py` chapter-packet builder prompt/render/envelope cluster via `tools/core/authoring/packet_builder.py`
+  - `tools/core/writing.py` chapter prepare/start orchestration via `tools/core/authoring/chapter_orchestrator.py`
+  - `tools/core/writing.py` chapter finalization orchestration via `tools/core/authoring/chapter_finalizer.py`
+  - `tools/windows/postprocess_word_format.ps1`
+  - `tools/core/selftest.py`
+- Deep maintenance has now started on `tools/core/extract.py`.
+- `tools/core/extract.py` has received an initial helper-based cleanup pass focused on table asset construction.
+- The first low-risk maintenance passes for `extract.py` and `writing.py` are complete.
+- A dedicated template-vs-legacy residue audit is now published under `docs/repo_orientation/04-template-vs-legacy-audit.md`.
+- The next sensible cleanup targets are now:
+  - Phase 15 is now complete; future extract work should be treated as new scoped follow-up tasks instead of continued screenshot/image cleanup under this phase
+  - `tools/core/page_screenshot_assets.py` or the remaining non-screenshot asset builders inside `extract.py`
+- As of the latest 2026-05-04 recheck, Phases 12-15 are complete: Mermaid input is removed from the formal figure pipeline, `writing.py` has been split into thinner orchestration plus packet/diagnostics modules, `document_format` has been split into shared profile/rules modules with a stable façade, and `extract.py` has begun the screenshot/image asset extraction split, with `selftest` green.
+- As of the latest 2026-05-04 Phase 16 recheck, `extract.py` has also completed the planned non-screenshot asset-builder split: `tools/core/extract_assets.py` now owns the asset schema helpers plus non-screenshot builder chain, `extract.py` is down to 1791 lines, and `python3 tools/cli.py selftest` remains green with `fixture_status=0` in `/tmp/workflow_bundle_selftest_bfaeyvqb/selftest_summary.json`.
+- As of the latest 2026-05-04 Phase 17 recheck, `tools/core/page_screenshot_assets.py` has been refactored into a canonical Chapter 5 screenshot registry/resolver layer, `extract_screenshots.py` now delegates filename derivation through that resolver, and `python3 tools/cli.py selftest` remains green with `fixture_status=0` in `/tmp/workflow_bundle_selftest_tz1qgrst/selftest_summary.json`.
+- As of the latest 2026-05-04 Phase 18 recheck, `tools/core/extract.py` has also completed the planned pack-tail split: `tools/core/extract_pack_tail.py` now owns section normalization, asset-count validation, and material markdown rendering, and `python3 tools/cli.py selftest` remains green with `fixture_status=0` in `/tmp/workflow_bundle_selftest_azhs1k28/selftest_summary.json`.
+- As of the latest 2026-05-04 Phase 19 recheck, the repository-wide documentation convergence pass is also complete: planning artifacts, operator docs, repo-orientation notes, and historical snapshot banners were synchronized to the current codebase, and `python3 tools/cli.py selftest`, `bash workflow/scripts/check_bundle_sync.sh`, and `git diff --check` all passed, with `fixture_status=0` in `/tmp/workflow_bundle_selftest_xs60qd_7/selftest_summary.json`.
+- As of the latest 2026-05-04 close-out, Phase 23 is complete: `tools/core/figure_assets_orchestration.py` owns the remaining resolved-entry/runtime/output-adoption helper cluster, `tools/core/figure_assets.py` remains the stable orchestrator/export surface, and no `prepare-figures` / `figure_map` / runtime-blocker / Chapter 5 screenshot contract changes were introduced in this phase.
+- As of the latest 2026-05-04 planning recut, the next formal maintenance step is Phase 24: a repository-structure reorganization blueprint plus minimal package scaffolding, before any broader code/file moves.

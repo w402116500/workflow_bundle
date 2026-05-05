@@ -36,7 +36,7 @@ Linux 路径适合完成：
 - 若 `ai_figure_specs` 对内置图号开启了 `override_builtin=true`，`release-preflight` 还会检查对应的 AI PNG 是否已经通过 `prepare-ai-figures` 显式准备完成；缺失时会直接阻断发布链路
 - `check_workspace.sh` 现在保留为 `release_preflight.sh` 的兼容别名
 - `release-build` 与 `release-verify` 在使用 workspace config 时会自动执行这一步 preflight；若存在 `stale / legacy / missing` 的 packet，同步校验会直接中止发布链路
-- `prepare-figures` 现已支持未变化图资源的缓存复用，因此重复执行 Linux 发布链路时不会再为同一张 Mermaid 图重复走网络渲染
+- `prepare-figures` 现已支持未变化图资源的缓存复用，因此重复执行 Linux 发布链路时不会再为同一张确定性图件重复走渲染
 - `build_release.sh` 与 `verify_release.sh` 现在只是 `release-build` 与 `release-verify` 的 shell 转发层
 - `build_release_docx.sh` 仅保留为内部兼容 helper，用于输出构建后的 DOCX 路径
 - `build_release.sh` 完成后会在 `word_output/` 中留下 build summary 审计文件，记录 preflight、图缓存状态和基础排版稿 DOCX 时间戳

@@ -1,5 +1,7 @@
 # Historical Status Audit (Superseded)
 
+> Snapshot note: this file is intentionally historical. For current repository behavior and current workflow commands, prefer `workflow/README.md`, `workflow/09-testing-and-regression.md`, `workflow/references/command-map.md`, `docs/repo_orientation/01-architecture-map.md`, and `docs/repo_orientation/06-compat-shim-policy.md`.
+
 日期：2026-03-31
 
 本文件仅保留为一份历史标记，用来说明这套论文工作流曾经从“模板骨架阶段”演进到“可持续写作与发布”的状态。

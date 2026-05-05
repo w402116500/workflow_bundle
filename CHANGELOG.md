@@ -3,6 +3,79 @@
 本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.7.0`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
 
+## [Unreleased]
+
+### Added
+
+- 新增 `docs/repo_orientation/` 目录，补充面向公共 `workflow_bundle` 仓库本身的代码架构、命令路由与维护优先级梳理文档。
+- 新增 `docs/repo_orientation/04-template-vs-legacy-audit.md`，区分可保留模板能力与旧项目/旧学校/旧证据残留。
+- 新增 `workflow/configs/document-format-profiles.json`，作为 Python 与 PowerShell 共用的 document-format profile 数据源。
+- 新增 `workflow/configs/document-format-profiles/`，用于承载 school/profile packs；当前已拆出 `cuit-undergrad-zh.json`。
+- 新增 `tools/core/figure_assets_orchestration.py`，承接 figure assets 的 resolved-entry/runtime/output-adoption helper 簇。
+- 新增 `tools/core/figure_assets_renderers.py`，承接 figure assets 的本地 renderer/runtime/sidecar 逻辑。
+- 新增 `tools/core/figure_assets_specs.py`，承接 figure spec/config 组装、generic fallback E-R spec 生成与 render option normalization。
+- 新增 `tools/core/writing_packets.py` 与 `tools/core/writing_diagnostics.py`，承接 `writing.py` 的 packet/rendering 与 diagnostics 大簇。
+- 新增 `tools/core/document_format_profiles.py` 与 `tools/core/document_format_rules.py`，承接 document_format 的共享 profile 载入层与编号规范化规则层。
+- 新增 `tools/core/extract_screenshots.py`，承接 `extract.py` 的 screenshot/image asset profiling 与 visual asset generation 簇。
+- 新增 `tools/core/extract_assets.py`，承接 `extract.py` 的非截图 asset schema/builders 主链。
+- 新增 `tools/core/extract_pack_tail.py`，承接 `extract.py` 的 material-pack section assembly、asset-bucket merge/validation 与 markdown render tail。
+- 新增 `tools/core/extract_screenshot_profiles.py`，承接 `extract_screenshots.py` 的 canonical health-record screenshot profile data 与 legacy screenshot compatibility rules。
+- 新增 `tools/core/docx_markdown_rules.py`、`tools/core/docx_references.py`、`tools/core/docx_front_matter.py`、`tools/core/docx_blocks.py`、`tools/core/docx_template_mode.py`、`tools/core/docx_formatting.py`、`tools/core/docx_assets.py`、`tools/core/docx_parser.py`、`tools/core/docx_codeblocks.py` 与 `tools/core/docx_text.py`，承接 `build_final_thesis_docx.py` 的主要结构簇。
+- 新增 `tools/core/authoring/literature.py`，承接 `writing.py` 的 literature/reference helper cluster 与 `run_literature(...)` live implementation。
+- 新增 `tools/core/authoring/assets.py`，承接 `writing.py` 的 chapter-asset selection / contract-resolution helper cluster。
+- 新增 `tools/core/authoring/code_contracts.py`，承接 `writing.py` 的 Chapter 5 code-evidence contract helper cluster。
+- 新增 `tools/core/authoring/packet_builder.py`，承接 `writing.py` 的 chapter-packet builder-side prompt-policy、packet-render text 与 final envelope assembly cluster。
+- 新增 `tools/core/authoring/chapter_orchestrator.py`，承接 `writing.py` 的 chapter prepare/start orchestration chain。
+- 新增 `tools/core/authoring/chapter_finalizer.py`，承接 `writing.py` 的 chapter finalization orchestration chain。
+- 新增 `tools/core/authoring/writing_preparer.py`，承接 `writing.py` 的 prepare-writing queue/bootstrap orchestration chain。
+- 新增 `tools/core/authoring/outline_preparer.py`，承接 `writing.py` 的 project-profile / thesis-outline preparation chain。
+- 新增 `tools/core/authoring/outline_sync.py`，承接 `writing.py` 的 shared outline-sync helper layer。
+- 新增 `tools/core/authoring/chapter_packet_orchestrator.py`，承接 `writing.py` 的 chapter-level packet orchestration body。
+- 新增 `tools/core/authoring/citation_orchestrator.py`，承接 `writing.py` 的 citation-normalization command orchestration。
+- 新增 `tools/core/extraction/section_inputs.py`、`tools/core/extraction/asset_pipeline.py` 与 `tools/core/extraction/pack_emission.py`，承接 `extract.py` 中 `run_extract(...)` 的 section-input synthesis、asset-family gathering 与 final material-pack emission 三层顶层 pipeline。
+
+### Fixed
+
+- 修复 `tools/core/shared/bundle_version.py` 在 Phase 24 包迁移后仍按旧目录深度推导仓库根路径的问题，恢复 `python3 tools/cli.py version` 对根层 `VERSION` 的正确解析，不再错误回退到 `0.0.0-dev` / `tools/VERSION`。
+- 修复 `workflow/scripts/selftest.sh` 在 standalone bundle checkout 下错误定位仓库根路径的问题。
+- 修复 `tools/core/verify_citation_links.py` 的脚本直跑导入路径，并清理死掉的重复 `verify_citation_links()` 定义残留。
+- 修复公共 bundle checkout 中 example 入口暴露但实际缺失 example assets 时返回 Python/Node 栈追踪的问题，统一改为明确的 unavailable-assets 提示。
+- 修复多组 shell wrapper 将 `--help` 误当成真实 workflow 输入的问题，统一收口为可预期帮助输出。
+- 修复 `selftest` 对全局 active workspace 指针的污染风险，改为在隔离的 `WORKFLOW_ACTIVE_WORKSPACE_POINTER` 下运行 fixture/workspace 回归。
+
+### Changed
+
+- Phase 24 现正式收尾：`tools/core/` 根层入口策略已冻结为 11 个长期正式入口 + 1 个过渡 facade（`page_screenshot_assets.py`），helper-only flat shim families 已完成退役，不再把多数历史根层 helper 文件视为当前 live surface。
+- 当前文档口径也已同步收口：`verify` 入口按 `tools/cli.py verify` 与 `tools/verify_citation_links.py` 理解，旧 release / audit / workflow optimization 历史文档中的根层 helper 名字默认按历史快照读，不再当作当前入口现实。
+- 对 `tools/core/verify_citation_links.py` 与 `tools/windows/postprocess_word_format.py` 做行为保持型内部整理，抽离重复 helper，降低后续维护复杂度。
+- `tools/core/document_format.py` 与 `tools/windows/postprocess_word_format.ps1` 现开始共用仓库内 `document-format-profiles.json`，不再各自维护一份内置学校模板数据。
+- `cuit-undergrad-zh` 已从基础共享 profile 文件中拆到独立 school profile pack，并由 Python / PowerShell loader 在运行时合并加载。
+- `tools/core/figure_assets.py` 继续收口为 orchestrator：resolved-entry/runtime/output-adoption helper 已下沉到 `figure_assets_orchestration.py`，payload、Pillow renderer、本地 renderer/runtime 与 spec/config 逻辑已分别下沉到 `figure_assets_payloads.py`、`figure_assets_pillow.py`、`figure_assets_renderers.py` 与 `figure_assets_specs.py`。
+- Mermaid 文档输入与远端 Kroki Mermaid 渲染已从正式图件链中移除；`prepare-figures` 不再消费项目文档中的 Mermaid fence。
+- Phase 23 明确把当前 figure-assets 边界作为正式完成态：`prepare-figures` CLI 行为、`figure_map`、`figure_prepare_summary.json`、runtime blocker 输出形状与 Chapter 5 staged screenshot integration 均保持不变。
+- `tools/core/writing.py` 继续收口为 orchestrator：packet/brief/start 渲染与 queue helpers 下沉到 `tools/core/writing_packets.py`，citation/style/finalize diagnostics 下沉到 `tools/core/writing_diagnostics.py`。
+- `writing.py` 的默认 literature/theme routing 进一步去偏置，generic `audit` 与 traceability literature-query gating 更严格，不再因弱 traceability 信号误偏到旧溯源论文语义。
+- `tools/core/document_format.py` 继续收口为稳定 façade；共享 profile 载入与 pack 合并下沉到 `tools/core/document_format_profiles.py`，编号规范化规则下沉到 `tools/core/document_format_rules.py`。
+- `tools/core/build_final_thesis_docx.py` 已从单体 builder 收口为 orchestrator/glue 层，markdown rules、references、front matter、blocks、template mode、formatting、assets、parser、codeblocks 与 text 层都已拆到独立模块。
+- `tools/core/extract.py` 已从单体 extractor 收口为 orchestrator：screenshot/image asset profiling 下沉到 `tools/core/extract_screenshots.py`，非截图 asset builders 下沉到 `tools/core/extract_assets.py`，material-pack pack-tail/render-tail 下沉到 `tools/core/extract_pack_tail.py`。
+- `tools/core/extract_screenshots.py` 继续收口为薄解释层：Chapter 5 test-screenshot canonical/legacy profile 数据已下沉到 `tools/core/extract_screenshot_profiles.py`，主文件仅保留 base profile、profile merge 与 canonical target resolution 路径。
+- `tools/core/writing.py` 继续去偏置：generic-default 章节不再广泛预载 `audit`，generic audit query wording 进一步中性化，traceability-domain 的 Chapter 1 引导语也继续收紧到只服务显式 traceability 项目。
+- `tools/core/extract.py` 开始 Phase 22 收口：discovery / doc parsing / synthesis helper 簇开始下沉到 `tools/core/extract_discovery.py`，主文件继续保留 orchestrator 和当前输出合同。
+- `tools/core/writing.py` 开始 post-Phase-24 bounded split：literature/reference helper cluster 已下沉到 `tools/core/authoring/literature.py`，主文件保留本地 wrapper surface 与其余 writing-stage orchestration。
+- `tools/core/writing.py` 的 chapter-asset selection / contract-resolution helper cluster 已下沉到 `tools/core/authoring/assets.py`，主文件继续保留 chapter packet orchestration 与本地 wrapper surface。
+- `tools/core/writing.py` 的 Chapter 5 code-evidence contract helper cluster 已下沉到 `tools/core/authoring/code_contracts.py`，主文件继续保留 chapter packet orchestration 与本地 wrapper surface。
+- `tools/core/writing.py` 的 `_chapter_packet(...)` 也已开始 builder-side 收口：prompt-policy、packet render text 与 final envelope assembly 已下沉到 `tools/core/authoring/packet_builder.py`，主文件继续保留更薄的 chapter-packet orchestration shell。
+- `tools/core/writing.py` 的 `run_prepare_chapter(...)` / `run_start_chapter(...)` 也已开始 top-level orchestration 收口：prepare/start chapter orchestration 已下沉到 `tools/core/authoring/chapter_orchestrator.py`，主文件继续保留更薄的 wrapper surface，并暂时保留 `run_finalize_chapter(...)` 在主文件内。
+- `tools/core/writing.py` 的 `run_finalize_chapter(...)` 也已开始 top-level finalization 收口：chapter finalization orchestration 已下沉到 `tools/core/authoring/chapter_finalizer.py`，主文件继续保留更薄的 wrapper surface，并继续保留 `_resolve_packet_outline_sync(...)` / `_chapter_outline_snapshot(...)` / `_markdown_bullet_lines(...)` 作为共享注入 helper。
+- `tools/core/writing.py` 的 `run_prepare_writing(...)` 也已开始 top-level queue/bootstrap 收口：prepare-writing orchestration 已下沉到 `tools/core/authoring/writing_preparer.py`，主文件继续保留更薄的 wrapper surface，并暂时保留 outline/profile builder 与 shared outline-sync helper 在主文件内。
+- `tools/core/writing.py` 的 `run_prepare_outline(...)` 与 project-profile / thesis-outline preparation 主干也已开始收口：outline/profile preparation 已下沉到 `tools/core/authoring/outline_preparer.py`，主文件继续保留更薄的 wrapper surface，并将 `_chapter_packet(...)` 与 outline-sync helper 留作下一轮剩余核心。
+- `tools/core/writing.py` 的 shared outline-sync helper layer 也已开始收口：outline signature、chapter outline snapshot、packet kind detection 与 packet outline-sync resolution 已下沉到 `tools/core/authoring/outline_sync.py`，主文件继续保留更薄的 wrapper surface，并将 `_chapter_packet(...)` 留作下一轮剩余主干。
+- `tools/core/writing.py` 的 `_chapter_packet(...)` orchestration body 也已开始收口：chapter/material/code/reference/research contract gathering、validation shaping、outline snapshot injection 与 packet builder dispatch 已下沉到 `tools/core/authoring/chapter_packet_orchestrator.py`，主文件继续保留更薄的 wrapper surface。
+- `tools/core/writing.py` 的 `run_normalize_citations(...)` 也已收口为一致的 command-facing façade：其顶层 citation-normalization orchestration 已下沉到 `tools/core/authoring/citation_orchestrator.py`，主文件继续保留更薄的 wrapper surface。
+- `tools/core/extract.py` 的 `run_extract(...)` 也已开始 top-level pipeline 收口：section-summary / evidence-input synthesis 已下沉到 `tools/core/extraction/section_inputs.py`，asset-family gathering 已下沉到 `tools/core/extraction/asset_pipeline.py`，final section assembly / material-pack emission 已下沉到 `tools/core/extraction/pack_emission.py`，主文件继续保留更薄的 wrapper/orchestrator surface。
+- `docs/repo_orientation/05-structure-reorganization-blueprint.md` 的包命名口径已再次统一到当前 live reality，不再把 `core.extract.*`、`core.writing.*`、`core.document_format.*` 这种过渡期目标名混作当前结构说明。
+- `tools/core/extraction/specs.py` 现在承接更宽的 extraction-side 共享常量/spec surface；`discovery.py`、`assets.py` 与 `screenshots.py` 已改为消费统一 spec 层，减少后续常量漂移风险。
+
 ## [0.7.0] - 2026-04-27
 
 ### Added
@@ -108,6 +181,8 @@
 - `workflow/configs/current_workspace.json` 与 `workflow/templates/workspace-config.template.json` 新增稳定 guide source 的官方示例写法。
 - `python3 workflow_bundle/tools/cli.py version` 现显式输出 `suggested_tag`、`tag_exists` 与 `tag_commit`，避免把 `VERSION` 推导出来的目标 tag 误判成仓库里已存在的 tag。
 - `prepare-figures` 对 `plantuml` / `dbdia-er` 渲染链统一校验 sidecar，并为 vendored PlantUML 自动选择 Java 11+ 运行时。
+- `tools/core/extract.py` 现将非截图 asset builder 主链委托给新增的 `tools/core/extract_assets.py`，主 extractor 收口为更薄的 orchestrator + material-pack assembly 层。
+- `tools/core/page_screenshot_assets.py` 现以 canonical Chapter 5 screenshot registry + unified resolver 管理页面截图命名，并显式区分 canonical 路径与 fallback 路径。
 - 当前 bundle 正式版本提升为 `0.6.0`。
 
 ## [0.5.2] - 2026-04-18

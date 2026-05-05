@@ -7,9 +7,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from core.code_image_renderer import build_bundled_font_candidates, render_code_lines_image
+from core.shared.code_image_renderer import build_bundled_font_candidates, render_code_lines_image
 
-from core.project_common import (
+from core.shared.project_common import (
     CODE_EVIDENCE_SCHEMA_VERSION,
     load_workspace_context,
     make_relative,

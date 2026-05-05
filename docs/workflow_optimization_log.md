@@ -9,6 +9,1972 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-05 (phase24 post-close-out bundle version path fix)
+
+- Purpose: 修复 Phase 24 包迁移后 `python3 tools/cli.py version` 仍读取错误 `VERSION` 路径的问题，恢复官方版本入口对根层 `VERSION` 的正确解析。
+- Changes:
+  - 更新 `tools/core/shared/bundle_version.py`，将 `PRIMARY_WORKFLOW_ROOT` 的深度判断从 `parents[2]` 修正为 `parents[3]`，匹配当前 `tools/core/shared/` 包路径。
+  - 修复后，`bundle_version_info()` 不再错误回退到不存在的 `tools/VERSION`，而是重新指向仓库根层 `VERSION`。
+- Validation:
+  - `python3 tools/cli.py version`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing literature/reference cluster)
+
+- Purpose: 在不改入口层和 writing-stage 输出合同的前提下，开始对 `tools/core/writing.py` 做第一刀 bounded split，先抽离边界最清楚的 literature/reference helper cluster。
+- Changes:
+  - 新增 `tools/core/authoring/literature.py`，承接以下 live implementation：
+    - theme extraction
+    - literature query generation
+    - Chapter 1 section 1.1 prompt helper
+    - Crossref fetch / HTML cleanup / dedupe
+    - literature-pack markdown rendering
+    - reference text rendering
+    - reference-registry building
+    - `run_literature(...)`
+  - 更新 `tools/core/writing.py`，将上述逻辑收口为本地 wrapper / call-through surface。
+  - 保持 `tools/cli.py literature`、`literature_pack.json`、`literature_pack.md`、`reference_registry.json` 与 research-sidecar 联动合同不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/literature.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing chapter-asset contract cluster)
+
+- Purpose: 继续对 `tools/core/writing.py` 做 bounded split，在不碰 chapter orchestration 壳的前提下，先抽离章节资产选择与合同解析这一簇。
+- Changes:
+  - 新增 `tools/core/authoring/assets.py`，承接以下 live implementation：
+    - material asset flattening
+    - asset requirement matching
+    - section-prefix scoring / ranking
+    - placeholder asset generation
+    - literal output marker decisions
+    - `resolve_chapter_assets(...)`
+  - 更新 `tools/core/writing.py`，将 `_packet_slug(...)`、`_flatten_material_assets(...)`、`_asset_matches_requirement(...)`、`_section_number_prefix(...)`、`_asset_section_match_score(...)`、`_asset_selection_sort_key(...)`、`_pick_ranked_asset(...)`、`_placeholder_asset(...)`、`_needs_literal_output_marker(...)` 与 `_resolve_chapter_assets(...)` 收口为 wrapper / call-through surface。
+  - 保持 `prepare-chapter`、`_chapter_packet(...)`、Chapter 5 staged screenshot integration、chapter asset contract shape 与 packet JSON/MD 合同不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/assets.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing chapter5 code-contract cluster)
+
+- Purpose: 继续对 `tools/core/writing.py` 做 bounded split，在不碰 chapter-packet orchestration 壳的前提下，抽离 Chapter 5 code-evidence contract 这一簇。
+- Changes:
+  - 新增 `tools/core/authoring/code_contracts.py`，承接以下 live implementation：
+    - code-evidence pack loading
+    - code-entry payload shaping
+    - subfunction coverage selection
+    - subfunction contract balancing
+    - `resolve_chapter5_code_contract(...)`
+  - 更新 `tools/core/writing.py`，将 `_load_code_evidence_pack(...)`、`_code_entry_payload(...)`、`_entry_match_text(...)`、`_select_preferred_entry_count(...)`、`_select_entries_for_subfunction_coverage(...)`、`_module_subfunction_contracts(...)`、`_pick_best_subfunction_index(...)`、`_remove_subfunction_entry(...)`、`_rebalance_subfunction_contracts(...)` 与 `_resolve_chapter5_code_contract(...)` 收口为 wrapper / call-through surface。
+  - 保持 `prepare-chapter`、`_chapter_packet(...)`、Chapter 5 code-snippet/code-screenshot packet contract 与 staged screenshot integration 不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/code_contracts.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing chapter-packet builder cluster)
+
+- Purpose: 继续对 `tools/core/writing.py` 做 bounded split，这次不再切零散 helper，而是把 `_chapter_packet(...)` 中最清晰的 builder-side 三块先下沉：prompt policy、packet render text、final envelope assembly。
+- Changes:
+  - 新增 `tools/core/authoring/packet_builder.py`，承接以下 live implementation：
+    - section-outline / asset-contract / code-contract / table-spec text rendering
+    - chapter-specific prompt-policy assembly
+    - raw/polish prompt assembly
+    - final chapter-packet envelope assembly
+  - 更新 `tools/core/writing.py`，将 `_chapter_packet(...)` 收口为更薄的 orchestration shell：
+    - 继续在主文件中汇总 chapter/material/code/reference/research contracts
+    - 改为把 builder-side render/prompt/envelope 路径委托给 `core.authoring.packet_builder`
+  - 保持 `prepare-chapter`、chapter packet JSON/MD、brief 生成、Chapter 5 staged screenshot integration 与官方 CLI 路由不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/packet_builder.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing chapter prepare/start orchestration)
+
+- Purpose: 在 `_chapter_packet(...)` 已经收成更薄 builder shell 之后，继续对 `tools/core/writing.py` 做 bounded split，把 `run_prepare_chapter(...)` / `run_start_chapter(...)` 这一条 top-level chapter orchestration 链迁到单独的 authoring orchestrator 层。
+- Changes:
+  - 新增 `tools/core/authoring/chapter_orchestrator.py`，承接以下 live implementation：
+    - `prepare_chapter(...)`
+    - `start_chapter(...)`
+    - chapter queue lookup / mode validation
+    - packet / brief / start artifact emission
+    - queue status and packet metadata writeback
+  - 更新 `tools/core/writing.py`，将 `run_prepare_chapter(...)` 与 `run_start_chapter(...)` 收口为 thin wrapper surfaces。
+  - 明确保留在主文件中的职责：
+    - `_chapter_packet(...)` orchestration shell
+    - `_resolve_packet_outline_sync(...)`
+    - `run_finalize_chapter(...)`
+  - 保持 `prepare-chapter` / `start-chapter` CLI 行为、chapter packet JSON/MD、brief/start artifact shape 与 Chapter 5 staged screenshot integration 不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/chapter_orchestrator.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing chapter finalization orchestration)
+
+- Purpose: 在 `prepare/start` chapter orchestration 已经迁入 `core.authoring.chapter_orchestrator` 之后，继续对 `tools/core/writing.py` 做 bounded split，把 `run_finalize_chapter(...)` 迁到单独的 finalizer 层，而不顺手搬走仍被其它路径复用的共享 helper。
+- Changes:
+  - 新增 `tools/core/authoring/chapter_finalizer.py`，承接以下 live implementation：
+    - `finalize_chapter(...)`
+    - citation normalization dispatch
+    - outline-sync blocking evaluation
+    - review markdown emission
+    - queue finalization metrics writeback
+  - 更新 `tools/core/writing.py`，将 `run_finalize_chapter(...)` 收口为 thin wrapper surface。
+  - 明确保留在主文件中的共享 helper：
+    - `_resolve_packet_outline_sync(...)`
+    - `_chapter_outline_snapshot(...)`
+    - `_markdown_bullet_lines(...)`
+  - 保持 `finalize-chapter` CLI 行为、review markdown shape、citation normalization 路径与 queue metric fields 不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/chapter_finalizer.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing prepare-writing orchestration)
+
+- Purpose: 在 chapter prepare/start/finalize orchestration 已经分别迁出之后，继续对 `tools/core/writing.py` 做 bounded split，把 `run_prepare_writing(...)` 这条 queue/bootstrap 顶层链迁到独立的 authoring preparer 层，而暂时不动 outline/profile builder 主干。
+- Changes:
+  - 新增 `tools/core/authoring/writing_preparer.py`，承接以下 live implementation：
+    - `prepare_writing(...)`
+    - workspace/material/profile loading
+    - thesis-outline write-out dispatch
+    - chapter queue initialization / merge
+    - packet / brief / review stub emission
+    - packet outline-sync scan/writeback
+  - 更新 `tools/core/writing.py`，将 `run_prepare_writing(...)` 收口为 thin wrapper surface。
+  - 明确保留在主文件中的共享/后续目标：
+    - `_load_or_build_project_profile(...)`
+    - `_write_thesis_outline(...)`
+    - `_chapter_outline_snapshot(...)`
+    - `_resolve_packet_outline_sync(...)`
+    - outline/profile pipeline
+  - 保持 `prepare-writing` CLI 行为、chapter queue JSON、stub packet/review/brief artifact shape 与 outline-sync fields 不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/writing_preparer.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing outline/profile preparation chain)
+
+- Purpose: 按既定顺序继续对 `tools/core/writing.py` 做 bounded split，在 `prepare-writing` queue/bootstrap 链迁出之后，再把 `run_prepare_outline(...)` 与 project-profile / thesis-outline preparation 主干迁到独立的 authoring outline/preparer 层。
+- Changes:
+  - 新增 `tools/core/authoring/outline_preparer.py`，承接以下 live implementation：
+    - project-profile refresh decisions
+    - project-profile load/build writeback
+    - chapter title/order derivation
+    - thesis-outline build/render/write
+    - `prepare_outline(...)`
+  - 更新 `tools/core/writing.py`，将 `run_prepare_outline(...)` 以及 `_load_or_build_project_profile(...)`、`_project_profile_needs_refresh(...)`、`_chapter_title_map(...)`、`_final_chapter_order(...)`、`_build_thesis_outline(...)`、`_render_thesis_outline_md(...)` 与 `_write_thesis_outline(...)` 收口为 thin wrapper surfaces。
+  - 明确保留在主文件中的更高价值剩余主干：
+    - `_chapter_packet(...)`
+    - `_chapter_outline_snapshot(...)`
+    - `_resolve_packet_outline_sync(...)`
+  - 保持 `prepare-outline` CLI 行为、project profile JSON/MD、thesis outline JSON/MD 与 chapter queue/packet outline-sync 兼容边界不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/outline_preparer.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing shared outline-sync helper layer)
+
+- Purpose: 在 outline/profile preparation 主干迁出之后，继续对 `tools/core/writing.py` 做 bounded split，把被 `prepare-writing`、`prepare-chapter` 和 `finalize-chapter` 共同复用的 outline-sync helper 层抽到独立的 authoring 模块，而暂时不动 `_chapter_packet(...)`。
+- Changes:
+  - 新增 `tools/core/authoring/outline_sync.py`，承接以下 live implementation：
+    - outline signature generation
+    - chapter outline snapshot shaping
+    - packet kind detection
+    - packet outline-sync resolution
+  - 更新 `tools/core/writing.py`，将 `_outline_signature(...)`、`_build_chapter_outline_snapshot(...)`、`_chapter_outline_snapshot(...)`、`_detect_packet_kind(...)` 与 `_resolve_packet_outline_sync(...)` 收口为 thin wrapper surfaces。
+  - 保持 `prepare-writing`、`prepare-chapter`、`finalize-chapter` 的 outline-sync fields、blocking semantics 与 packet compatibility boundary 不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/outline_sync.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of writing chapter packet orchestration body)
+
+- Purpose: 在 outline/profile 与 outline-sync 都迁出之后，继续对 `tools/core/writing.py` 做 bounded split，把 `_chapter_packet(...)` 这个剩余的 chapter-level orchestration body 迁到独立的 authoring orchestrator，而不改变 packet builder、chapter prepare/start、finalize 或 packet 合同。
+- Changes:
+  - 新增 `tools/core/authoring/chapter_packet_orchestrator.py`，承接以下 live implementation：
+    - chapter/material/code/reference/research contract gathering
+    - validation shaping
+    - outline snapshot injection
+    - packet builder dispatch
+  - 更新 `tools/core/writing.py`，将 `_chapter_packet(...)` 收口为 thin wrapper surface。
+  - 保持 `prepare-chapter`、`start-chapter`、`finalize-chapter`、packet JSON/MD、brief/start/review artifact 与 Chapter 5 staged screenshot integration 行为不变。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/chapter_packet_orchestrator.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (bounded split of extract top-level pipeline)
+
+- Purpose: 把 `tools/core/extract.py` 里 `run_extract(...)` 剩余的顶层 pipeline 按三层正式收口为 `section inputs -> asset pipeline -> pack emission`，避免继续把 material-pack 输入装配、asset family gathering 和最终 pack 写出混在一个主文件中。
+- Changes:
+  - 新增 `tools/core/extraction/section_inputs.py`，承接：
+    - section-summary synthesis
+    - evidence-input preparation
+    - role/domain normalization inputs
+    - document-derived section input shaping
+  - 新增 `tools/core/extraction/asset_pipeline.py`，承接：
+    - visual/diagram/technology/role/API/database/blockchain/test/code asset-family gathering
+    - traceability-only chapter-4 design asset gating
+    - extracted code-asset adoption from code-evidence pack
+  - 新增 `tools/core/extraction/pack_emission.py`，承接：
+    - final section assembly
+    - material-pack metadata assembly
+    - material-pack/source-inventory/missing-items writeout
+  - 更新 `tools/core/extract.py`，将 `run_extract(...)` 收口为更薄的 top-level orchestrator，并移除一个已被覆盖的本地 `_make_asset(...)` dead definition。
+  - 保持 `material_pack.json` / `material_pack.md` / `source_inventory.md` / `missing_items.md` 合同不变。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extraction/section_inputs.py tools/core/extraction/asset_pipeline.py tools/core/extraction/pack_emission.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 formal close-out and root-level entrypoint policy freeze)
+
+- Purpose: 正式结束 Phase 24，把已经完成的结构重整结果从“事实完成”收口为“文档和计划也完成”，并冻结当前 `tools/core/` 根层入口策略。
+- Changes:
+  - 将 Phase 24 在 `task_plan.md` 中正式改为 `complete`。
+  - 确认 `tools/core/` 根层现在只保留：
+    - 11 个长期正式入口
+    - 1 个过渡 facade：`page_screenshot_assets.py`
+  - 明确 `tools/core/verify_citation_links.py` 不再作为根层架构待定项讨论；验证入口按 `tools/cli.py verify` 与 `tools/verify_citation_links.py` 理解。
+  - 收敛 `progress.md` / `findings.md` 的当前口径：
+    - 不再把当前阶段写成仍在持续实施的 Phase 24
+    - 不再把“多数 flat `tools/core/*.py` 文件仍是 shim”作为当前事实
+    - 改为记录 helper-only shim family 已退役，当前根层是正式入口集合 + 1 个过渡 facade
+  - 继续强化历史文档阅读规则：旧 release note / 优化日志 / 审计文档中的旧根层 helper 名字默认按历史快照读，不作为当前入口现实。
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 structure reorganization blueprint and package scaffolding)
+
+- Purpose: 把当前“已拆出的模块仍平铺在同一目录”的问题正式收口为新的结构重整阶段，先建立目标蓝图和低风险包级脚手架，再决定后续真实迁移顺序。
+- Changes:
+  - 新增 `docs/repo_orientation/05-structure-reorganization-blueprint.md`，定义：
+    - `tools/core/` 的目标分层包结构
+    - `workflow/` 的目标信息架构
+    - 当前文件到目标包的归属映射
+    - 迁移规则与推荐批次顺序
+  - 验证并确认一个关键约束：在当前平铺模块仍存在时，不能直接创建与其同名的 package 目录，否则会改变 Python 导入解析结果。
+  - 已立即回退这类 same-name scaffold 尝试，因此当前 worktree 中只保留蓝图/日志更新，不保留会改变导入解析的目录脚手架。
+  - 当前批次不做：
+    - 运行时文件移动
+    - import rewiring
+    - CLI 路由修改
+    - output contract 修改
+- Validation:
+  - `python3 - <<'PY' ... import core.extract / core.document_format resolution probe ... PY`
+  - `python3 -m py_compile tools/cli.py tools/core/*.py`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 first real shim-first migration on figure-assets)
+
+- Purpose: 在 blueprint 阶段之后，先用一个低风险真实迁移链验证“新 package 承接实现 + 旧平铺文件保留 shim”的可行性，避免再次走 same-name package shadowing 路线。
+- Changes:
+  - 选择 `figure_assets_*` 子系统作为第一条真实迁移链，而不是 `docx_*`。
+  - 新增 `tools/core/figures/__init__.py`。
+  - 新增 `tools/core/figures/integration.py`，承接原 `figure_assets_orchestration.py` 的 live implementation。
+  - 更新 `tools/core/figure_assets_orchestration.py`，将其收口为 compatibility shim / re-export。
+  - 更新 `tools/core/figure_assets.py`，使其直接从 `core.figures.integration` 消费 orchestration helper surface。
+  - 当前批次不做：
+    - `figure_assets.py` orchestrator body 搬迁
+    - `figure_assets_payloads.py` / `pillow.py` / `renderers.py` / `specs.py` 的包化迁移
+    - CLI / `figure_map` / runtime-blocker contract 修改
+- Validation:
+  - `python3 - <<'PY' ... import core.figures.integration / core.figure_assets_orchestration / core.figure_assets ... PY`
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_orchestration.py tools/core/figures/__init__.py tools/core/figures/integration.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 expand figure-assets package migration)
+
+- Purpose: 沿已经验证通过的 shim-first 迁移模式，继续把 `figure_assets` 其余已拆分 helper 模块迁入 `core.figures.*`，让整个 figure-assets 子系统开始形成真实 package 边界。
+- Changes:
+  - 新增 live implementation files:
+    - `tools/core/figures/payloads.py`
+    - `tools/core/figures/pillow.py`
+    - `tools/core/figures/renderers.py`
+    - `tools/core/figures/specs.py`
+  - 将以下旧平铺文件收口为 compatibility shims:
+    - `tools/core/figure_assets_payloads.py`
+    - `tools/core/figure_assets_pillow.py`
+    - `tools/core/figure_assets_renderers.py`
+    - `tools/core/figure_assets_specs.py`
+  - 更新 `tools/core/figure_assets.py`、`tools/core/figures/integration.py` 与 `tools/core/figures/renderers.py`，使 live internal imports 主要经由 `core.figures.*` 解析。
+  - 当前批次不做：
+    - `figure_assets.py` 主 orchestrator 的包内迁移
+    - `page_screenshot_assets.py` 迁移
+    - `reference_guides.py` / `ai_image_generation.py` 迁移
+    - CLI / output contract 变更
+- Validation:
+  - `python3 - <<'PY' ... import core.figures.payloads / pillow / renderers / specs and flat shim paths ... PY`
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_orchestration.py tools/core/figure_assets_payloads.py tools/core/figure_assets_pillow.py tools/core/figure_assets_renderers.py tools/core/figure_assets_specs.py tools/core/figures/__init__.py tools/core/figures/integration.py tools/core/figures/payloads.py tools/core/figures/pillow.py tools/core/figures/renderers.py tools/core/figures/specs.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 close figures subsystem at orchestrator level)
+
+- Purpose: 把 `figure_assets` 子系统的 package migration 从 helper 层推进到主 orchestrator 层，使 `core.figures.*` 成为完整 live implementation surface，而旧平铺 `core.figure_assets*` 系列仅保留 compatibility role。
+- Changes:
+  - 新增 `tools/core/figures/orchestrator.py`，承接原 `figure_assets.py` 的 live main orchestrator implementation。
+  - 更新 `tools/core/figure_assets.py`，将其收口为 explicit compatibility shim。
+  - 更新以下 live callers 直接消费新 package path：
+    - `tools/cli.py`
+    - `tools/core/workspace_checks.py`
+    - `tools/core/selftest.py`
+  - 修复本轮迁移暴露的两处真实回归：
+    - `tools/core/figures/orchestrator.py` 的 repo-root / vendor-root 计算需按新目录深度改为 `parents[3]`
+    - `tools/core/figure_assets.py` shim 需显式 re-export `_build_generic_er_dsl` 等 underscore-prefixed compatibility symbols
+- Validation:
+  - `python3 - <<'PY' ... import core.figures.orchestrator / core.figure_assets / core.figures.integration / core.figure_assets_orchestration ... PY`
+  - `python3 -m py_compile tools/cli.py tools/core/figure_assets.py tools/core/figure_assets_orchestration.py tools/core/figure_assets_payloads.py tools/core/figure_assets_pillow.py tools/core/figure_assets_renderers.py tools/core/figure_assets_specs.py tools/core/workspace_checks.py tools/core/selftest.py tools/core/figures/__init__.py tools/core/figures/orchestrator.py tools/core/figures/integration.py tools/core/figures/payloads.py tools/core/figures/pillow.py tools/core/figures/renderers.py tools/core/figures/specs.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 migrate docx subsystem into package layout)
+
+- Purpose: 直接复用 figures 线已经验证通过的 shim-first 模式，把 `build_final_thesis_docx.py` 和 `docx_*` helper family 迁入 `core.docx.*`，让第二个大子系统也形成真实 package 边界。
+- Changes:
+  - 新增 live implementation package files:
+    - `tools/core/docx/build.py`
+    - `tools/core/docx/assets.py`
+    - `tools/core/docx/blocks.py`
+    - `tools/core/docx/codeblocks.py`
+    - `tools/core/docx/formatting.py`
+    - `tools/core/docx/front_matter.py`
+    - `tools/core/docx/markdown_rules.py`
+    - `tools/core/docx/parser.py`
+    - `tools/core/docx/references.py`
+    - `tools/core/docx/template_mode.py`
+    - `tools/core/docx/text.py`
+  - 将以下旧平铺文件收口为 compatibility shims:
+    - `tools/core/build_final_thesis_docx.py`
+    - `tools/core/docx_assets.py`
+    - `tools/core/docx_blocks.py`
+    - `tools/core/docx_codeblocks.py`
+    - `tools/core/docx_formatting.py`
+    - `tools/core/docx_front_matter.py`
+    - `tools/core/docx_markdown_rules.py`
+    - `tools/core/docx_parser.py`
+    - `tools/core/docx_references.py`
+    - `tools/core/docx_template_mode.py`
+    - `tools/core/docx_text.py`
+  - 更新以下 live callers 直接消费新 package path：
+    - `tools/cli.py`
+    - `tools/core/release_summary.py`
+    - `tools/core/project_common.py`
+    - `tools/core/selftest.py`
+    - `tools/core/postprocess_paths.py`
+  - 更新 package-internal imports，使 live `docx` 子系统主要经由 `core.docx.*` 解析。
+- Validation:
+  - `python3 - <<'PY' ... import core.docx.build / core.build_final_thesis_docx / core.docx.* / core.docx_* ... PY`
+  - `python3 -m py_compile tools/cli.py tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py tools/core/docx_text.py tools/core/release_summary.py tools/core/project_common.py tools/core/selftest.py tools/core/postprocess_paths.py tools/core/docx/__init__.py tools/core/docx/assets.py tools/core/docx/blocks.py tools/core/docx/codeblocks.py tools/core/docx/formatting.py tools/core/docx/front_matter.py tools/core/docx/markdown_rules.py tools/core/docx/parser.py tools/core/docx/references.py tools/core/docx/template_mode.py tools/core/docx/text.py tools/core/docx/build.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 first mid-layer runtime consolidation slice)
+
+- Purpose: 在 `figures` / `docx` 两条大子系统之外，开始做一轮中层收口，但先避开最重的 `runtime_state.py` / `workspace_checks.py`，改为从更轻的 runtime helper 切口验证模式。
+- Changes:
+  - 新增 live implementation files:
+    - `tools/core/runtime/release_summary.py`
+    - `tools/core/runtime/postprocess_paths.py`
+  - 将以下旧平铺文件收口为 compatibility shims:
+    - `tools/core/release_summary.py`
+    - `tools/core/postprocess_paths.py`
+  - 更新 `tools/cli.py` 直接消费：
+    - `core.runtime.release_summary`
+    - `core.runtime.postprocess_paths`
+  - 更新 `tools/core/runtime/release_summary.py` 使其内部依赖解析到 `core.runtime.postprocess_paths`
+- Validation:
+  - `python3 - <<'PY' ... import core.runtime.release_summary / core.release_summary / core.runtime.postprocess_paths / core.postprocess_paths ... PY`
+  - `python3 -m py_compile tools/cli.py tools/core/release_summary.py tools/core/postprocess_paths.py tools/core/runtime/__init__.py tools/core/runtime/release_summary.py tools/core/runtime/postprocess_paths.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 first shared-layer consolidation slice)
+
+- Purpose: 继续做中层收口，但优先选择最轻的 shared helper，避免过早碰 `project_common.py` 这类中心节点。
+- Changes:
+  - 新增 live implementation files:
+    - `tools/core/shared/bundle_version.py`
+    - `tools/core/shared/code_image_renderer.py`
+  - 将以下旧平铺文件收口为 compatibility shims:
+    - `tools/core/bundle_version.py`
+    - `tools/core/code_image_renderer.py`
+  - 更新 live callers 直接消费新 package path：
+    - `tools/cli.py`
+    - `tools/core/runtime_state.py`
+    - `tools/core/selftest.py`
+    - `tools/core/runtime/release_summary.py`
+    - `tools/core/docx/codeblocks.py`
+    - `tools/core/code_evidence.py`
+- Validation:
+  - `python3 - <<'PY' ... import core.shared.bundle_version / core.bundle_version / core.shared.code_image_renderer / core.code_image_renderer ... PY`
+  - `python3 -m py_compile tools/cli.py tools/core/bundle_version.py tools/core/code_image_renderer.py tools/core/runtime_state.py tools/core/selftest.py tools/core/runtime/release_summary.py tools/core/docx/codeblocks.py tools/core/code_evidence.py tools/core/shared/__init__.py tools/core/shared/bundle_version.py tools/core/shared/code_image_renderer.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 migrate project_common into shared package)
+
+- Purpose: 在已经验证过轻量 shared helper 迁移模式之后，继续收口 shared 层的第一个重公共支点 `project_common.py`。
+- Changes:
+  - 新增 live implementation file:
+    - `tools/core/shared/project_common.py`
+  - 将旧平铺文件收口为 compatibility shim:
+    - `tools/core/project_common.py`
+  - 更新大量 live callers 直接消费 `core.shared.project_common`
+  - 保持 `core.project_common` 作为 compatibility path 不变
+- Validation:
+  - `python3 - <<'PY' ... import core.shared.project_common / core.project_common ... PY`
+  - `python3 -m py_compile tools/core/project_common.py tools/core/shared/project_common.py tools/core/figures/orchestrator.py tools/core/runtime_state.py tools/core/workspace_checks.py tools/core/writing.py tools/core/extract.py tools/core/code_evidence.py tools/core/intake.py tools/core/reference_guides.py tools/core/runtime/release_summary.py tools/core/runtime/postprocess_paths.py tools/core/ai_image_generation.py tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 first runtime_state cluster extraction)
+
+- Purpose: 开始处理 `runtime_state.py`，但坚持“按子簇拆分，不整文件硬迁”的策略，先切出边界最清楚的三簇。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/workspace_pointer.py`
+    - `tools/core/runtime/workflow_assets.py`
+    - `tools/core/runtime/workspace_lock.py`
+  - 将以下 cluster 从 `runtime_state.py` 中抽到独立模块，再由 `runtime_state.py` 通过本地 wrapper/alias 回接：
+    - active workspace pointer / default-config resolution
+    - workflow asset signature + sync
+    - workspace lock lifecycle
+  - 保留更重的 snapshot / handoff / phase-classification orchestration 在 `runtime_state.py` 主文件中。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/workspace_pointer.py tools/core/runtime/workflow_assets.py tools/core/runtime/workspace_lock.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert exported runtime-state helpers remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 transition package migration for docformat/extraction/authoring/validation/figures helpers)
+
+- Purpose: 把剩余仍平铺在 `tools/core/` 同一层的大批 helper family 按 blueprint 收进安全过渡包，同时保持旧入口名稳定，不直接创建会破坏 `import core.extract` / `import core.writing` / `import core.document_format` 解析的同名目录。
+- Changes:
+  - 新增过渡 package：
+    - `tools/core/docformat/`
+    - `tools/core/extraction/`
+    - `tools/core/authoring/`
+  - `core.docformat.*` 现在承接 live document-format façade/profile/rule 实现：
+    - `facade.py`
+    - `profiles.py`
+    - `rules.py`
+  - `core.extraction.*` 现在承接 live extraction helper family：
+    - `assets.py`
+    - `discovery.py`
+    - `pack_tail.py`
+    - `screenshot_profiles.py`
+    - `screenshots.py`
+    - `sources.py`
+    - `summaries.py`
+    - `code_evidence.py`
+  - `core.authoring.*` 现在承接 live writing-side helper family：
+    - `chapter_profile.py`
+    - `packets.py`
+    - `diagnostics.py`
+    - `research_sidecar.py`
+  - `core.validation.citation_links` 现在承接 live citation verification implementation，`core.verify_citation_links` 保留 compat shim，并额外保留 direct-run `python3 tools/core/verify_citation_links.py --help` 兼容。
+  - `core.figures.*` 继续扩面，新增 live helper modules：
+    - `ai_image_generation.py`
+    - `reference_guides.py`
+    - `page_screenshots.py`
+  - 以下平铺文件已统一收口为 compatibility shims：
+    - `document_format.py`
+    - `document_format_profiles.py`
+    - `document_format_rules.py`
+    - `verify_citation_links.py`
+    - `page_screenshot_assets.py`
+    - `ai_image_generation.py`
+    - `reference_guides.py`
+    - `extract_assets.py`
+    - `extract_discovery.py`
+    - `extract_pack_tail.py`
+    - `extract_screenshot_profiles.py`
+    - `extract_screenshots.py`
+    - `extract_sources.py`
+    - `extract_summaries.py`
+    - `code_evidence.py`
+    - `writing_packets.py`
+    - `writing_diagnostics.py`
+    - `chapter_profile.py`
+    - `research_sidecar.py`
+  - 更新 live callers 优先消费新 package path：
+    - `tools/cli.py`
+    - `tools/verify_citation_links.py`
+    - `tools/core/extract.py`
+    - `tools/core/writing.py`
+    - `tools/core/scaffold.py`
+    - `tools/core/selftest.py`
+    - `tools/core/workspace_checks.py`
+    - `tools/core/runtime/release_summary.py`
+    - `tools/core/figures/orchestrator.py`
+- Validation:
+  - `python3 -m py_compile ...` 覆盖 new package files、flat shims、主要 live callers
+  - `PYTHONPATH=tools python3 - <<'PY' ... import probe for old flat paths and new package paths ... PY`
+  - `python3 tools/core/verify_citation_links.py --help`
+
+## 2026-05-04 (phase24 second runtime_state cluster extraction: state paths)
+
+- Purpose: 继续沿 `runtime_state.py` 的低风险边界推进，但仍避免触碰 phase classification 和 handoff orchestration，先把 path/status helper 簇拆出去。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/state_paths.py`
+  - 将以下 helper 从 `runtime_state.py` 抽到独立模块，再由主文件通过本地 wrapper 回接：
+    - `_latest_modified_at(...)`
+    - `_source_of_truth_paths(...)`
+    - `_summary_paths(...)`
+  - 保留其余 snapshot / handoff / phase-classification 主逻辑在 `runtime_state.py` 中不变。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/state_paths.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert _latest_modified_at / _source_of_truth_paths / _summary_paths remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 third runtime_state cluster extraction: phase actions)
+
+- Purpose: 继续沿 `runtime_state.py` 的低风险边界推进，把 phase input / chapter-action / release-action 这一组拆出去，但仍不碰 handoff/snapshot 总装配。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/phase_actions.py`
+  - 将以下 helper 从 `runtime_state.py` 抽到独立模块，再由主文件通过本地 wrapper 回接：
+    - `_chapter_status_summary(...)`
+    - `_next_chapter_action(...)`
+    - `_release_action(...)`
+  - 保留 `_classify_phase(...)`、`_render_handoff_md(...)`、`build_workspace_snapshot(...)` 及其后续 handoff/log/resume 主链在 `runtime_state.py`。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/phase_actions.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert _chapter_status_summary / _next_chapter_action / _release_action remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 fourth runtime_state cluster extraction: classify phase)
+
+- Purpose: 在 phase input / chapter-action / release-action 已经独立之后，继续把 `_classify_phase(...)` 从 `runtime_state.py` 主文件中拆出去，但仍不碰 snapshot/handoff/log/resume 总装配。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/phase_classification.py`
+  - 将 `_classify_phase(...)` 从 `runtime_state.py` 抽到独立模块，再由主文件通过本地 wrapper 回接。
+  - 保留以下更重的 orchestration 仍在 `runtime_state.py`：
+    - `_render_handoff_md(...)`
+    - `build_workspace_snapshot(...)`
+    - `refresh_workspace_handoff(...)`
+    - `append_workspace_execution_log(...)`
+    - `build_resume_lines(...)`
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/phase_classification.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert _classify_phase remains present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 fifth runtime_state cluster extraction: handoff render and execution log)
+
+- Purpose: 继续沿 `runtime_state.py` 的低风险边界推进，把 handoff markdown render 和 execution-log append 这两块边缘 orchestration helper 拆出去，但仍不直接拆 snapshot 总装配。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/handoff_render.py`
+    - `tools/core/runtime/execution_log.py`
+  - 将以下 helper 从 `runtime_state.py` 抽到独立模块，再由主文件通过本地 wrapper 回接：
+    - `_render_handoff_md(...)`
+    - `append_workspace_execution_log(...)`
+  - 保留 `build_workspace_snapshot(...)`、`refresh_workspace_handoff(...)`、`build_resume_lines(...)` 这三个剩余中心 orchestrator 在主文件中。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/handoff_render.py tools/core/runtime/execution_log.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert _render_handoff_md / append_workspace_execution_log remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 sixth runtime_state cluster extraction: resume lines)
+
+- Purpose: 在 snapshot/handoff 核心之外，再切掉最后一个较薄的边缘 helper `build_resume_lines(...)`，为后续只剩 snapshot/handoff 主装配做准备。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/resume_lines.py`
+  - 将 `build_resume_lines(...)` 从 `runtime_state.py` 抽到独立模块，再由主文件通过本地 wrapper 回接。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/resume_lines.py tools/cli.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert build_resume_lines remains present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 seventh runtime_state cluster extraction: handoff refresh)
+
+- Purpose: 在 snapshot/handoff 核心最后收口前，先把 `refresh_workspace_handoff(...)` 从 `runtime_state.py` 中抽出去，但仍保留 `build_workspace_snapshot(...)` 作为最终中心点。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/handoff_refresh.py`
+  - 将 `refresh_workspace_handoff(...)` 从 `runtime_state.py` 抽到独立模块，再由主文件通过本地 wrapper 回接。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/handoff_refresh.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert refresh_workspace_handoff remains present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 final runtime_state cluster extraction: workspace snapshot)
+
+- Purpose: 完成 `runtime_state.py` 最后一块重逻辑的抽取，把 `build_workspace_snapshot(...)` 本体迁到独立 runtime 模块，使主文件最终收口为薄 façade/orchestrator。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/workspace_snapshot.py`
+  - 将 `build_workspace_snapshot(...)` 从 `runtime_state.py` 抽到独立模块，再由主文件通过本地 wrapper 回接。
+  - 主文件仍保留对外稳定入口，但 live implementation 现已主要由 `core.runtime.*` 子模块承接。
+- Validation:
+  - `python3 -m py_compile tools/core/runtime_state.py tools/core/runtime/workspace_snapshot.py`
+  - `python3 - <<'PY' ... import core.runtime_state and assert build_workspace_snapshot remains present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 first workspace_checks cluster extraction)
+
+- Purpose: 在 shim/compat 层和 repo docs 同步之后，正式开始处理 `workspace_checks.py`，先从边界最清楚且最常复用的两簇入手。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/workspace_checks_markdown.py`
+    - `tools/core/runtime/workspace_checks_figures.py`
+  - 将以下 helper 从 `workspace_checks.py` 抽到独立模块，再由主文件通过本地 wrapper 回接：
+    - markdown figure/reference parsing helper cluster
+    - figure integration blocking evaluation
+  - 保留 `Chapter 5 page screenshot blocking`、warning summary render 和 `run_workspace_check(...)` orchestration 在主文件中。
+- Validation:
+  - `python3 -m py_compile tools/core/workspace_checks.py tools/core/runtime/workspace_checks_markdown.py tools/core/runtime/workspace_checks_figures.py`
+  - `python3 - <<'PY' ... import core.workspace_checks and assert the extracted local helpers remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase24 second workspace_checks cluster extraction)
+
+- Purpose: 继续沿 `workspace_checks.py` 的低风险边界推进，把 Chapter 5 page screenshot blocking 与 warning summary render 这两簇拆出去。
+- Changes:
+  - 新增：
+    - `tools/core/runtime/workspace_checks_ch5.py`
+    - `tools/core/runtime/workspace_checks_warnings.py`
+  - 将以下 helper/logic 从 `workspace_checks.py` 抽到独立模块，再由主文件通过本地 wrapper/adapter 回接：
+    - `_chapter5_page_screenshot_blocking_entries(...)`
+    - `_status_line(...)`
+    - `_summarize_counter(...)`
+    - review warning entry collection
+  - 保留 `run_workspace_check(...)` 主装配与 mermaid deprecation warning 在主文件中。
+- Validation:
+  - `python3 -m py_compile tools/core/workspace_checks.py tools/core/runtime/workspace_checks_ch5.py tools/core/runtime/workspace_checks_warnings.py`
+  - `python3 - <<'PY' ... import core.workspace_checks and assert _chapter5_page_screenshot_blocking_entries / _status_line / _summarize_counter remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 first selftest cluster extraction)
+
+- Purpose: 正式开始处理 `selftest.py`，但先从最独立的支持型 helper 下手，而不是直接重排 fixture/workspace 主流程。
+- Changes:
+  - 新增：
+    - `tools/core/validation/selftest_helpers.py`
+    - `tools/core/validation/selftest_runtime.py`
+    - `tools/core/validation/selftest_assertions.py`
+    - `tools/core/validation/selftest_docx.py`
+  - 将以下 helper cluster 从 `selftest.py` 抽到独立模块，再由主文件通过本地 wrapper 回接：
+    - generic scope scanning
+    - command runner / isolated active-workspace pointer helpers
+    - assertion helpers
+    - DOCX inspection/template helpers
+    - small naming/output helper functions
+  - 保留 `_run_fixture_stage(...)`、`_run_workspace_stage(...)` 和 `run_selftest(...)` 主装配在 `selftest.py` 中。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_helpers.py tools/core/validation/selftest_runtime.py tools/core/validation/selftest_assertions.py tools/core/validation/selftest_docx.py`
+  - `python3 - <<'PY' ... import core.selftest and assert the extracted local helpers remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 second selftest cluster extraction)
+
+- Purpose: 继续沿低风险边界推进 `selftest.py`，但仍不重排 `_run_fixture_stage(...)` 整体控制流，只抽出其中一个完整的独立 regression sub-chain。
+- Changes:
+  - 新增：
+    - `tools/core/validation/selftest_stage_checks.py`
+  - 将 fixture stage 中 bundle-example readonly regression 的命令链和断言簇抽到独立模块，再由 `_run_fixture_stage(...)` 调用。
+  - 保留 `_run_fixture_stage(...)`、`_run_workspace_stage(...)` 与 `run_selftest(...)` 主装配在 `selftest.py`。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_helpers.py tools/core/validation/selftest_runtime.py tools/core/validation/selftest_assertions.py tools/core/validation/selftest_docx.py tools/core/validation/selftest_stage_checks.py`
+  - `python3 - <<'PY' ... import core.selftest and assert _run_fixture_stage / run_selftest remain present ... PY`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 third selftest cluster extraction)
+
+- Purpose: 继续沿低风险边界推进 `selftest.py`，把 fixture stage 中 `figure runtime / prepare-figures regression` 子链整段抽出，但仍不改 `_run_fixture_stage(...)` 的整体控制流。
+- Changes:
+  - 新增：
+    - `tools/core/validation/selftest_stage_figures.py`
+  - 将 fixture stage 中 figure runtime blocker、prepare-figures、generic ER rerender、PlantUML sidecar 这整段 regression 子链抽到独立模块，再由 `_run_fixture_stage(...)` 调用。
+  - 删除 `selftest.py` 中对应的旧 inline 实现。
+  - 保留 `_run_fixture_stage(...)`、`_run_workspace_stage(...)` 与 `run_selftest(...)` 主装配在 `selftest.py`。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_stage_figures.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 fourth selftest cluster extraction)
+
+- Purpose: 继续沿低风险边界推进 `selftest.py`，把 fixture stage 中 `template-backed build regression` 子链整段抽出，但仍不改 `_run_fixture_stage(...)` 的整体控制流。
+- Changes:
+  - 新增：
+    - `tools/core/validation/selftest_stage_template.py`
+  - 将 fixture stage 中 template-backed build regression 的命令链和断言簇抽到独立模块，再由 `_run_fixture_stage(...)` 调用。
+  - 保留 `_run_fixture_stage(...)`、`_run_workspace_stage(...)` 与 `run_selftest(...)` 主装配在 `selftest.py`。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_stage_template.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 fifth selftest cluster extraction)
+
+- Purpose: 继续沿低风险边界推进 `selftest.py`，把 fixture stage 中 `AI figure guide/override regression` 子链整段抽出，但仍不改 `_run_fixture_stage(...)` 的整体控制流。
+- Changes:
+  - 新增：
+    - `tools/core/validation/selftest_stage_ai_figures.py`
+  - 将 fixture stage 中 reference-guide / prepare-ai-figures / AI override register & preflight regression 子链抽到独立模块，再由 `_run_fixture_stage(...)` 调用。
+  - 保留 `_run_fixture_stage(...)`、`_run_workspace_stage(...)` 与 `run_selftest(...)` 主装配在 `selftest.py`。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_stage_ai_figures.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 sixth selftest cluster extraction)
+
+- Purpose: 继续沿低风险边界推进 `selftest.py`，这次不再只切 fixture 子链，而是把完整 `_run_workspace_stage(...)` workspace regression 主链迁到独立模块中。
+- Changes:
+  - 新增：
+    - `tools/core/validation/selftest_workspace_stage.py`
+  - 将 `_run_workspace_stage(...)` 的 live implementation 迁到独立模块，再由 `selftest.py` 通过 wrapper 回接。
+  - `selftest.py` 继续保留 `_run_fixture_stage(...)`、`_run_workspace_stage(...)`、`run_selftest(...)` 的稳定 surface。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_workspace_stage.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (phase24 seventh selftest cluster extraction)
+
+- Purpose: 继续沿低风险边界推进 `selftest.py`，把 `_run_fixture_stage(...)` 剩余的 Chapter 5/6 packet、page screenshot、queue consistency regression 大簇整段抽出去。
+- Changes:
+  - 新增：
+    - `tools/core/validation/selftest_stage_chapter_packets.py`
+  - 将 fixture stage 中 Chapter 5/6 packet、page screenshot、queue consistency 回归簇抽到独立模块，再由 `_run_fixture_stage(...)` 调用。
+  - 保留 `_run_fixture_stage(...)`、`_run_workspace_stage(...)` 与 `run_selftest(...)` 的稳定主装配 surface。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_stage_chapter_packets.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase23 figure-assets boundary close-out)
+
+- Purpose: 完成 Phase 23 的正式收尾，把 `figure_assets.py` 中剩余的 resolved-entry / runtime / output-adoption helper 簇确认下沉到独立模块，并把当前代码边界记录为本阶段的正式完成边界。
+- Changes:
+  - 将 `tools/core/figure_assets_orchestration.py` 记录为 Phase 23 的 helper boundary，承接：
+    - resolved-entry construction from deterministic and AI figure sources
+    - figure spec hashing
+    - existing-output adoption checks
+    - wrapped runtime issue helpers for `dbdia-er` / `graphviz-dot` / `plantuml`
+    - Chapter 5 packet-asset loading
+    - project-profile loading
+    - manifest document iteration
+  - 明确 `tools/core/figure_assets.py` 继续作为稳定 orchestrator / export surface，保留：
+    - `FigureSpec`
+    - `ResolvedFigureEntry`
+    - `_build_specs(...)`
+    - `resolve_final_figure_entries(...)`
+    - `resolved_figure_map(...)`
+    - `figure_runtime_blocking_entries(...)`
+    - `run_prepare_figures(...)`
+  - 同步更新 `task_plan.md`、`progress.md`、`findings.md` 与 `CHANGELOG.md`，把该边界作为 Phase 23 的正式完成状态落盘。
+  - 补回 `tools/core/figure_assets.py` 对 `_preferred_dbdia_font_name` 与 `_extract_chapter5_modules` 的导入，修复当前 split 状态下 spec-hash/runtime 路径的接线缺口。
+  - 本批未改动：
+    - `prepare-figures` CLI 行为
+    - `figure_map` 合同
+    - `figure_prepare_summary.json`
+    - runtime blocker 输出形状
+    - Chapter 5 staged screenshot integration
+- Validation:
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_orchestration.py tools/core/figure_assets_payloads.py tools/core/figure_assets_pillow.py tools/core/figure_assets_renderers.py tools/core/figure_assets_specs.py tools/core/workspace_checks.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-04 (figure assets phase12 mermaid removal and renderer split)
+
+- Purpose: 完成 Phase 12 的收口批次，彻底移除 Mermaid 输入/远端渲染路径，并继续把 `figure_assets.py` 收缩为编排层。
+- Changes:
+  - 新增 `tools/core/figure_assets_renderers.py`，承接本地 renderer / runtime / sidecar 相关实现。
+  - 更新 `tools/core/figure_assets.py`：
+    - 删除 Mermaid fence 解析与 `kroki.io/mermaid/png` 远端渲染路径
+    - 停止从项目文档中消费 Mermaid block 作为图件输入
+    - 保留本地 deterministic renderer：`use_case`、`pillow-architecture`、`dbdia-er`、`graphviz-dot`、`plantuml`、`static-image`
+  - 更新 `tools/core/workspace_checks.py`，当项目文档仍包含 Mermaid fence 时输出非阻塞迁移 warning。
+  - 更新 `tools/README.md`、`workflow/references/command-map.md`、`workflow/09-testing-and-regression.md`，同步 Mermaid 停用后的正式口径。
+- Validation:
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_renderers.py tools/core/figure_assets_specs.py tools/core/workspace_checks.py tools/core/selftest.py`
+  - `PYTHONPATH=tools python3` probe for `core.figure_assets` exported helpers
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (writing phase13 packet/diagnostics split and de-bias follow-up)
+
+- Purpose: 完成 `tools/core/writing.py` 的下一轮结构收口，把最大职责簇拆到独立模块，同时继续消除低风险的默认领域偏置。
+- Changes:
+  - 新增 `tools/core/writing_packets.py`，承接：
+    - queue/status transition helpers
+    - packet/brief/start rendering
+    - finalize contract / execution-step / output-contract helpers
+  - 新增 `tools/core/writing_diagnostics.py`，承接：
+    - citation normalization helpers
+    - style / placeholder diagnostics
+    - citation audit report generation
+  - 更新 `tools/core/writing.py`，保留正式 orchestrator/export surface，并改为通过薄包装调用新模块。
+  - 继续清理默认领域偏置：
+    - generic `audit` trigger 不再隐含 `追溯`
+    - 默认 FISCO literature query 维持中性
+    - traceability literature-query gate 不再把 `batch` 视作足够信号
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/writing_packets.py tools/core/writing_diagnostics.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (document-format phase14 cross-platform boundary cleanup)
+
+- Purpose: 完成 `document_format` 的跨端结构收口，把共享 profile 载入、编号规范化规则和平台消费层边界明确下来，同时保持现有导出面与 template/selftest 路径稳定。
+- Changes:
+  - 新增 `tools/core/document_format_profiles.py`，承接：
+    - shared profile 文件读取
+    - pack 目录合并
+    - 默认 profile 解析
+    - 深度 merge
+  - 新增 `tools/core/document_format_rules.py`，承接：
+    - 图题/表题编号规范化
+    - 文内图表/公式引用编号规范化
+  - 更新 `tools/core/document_format.py`，改为稳定 façade，继续导出 `_load_document_format_profiles()`、`resolve_document_format(...)`、`normalize_caption_text(...)`、`normalize_inline_reference_text(...)` 与 `resolve_numbered_caption(...)`
+  - 轻量整理 `tools/windows/postprocess_word_format.ps1` 的 profile 解析区块，使其与 Python 侧共享层概念对齐。
+  - 更新 `workflow/10-document-format-profiles.md` 与 `tools/README.md`，明确 shared profile layer / rules layer / platform consumers 的三层边界。
+- Validation:
+  - `python3 -m py_compile tools/core/document_format.py tools/core/document_format_profiles.py tools/core/document_format_rules.py tools/core/build_final_thesis_docx.py tools/core/selftest.py tools/windows/postprocess_word_format.py`
+  - `PYTHONPATH=tools python3` probe for `core.document_format` exports
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (extract phase15 screenshot and image asset split)
+
+- Purpose: 开始收口 `extract.py` 这一剩余大文件，从最清晰的一簇入手，把 screenshot/image asset profiling 与 visual asset generation 从主文件中剥离出去，同时让残留 screenshot contract 清理继续沿模块边界推进。
+- Changes:
+  - 新增 `tools/core/extract_screenshots.py`，承接：
+    - image candidate scanning
+    - image title normalization
+    - legacy screenshot rule matching
+    - health-record / traceability screenshot profile mapping
+    - `workspace_filename` / `selection_group` derivation
+    - visual asset generation
+  - 更新 `tools/core/extract.py`，保留 `run_extract(...)` 的正式 orchestrator 角色，并改为委托新模块处理截图/图片簇。
+  - 让 screenshot residual logic 的主落点从 `extract.py` 主文件转移到独立模块，为后续继续清 `workspace_filename` / `selection_group` / legacy screenshot contract 打基础。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extract_screenshots.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-03 (repo orientation pack and wrapper cleanup)
+
+- Purpose: 为公共 `workflow_bundle` 仓库补一组专门的代码通读/接手文档，并修复本仓库内已确认的两个入口级问题，降低后续接手成本。
+- Changes:
+  - 新增 `docs/repo_orientation/` 目录，补充：
+    - `README.md`
+    - `01-architecture-map.md`
+    - `02-entrypoints-and-command-routing.md`
+    - `03-maintenance-priorities.md`
+  - 修复 `workflow/scripts/selftest.sh` 在 standalone bundle checkout 下错误上跳到仓库外层 `tools/cli.py` 的路径问题。
+  - 修复 `tools/core/verify_citation_links.py`：
+    - 去除死掉的重复 `verify_citation_links()` 定义残留
+    - 增加脚本直跑时的 `sys.path` 注入，保证 `python3 tools/core/verify_citation_links.py --help` 可直接执行
+- Validation:
+  - `python3 -m py_compile tools/core/verify_citation_links.py`
+  - `python3 tools/core/verify_citation_links.py --help`
+  - `bash workflow/scripts/selftest.sh --help`
+
+## 2026-05-03 (public example entrypoint contract cleanup)
+
+- Purpose: 统一公共 bundle checkout 中 example 相关入口的代码行为与文档口径，避免用户看到可运行命令后只得到 Python/Node 栈追踪。
+- Changes:
+  - 更新 `tools/cli.py`、`tools/generate_thesis_diagrams.py` 与 `tools/generate_thesis_skeleton.js`，当 `tools/examples/health_record/` 不存在时，统一返回明确的 unavailable-assets 提示。
+  - 更新 `README.md`、`tools/README.md`、`workflow/references/command-map.md`、`BUNDLE_MANIFEST.md` 与 `docs/repo_orientation/01-architecture-map.md`，明确：
+    - `tools/examples/health_record/` 不包含在公共 bundle checkout 中
+    - `example generate-diagrams` / `example generate-skeleton` 仅在带 example assets 的完整 checkout 中可运行
+- Validation:
+  - `python3 tools/cli.py example generate-diagrams`
+  - `python3 tools/generate_thesis_diagrams.py`
+  - `node tools/generate_thesis_skeleton.js`
+  - `git diff --check`
+
+## 2026-05-03 (wrapper help-path hardening)
+
+- Purpose: 统一公共 bundle checkout 中 shell helper 的 `--help` 行为，避免帮助调用意外落入真实 workspace/build 逻辑。
+- Changes:
+  - 更新以下 wrapper，在收到 `--help` / `-h` 时直接输出帮助或委托到对应 CLI 帮助，而不再继续执行真实流程：
+    - `workflow/scripts/build_release_docx.sh`
+    - `workflow/scripts/compare_versions.sh`
+    - `workflow/scripts/postprocess_release.sh`
+    - `workflow/scripts/postprocess_release_linux.sh`
+- Validation:
+  - `bash workflow/scripts/build_release_docx.sh --help`
+  - `bash workflow/scripts/compare_versions.sh --help`
+  - `bash workflow/scripts/postprocess_release.sh --help`
+  - `bash workflow/scripts/postprocess_release_linux.sh --help`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+
+## 2026-05-03 (postprocess helper extraction)
+
+- Purpose: 在不改变外部 `postprocess` 契约的前提下，降低 Windows Word 终排实现的维护复杂度，为后续继续整理平台边界和审计逻辑做准备。
+- Changes:
+  - 更新 `tools/windows/postprocess_word_format.py`，把以下主流程步骤抽成独立 helper：
+    - Word Application 打开/关闭
+    - Word Document 打开/关闭
+    - TOC placeholder 处理
+    - 字段更新与目录更新
+    - header/footer 应用
+    - figure log 读取/映射/写回
+    - 最终 superscript 审计与保存
+  - 保持 `tools/postprocess_word_format.py` 兼容入口行为不变，仅验证其路由稳定性。
+- Validation:
+  - `python3 -m py_compile tools/windows/postprocess_word_format.py`
+  - `python3 tools/postprocess_word_format.py --help`
+  - `git diff --check`
+
+## 2026-05-03 (powershell wrapper help-path hardening)
+
+- Purpose: 让 `postprocess_release.ps1` 的帮助路径和 shell wrapper 一样可预期，避免在非典型 PowerShell 环境中先撞上编码或 Python launcher 假设。
+- Changes:
+  - 更新 `workflow/scripts/postprocess_release.ps1`：
+    - 在控制台编码初始化前优先处理 `--help` / `-h`
+    - Python launcher 探测增加 `python3`
+    - 调用方式改为直接执行解析后的 launcher 字符串，避免把字符串按数组索引成单字符命令
+- Validation:
+  - `pwsh -NoProfile -File workflow/scripts/postprocess_release.ps1 --help`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+
+## 2026-05-03 (selftest helper extraction)
+
+- Purpose: 在不改变 `selftest` 回归契约的前提下，降低重复断言代码的维护成本，为后续继续整理 repo-level regression harness 做准备。
+- Changes:
+  - 更新 `tools/core/selftest.py`，新增共享 assertion helper：
+    - `_record_assertion(...)`
+    - `_record_path_exists_assertion(...)`
+  - 先替换 fixture/workspace 阶段中的一小组低风险调用点，避免一次性重写整段 stage flow。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-03 (selftest helper extraction follow-up)
+
+- Purpose: 在保持 bundle selftest 契约不变的前提下，继续压低 fixture/workspace 阶段中的重复断言样板代码，为后续继续维护 repo-level regression harness 降低成本。
+- Changes:
+  - 继续在 `tools/core/selftest.py` 中以共享 helper 替换低风险的重复 assertion + require 模式。
+  - 当前仍避免一次性重写 stage flow，只做小批量替换并立即回归。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-03 (selftest helper extraction follow-up 2)
+
+- Purpose: 在不改变 fixture/workspace stage 契约的前提下，继续以小批量方式收口 `selftest.py` 中的重复 assertion + require 模式。
+- Changes:
+  - 继续在 `tools/core/selftest.py` 中使用共享 assertion helper 替换低风险的重复代码块。
+  - 当前仍保持“小改一批就跑一次完整 selftest”的节奏，不做一次性大重写。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-03 (selftest helper extraction follow-up 3)
+
+- Purpose: 继续以小批量方式压低 fixture 图件断言段落中的重复样板，同时保持 bundle selftest 作为 repo-level workflow 安全网的行为契约不变。
+- Changes:
+  - 继续在 `tools/core/selftest.py` 中用共享 assertion helper 替换 fixture 中与 generic ER / PlantUML / runtime-related 图件断言相关的重复代码块。
+  - 仍保持“替换一批 -> 立即跑一次完整 selftest”的节奏。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-03 (template vs legacy residue audit)
+
+- Purpose: 为公共 `workflow_bundle` 仓库补一份“哪些属于可保留模板能力、哪些属于旧项目残留”的持久化审计结果，避免后续维护时把领域模板和历史样本混为一谈。
+- Changes:
+  - 新增 `docs/repo_orientation/04-template-vs-legacy-audit.md`。
+  - 在现有 `planning-with-files` 工件中补充：
+    - `Phase 7` 已收尾
+    - 新增并完成 `Phase 8: Legacy Residue Audit`
+    - 明确后续优先清理顺序为 `extract.py` 真实证据常量、`page_screenshot_assets.py`、`writing.py` 领域偏置、`document_format.py` 学校模板下沉
+- Validation:
+  - `python3 tools/cli.py version`
+  - `git diff --check`
+
+## 2026-05-03 (legacy screenshot compatibility isolation)
+
+- Purpose: 继续推进公共 `workflow_bundle` 仓库中的旧项目残留清理，但先保持行为不变，把 Chapter 5 旧截图 stem 兼容规则从正常主路径里显式隔离出来。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把旧 source stem 到 `selection_group` 的兼容映射改为显式 legacy helper。
+  - 更新 `tools/core/extract.py`，把旧 screenshot stem 规则收口到单独的 legacy helper，而不再在 `_test_screenshot_profile()` 主体里直接堆叠大量兼容分支。
+  - 当前不移除兼容性，只是先把“正常模板路径”和“旧样例 stem 兼容路径”分层。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (health-record screenshot contract loosening)
+
+- Purpose: 在不改变 `health_record` 模板能力的前提下，继续降低 `extract.py` 对旧 screenshot filename 合同的硬依赖。
+- Changes:
+  - 更新 `tools/core/extract.py` 中 health-record 相关 evidence checks，使其既能识别旧 screenshot 文件名，也能识别语义等价的截图标题/描述文案。
+  - 当前仍保留兼容性，但核心判断不再只认单一历史文件名。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (explicit chapter5 screenshot target filename support)
+
+- Purpose: 继续降低 Chapter 5 截图 staging 对旧 source stem / legacy map 的反推依赖，让正常路径逐步转向“资产自己声明目标文件名”。
+- Changes:
+  - 更新 `tools/core/extract.py`，为 test-screenshot 资产新增 `workspace_filename` 字段。
+  - 更新 `tools/core/page_screenshot_assets.py`，让 staging 优先使用资产显式提供的 `workspace_filename`，只有缺失时才回退到 selection-group、section 或 legacy stem 兼容逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (extraction-side chapter5 screenshot filename derivation)
+
+- Purpose: 让 Chapter 5 截图的目标文件名尽量在资产抽取阶段就被确定，而不是继续主要依赖 staging 阶段的反推。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把 selection-group / section 到目标文件名的规则暴露成可复用 helper。
+  - 更新 `tools/core/extract.py`，在 test-screenshot profile 已知 `selection_group` 或 `section` 时，直接生成并写回 `workspace_filename`。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (domain-split screenshot contract cleanup)
+
+- Purpose: 继续推进截图合同残留清理，在保持当前行为不变的前提下，把健康档案与溯源方向的截图命名/截图库规则边界显式化。
+- Changes:
+  - 更新 `tools/core/extract.py`，把 health-record Chapter 5 截图 profile 规则抽成独立 helper。
+  - 更新 `tools/core/page_screenshot_assets.py`，把截图目标文件名规则拆成 health-record 与 traceability 两组子表，再合并导出给当前运行路径使用。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (section-to-selection-group screenshot naming cleanup)
+
+- Purpose: 继续减少截图命名规则里的重复真源，让 Chapter 5 目标文件名尽量只在 selection-group 这一层定义。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把大部分 `section -> filename` 规则改成 `section -> selection_group -> filename`。
+  - 当前仍保留少量纯兼容 section fallback，但多数正式路径已经不再直接重复文件名常量。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (traceability section fallback reduction)
+
+- Purpose: 继续缩减 `page_screenshot_assets.py` 中仍然直接返回文件名的 traceability section fallback，让更多路径统一走 `selection_group` 真源。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把 `5.4.2 仓储物流等流转记录实现` 与 `5.5.2 溯源码管理与状态控制实现` 这两类 section 也改成先映射到 `selection_group`，再统一解析目标文件名。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (final section fallback removal)
+
+- Purpose: 继续压缩截图命名规则中的重复真源，把正常的 section 驱动路径彻底统一到 `selection_group`。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，将最后一处 direct `section -> filename` fallback 改为 `section -> selection_group -> filename`。
+  - 当前正常 section 路径已经不再需要直接返回具体文件名。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (legacy stem domain split)
+
+- Purpose: 继续推进 legacy 截图兼容残留的显式边界化，让仍保留的旧 stem fallback 也按业务域拆开。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把 legacy screenshot stem 兼容表拆成 `health_record` 与 `traceability` 两组子表，再合并供当前兼容路径使用。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (first redundant legacy stem removal)
+
+- Purpose: 在已经完成主路径收口后，开始真正缩减 legacy 截图兼容表本身。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除第一批与当前 `section -> selection_group -> filename` 路径结果完全重复的 legacy stem alias。
+  - 当前仍保留其余兼容项，但这批开始从“纯结构整理”进入“实际缩表”。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (selection-group alias dedup)
+
+- Purpose: 继续减少截图命名层的重复真源，不只压缩 section 和 legacy 层，也开始压缩 selection-group 层自身的重复文件名常量。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把第一批输出文件名完全相同的 `selection_group` 改成 alias 指向 canonical group。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove merged screenshot lookup tables)
+
+- Purpose: 继续减少截图命名层的混合残留，不再把已经拆开的 domain 子表重新合并成一个平铺总表。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 merged flat lookup tables，并让 helper 直接查询 `health_record` / `traceability` 子表。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove stale role-admin-default legacy alias)
+
+- Purpose: 继续实际缩减 legacy 兼容层，并优先清掉那些已经与当前 canonical 路径不一致的旧 alias。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 `role-admin-default` 这一项 legacy alias，避免兼容层继续把它强行指向旧 dashboard 截图。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (split legacy screenshot helper by domain)
+
+- Purpose: 继续推进兼容残留的显式边界化，让 `extract.py` 中剩余的 legacy screenshot stem 逻辑也按业务域拆开。
+- Changes:
+  - 更新 `tools/core/extract.py`，把剩余 legacy screenshot helper 拆成 `health_record` 与 `traceability` 两个子 helper，再由统一入口组合。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (canonicalize emitted screenshot selection groups)
+
+- Purpose: 继续压缩截图命名层的历史别名，让 `extract.py` 直接产出 canonical `selection_group`，而不是依赖后续 alias 解析。
+- Changes:
+  - 更新 `tools/core/extract.py`，将第一批 alias 型 `selection_group` 改为直接输出 canonical group。
+  - 更新 `tools/core/page_screenshot_assets.py`，清空对应已不再需要的 alias 表项。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove empty selection-group alias layer)
+
+- Purpose: 在 canonical `selection_group` 已经成为唯一产出路径后，继续清掉不再承担职责的中间别名层。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除已经为空的 `selection_group` alias map，让 lookup 直接走 canonical domain maps。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove health-record legacy stem table)
+
+- Purpose: 在 health-record 正常路径已经全部收敛到 canonical selection groups 和显式 `workspace_filename` 之后，开始真正移除该域的旧 stem 兼容表。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 health-record 侧的 legacy screenshot stem compatibility table。
+  - 当前剩余的 stem fallback 层只保留 traceability 侧兼容项。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove traceability legacy stem table)
+
+- Purpose: 在 traceability 正常路径同样已经收敛到 canonical selection groups 和显式 `workspace_filename` 之后，继续移除该域的旧 stem 兼容表。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 traceability 侧的 legacy screenshot stem compatibility table。
+  - 当前 `page_screenshot_assets.py` 已不再保留 domain-specific stem fallback 表。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove dead legacy stem branch)
+
+- Purpose: 在 legacy stem compatibility tables 已经移除后，继续清掉 `page_screenshot_assets.py` 中已经不可达的兼容分支。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 dead legacy stem helper 和 `legacy-source-stem` fallback 分支。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove redundant extract screenshot stem branches)
+
+- Purpose: 在 staging 侧已经完成 metadata 驱动收口后，继续回头删掉 `extract.py` 中不再改变结果的旧 screenshot stem 识别分支。
+- Changes:
+  - 更新 `tools/core/extract.py`，删除第一批输出结果已与当前 canonical path 一致的 legacy screenshot stem 分支。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (convert remaining extract stem logic to rule tables)
+
+- Purpose: 继续推进 screenshot stem 残留清理，但先把 `extract.py` 中剩余的兼容分支改成显式规则表，方便后续按条目稳定删除。
+- Changes:
+  - 更新 `tools/core/extract.py`，把剩余 legacy screenshot stem 识别逻辑从 `if` 链改为显式规则表与统一匹配 helper。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (externalize shared document-format profiles)
+
+- Purpose: 开始做学校模板下沉，把 `legacy` / `cuit-undergrad-zh` 这类 profile 数据从运行时代码中抽到仓库共享配置源。
+- Changes:
+  - 新增 `workflow/configs/document-format-profiles.json`，作为共享 profile 数据源。
+  - 更新 `tools/core/document_format.py`，从该 JSON 文件加载 profile。
+  - 更新 `tools/windows/postprocess_word_format.ps1`，PowerShell 端也改为读取同一份 JSON，而不是继续维护第二份内联 profile 表。
+- Validation:
+  - `python3 -m py_compile tools/core/document_format.py`
+  - `pwsh -NoProfile -File tools/windows/postprocess_word_format.ps1 -?`
+  - `git diff --check`
+
+## 2026-05-03 (first build_final_thesis_docx document-format accessor cleanup)
+
+- Purpose: 开始对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，先收口重复的 `document_format` section 读取模式。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_document_format_section(...)`。
+  - 用该 helper 替换第一批重复的 body/code_blocks/header_footer/page/headings/toc/captions 读取逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (second build_final_thesis_docx document-format accessor cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 headings 和 numbering 的重复 `document_format` 读取也收口掉。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_heading_format(...)` 与 `_numbering_format()`。
+  - 用这两个 helper 收口：
+    - 标题段落级别样式读取
+    - 缺失配图占位时的 figure numbering style 读取
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (third build_final_thesis_docx normalization helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 caption / inline-reference 的格式化入口也收口成局部 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增：
+    - `_normalize_figure_caption_text(...)`
+    - `_normalize_table_caption_text(...)`
+    - `_normalize_inline_reference_value(...)`
+  - 用这些 helper 替换第一批重复的 `normalize_caption_text(..., _document_format())` 与 `normalize_inline_reference_text(..., _document_format())` 调用。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (fourth build_final_thesis_docx scalar accessor cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把零散的 scalar `document_format` 读取也逐步收口。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_document_format_scalar(...)`。
+  - 用该 helper 收口 `template_body_style_source` 的读取与标准化。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (fifth build_final_thesis_docx template-style helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 donor/body-style 相关的复合条件判断也收口。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_use_template_body_styles()`。
+  - 用该 helper 替换第一批重复的 `_using_template_docx() and not _use_workflow_body_styles()` 条件判断。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (sixth build_final_thesis_docx heading helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown Heading 1-4 的重复构造逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_markdown_heading_paragraph(...)`。
+  - 用该 helper 替换 markdown 渲染循环里四段近乎重复的 Heading 1/2/3/4 段落构造代码。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (seventh build_final_thesis_docx template-anchor helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 donor/template body anchor 的重复移动逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_flush_to_template_anchor(...)`。
+  - 用该 helper 替换中文摘要、英文摘要和目录阶段后重复的 anchor move 代码块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (eighth build_final_thesis_docx front-matter page helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把前置章节翻页与 anchor flush 的重复组合模式也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_advance_front_matter_page(...)`。
+  - 用该 helper 替换中文摘要和英文摘要后的重复 page-break / anchor-flush / page-counter 逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (ninth build_final_thesis_docx abstract helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把中英文摘要页的重复装配逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_front_matter_abstract(...)`。
+  - 用该 helper 替换中文摘要与英文摘要页的重复 title/body/keywords/page-advance 组合逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (tenth build_final_thesis_docx toc helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把目录前置页的重复装配逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_front_matter_toc(...)`。
+  - 用该 helper 替换目录前置页的 inline 组装逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (tenth build_final_thesis_docx toc helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把目录前置页的重复装配逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_front_matter_toc(...)`。
+  - 用该 helper 替换目录前置页的 inline 组装逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (ninth build_final_thesis_docx abstract helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把中英文摘要页的重复装配逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_front_matter_abstract(...)`。
+  - 用该 helper 替换中文摘要与英文摘要页的重复 title/body/keywords/page-advance 组合逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (eighth build_final_thesis_docx front-matter page helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把前置章节翻页与 anchor flush 的重复组合模式也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_advance_front_matter_page(...)`。
+  - 用该 helper 替换中文摘要和英文摘要后的重复 page-break / anchor-flush / page-counter 逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (seventh build_final_thesis_docx template-anchor helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 donor/template body anchor 的重复移动逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_flush_to_template_anchor(...)`。
+  - 用该 helper 替换中文摘要、英文摘要和目录阶段后重复的 anchor move 代码块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (sixth build_final_thesis_docx heading helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown Heading 1-4 的重复构造逻辑也收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_markdown_heading_paragraph(...)`。
+  - 用该 helper 替换 markdown 渲染循环里四段近乎重复的 Heading 1/2/3/4 段落构造代码。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (fifth build_final_thesis_docx template-style helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 donor/body-style 相关的复合条件判断也收口。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_use_template_body_styles()`。
+  - 用该 helper 替换第一批重复的 `_using_template_docx() and not _use_workflow_body_styles()` 条件判断。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (fourth build_final_thesis_docx scalar accessor cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把零散的 scalar `document_format` 读取也逐步收口。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_document_format_scalar(...)`。
+  - 用该 helper 收口 `template_body_style_source` 的读取与标准化。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (third build_final_thesis_docx normalization helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 caption / inline-reference 的格式化入口也收口成局部 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增：
+    - `_normalize_figure_caption_text(...)`
+    - `_normalize_table_caption_text(...)`
+    - `_normalize_inline_reference_value(...)`
+  - 用这些 helper 替换第一批重复的 `normalize_caption_text(..., _document_format())` 与 `normalize_inline_reference_text(..., _document_format())` 调用。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (second build_final_thesis_docx document-format accessor cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 headings 和 numbering 的重复 `document_format` 读取也收口掉。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_heading_format(...)` 与 `_numbering_format()`。
+  - 用这两个 helper 收口：
+    - 标题段落级别样式读取
+    - 缺失配图占位时的 figure numbering style 读取
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (first build_final_thesis_docx document-format accessor cleanup)
+
+- Purpose: 开始对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，先收口重复的 `document_format` section 读取模式。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_document_format_section(...)`。
+  - 用该 helper 替换第一批重复的 body/code_blocks/header_footer/page/headings/toc/captions 读取逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+
+## 2026-05-03 (externalize shared document-format profiles)
+
+- Purpose: 开始做学校模板下沉，把 `legacy` / `cuit-undergrad-zh` 这类 profile 数据从运行时代码中抽到仓库共享配置源。
+- Changes:
+  - 新增 `workflow/configs/document-format-profiles.json`，作为共享 profile 数据源。
+  - 更新 `tools/core/document_format.py`，从该 JSON 文件加载 profile。
+  - 更新 `tools/windows/postprocess_word_format.ps1`，PowerShell 端也改为读取同一份 JSON，而不是继续维护第二份内联 profile 表。
+- Validation:
+  - `python3 -m py_compile tools/core/document_format.py`
+  - `pwsh -NoProfile -File tools/windows/postprocess_word_format.ps1 -?`
+  - `git diff --check`
+
+## 2026-05-03 (neutralize default Fabric traceability query)
+
+- Purpose: 开始清理 `writing.py` 中默认带出的 traceability 偏置，先从最低风险的 literature query 默认值下手。
+- Changes:
+  - 更新 `tools/core/writing.py`，将默认 Fabric 查询中的 `Hyperledger Fabric traceability audit` 替换为中性的 `Hyperledger Fabric consortium blockchain application`。
+  - traceability 方向的查询仍保留在 theme/domain 条件分支中。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (neutralize default chapter-1 traceability framing)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 叙事偏置，先从最低风险的 Chapter 1 通用提示词下手。
+- Changes:
+  - 更新 `tools/core/writing.py`，将 Chapter 1 默认提示中的 “traditional ... traceability mechanisms” 改为更通用的 “traditional centralized or conventional mechanisms”，并补充多方信任、隐私、协作与问责等一般性约束。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (domain-condition chapter-1 section 1.1 prompt)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 叙事偏置，让 Chapter 1 的默认引导直接按项目 domain 分叉，而不是由所有 domain 共用一条折中句子。
+- Changes:
+  - 更新 `tools/core/writing.py`，为 Section 1.1 新增基于 `project_profile.metadata.domain_key` 的提示词 helper，并按 `traceability` / `health_record` / generic 分别输出不同默认表述。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (domain-condition default audit query)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit research query 也按 domain 与源文本条件分叉，而不是默认落到 `traceability`。
+- Changes:
+  - 更新 `tools/core/writing.py`，把默认 `blockchain audit traceability` 查询改为按 traceability / health-record / generic 三类条件分支生成不同 audit 查询。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (reduce chapter-level traceability preload)
+
+- Purpose: 继续清理 `writing.py` 中对 traceability 的默认前置偏置，让章节主题更多依赖真实内容和 project profile，而不是在大多数核心章节里直接预装 `traceability`。
+- Changes:
+  - 更新 `tools/core/writing.py`，收紧 `CHAPTER_THEME_MAP` 中默认携带 `traceability` 的章节范围。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (reduce intro-chapter traceability preload)
+
+- Purpose: 继续清理 `writing.py` 中对 traceability 的默认前置偏置，把绪论章节和 traceability-domain 专用提示词再往通用化方向收一步。
+- Changes:
+  - 更新 `tools/core/writing.py`，移除 `01-绪论.md` 默认 theme preload 中的 `traceability`。
+  - 同时把 traceability-domain 的 Section 1.1 专用句子从 “traceability mechanisms” 调整为更宽泛的 “domain coordination and traceability approaches”。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow traceability keyword triggers)
+
+- Purpose: 继续清理 `writing.py` 中会误把 generic 项目往 traceability 方向带偏的默认触发词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 `domain` / `audit` / `traceability` 关键词集合中移除过宽的 `trace` token。
+  - 让 traceability 分类更多依赖 `traceability`、`溯源`、`supply chain`、`logistics`、`batch` 等更明确的语义词。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (tighten traceability query gating)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 traceability literature query 不再只因为 theme 命中就被整组带出。
+- Changes:
+  - 更新 `tools/core/writing.py`，为 traceability query bundle 增加更明确的 source-text token gating。
+  - 只有在 `source_text` 中也出现更明确的 traceability-domain 信号时，才追加这组三条 traceability literature queries。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow generic domain keyword bucket)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让通用 `domain` 主题不再混入明确的 traceability 语义词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从通用 `domain` 关键词集合中移除 `traceability`、`溯源`、`supply chain`、`供应链`。
+  - 这些词现在只保留在 dedicated `traceability` 语义线上。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow audit-side traceability gate)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit 侧的 traceability 判定与前面收紧过的 theme/query 逻辑保持一致。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 audit-side traceability gate 中移除过于泛化的 `batch` token。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove sample-like prompt wording)
+
+- Purpose: 继续清理 `writing.py` 中保留下来的模板化措辞，让默认提示词更像正式论文工作流指导，而不是样例模板提示。
+- Changes:
+  - 更新 `tools/core/writing.py`，把 Chapter 1 和 Chapter 6 默认 prompt lead 里的 `sample-like` 表述改成更中性的 `standard thesis` 说法。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (align chapter 6 selftest wording)
+
+- Purpose: 在去除 `writing.py` 中的 `sample-like` 提示措辞后，让自测断言与当前正式工作流约束保持一致。
+- Changes:
+  - 更新 `tools/core/selftest.py` 中 `CHAPTER6_PACKET_EXPECTED` 的首条断言，改为匹配当前中性的 Chapter 6 prompt wording。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (align chapter 6 selftest wording)
+
+- Purpose: 在去除 `writing.py` 中的 `sample-like` 提示措辞后，让自测断言与当前正式工作流约束保持一致。
+- Changes:
+  - 更新 `tools/core/selftest.py` 中 `CHAPTER6_PACKET_EXPECTED` 的首条断言，改为匹配当前中性的 Chapter 6 prompt wording。
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (neutralize remaining prompt coaching tone)
+
+- Purpose: 继续清理 `writing.py` 默认提示中的样稿/教程口吻，让工作流提示更像正式章节合同而不是样例写法指导。
+- Changes:
+  - 更新 `tools/core/writing.py`，把 Chapter 1 和 Chapter 6 prompt lead 中残留的 “write it as” / “follow a ... pattern” 改成更中性的结构性约束表达。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (neutralize remaining prompt coaching tone)
+
+- Purpose: 继续清理 `writing.py` 默认提示中的样稿/教程口吻，让工作流提示更像正式章节合同而不是样例写法指导。
+- Changes:
+  - 更新 `tools/core/writing.py`，把 Chapter 1 和 Chapter 6 prompt lead 中残留的 “write it as” / “follow a ... pattern” 改成更中性的结构性约束表达。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow generic domain keyword bucket)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让通用 `domain` 主题不再混入明确的 traceability 语义词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从通用 `domain` 关键词集合中移除 `traceability`、`溯源`、`supply chain`、`供应链`。
+  - 这些词现在只保留在 dedicated `traceability` 语义线上。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow audit-side traceability gate)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit 侧的 traceability 判定与前面收紧过的 theme/query 逻辑保持一致。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 audit-side traceability gate 中移除过于泛化的 `batch` token。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove sample-like prompt wording)
+
+- Purpose: 继续清理 `writing.py` 中保留下来的模板化措辞，让默认提示词更像正式论文工作流指导，而不是样例模板提示。
+- Changes:
+  - 更新 `tools/core/writing.py`，把 Chapter 1 和 Chapter 6 默认 prompt lead 里的 `sample-like` 表述改成更中性的 `standard thesis` 说法。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow generic domain keyword bucket)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让通用 `domain` 主题不再混入明确的 traceability 语义词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从通用 `domain` 关键词集合中移除 `traceability`、`溯源`、`supply chain`、`供应链`。
+  - 这些词现在只保留在 dedicated `traceability` 语义线上。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow audit-side traceability gate)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit 侧的 traceability 判定与前面收紧过的 theme/query 逻辑保持一致。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 audit-side traceability gate 中移除过于泛化的 `batch` token。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow generic domain keyword bucket)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让通用 `domain` 主题不再混入明确的 traceability 语义词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从通用 `domain` 关键词集合中移除 `traceability`、`溯源`、`supply chain`、`供应链`。
+  - 这些词现在只保留在 dedicated `traceability` 语义线上。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow audit-side traceability gate)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit 侧的 traceability 判定与前面收紧过的 theme/query 逻辑保持一致。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 audit-side traceability gate 中移除过于泛化的 `batch` token。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow generic domain keyword bucket)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让通用 `domain` 主题不再混入明确的 traceability 语义词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从通用 `domain` 关键词集合中移除 `traceability`、`溯源`、`supply chain`、`供应链`。
+  - 这些词现在只保留在 dedicated `traceability` 语义线上。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow audit-side traceability gate)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit 侧的 traceability 判定与前面收紧过的 theme/query 逻辑保持一致。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 audit-side traceability gate 中移除过于泛化的 `batch` token。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow generic domain keyword bucket)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让通用 `domain` 主题不再混入明确的 traceability 语义词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从通用 `domain` 关键词集合中移除 `traceability`、`溯源`、`supply chain`、`供应链`。
+  - 这些词现在只保留在 dedicated `traceability` 语义线上。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow audit-side traceability gate)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit 侧的 traceability 判定与前面收紧过的 theme/query 逻辑保持一致。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 audit-side traceability gate 中移除过于泛化的 `batch` token。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (tighten traceability query gating)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 traceability literature query 不再只因为 theme 命中就被整组带出。
+- Changes:
+  - 更新 `tools/core/writing.py`，为 traceability query bundle 增加更明确的 source-text token gating。
+  - 只有在 `source_text` 中也出现更明确的 traceability-domain 信号时，才追加这组三条 traceability literature queries。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (narrow traceability keyword triggers)
+
+- Purpose: 继续清理 `writing.py` 中会误把 generic 项目往 traceability 方向带偏的默认触发词。
+- Changes:
+  - 更新 `tools/core/writing.py`，从 `domain` / `audit` / `traceability` 关键词集合中移除过宽的 `trace` token。
+  - 让 traceability 分类更多依赖 `traceability`、`溯源`、`supply chain`、`logistics`、`batch` 等更明确的语义词。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (reduce intro-chapter traceability preload)
+
+- Purpose: 继续清理 `writing.py` 中对 traceability 的默认前置偏置，把绪论章节和 traceability-domain 专用提示词再往通用化方向收一步。
+- Changes:
+  - 更新 `tools/core/writing.py`，移除 `01-绪论.md` 默认 theme preload 中的 `traceability`。
+  - 同时把 traceability-domain 的 Section 1.1 专用句子从 “traceability mechanisms” 调整为更宽泛的 “domain coordination and traceability approaches”。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (reduce chapter-level traceability preload)
+
+- Purpose: 继续清理 `writing.py` 中对 traceability 的默认前置偏置，让章节主题更多依赖真实内容和 project profile，而不是在大多数核心章节里直接预装 `traceability`。
+- Changes:
+  - 更新 `tools/core/writing.py`，收紧 `CHAPTER_THEME_MAP` 中默认携带 `traceability` 的章节范围。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (domain-condition default audit query)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 偏置，让 audit research query 也按 domain 与源文本条件分叉，而不是默认落到 `traceability`。
+- Changes:
+  - 更新 `tools/core/writing.py`，把默认 `blockchain audit traceability` 查询改为按 traceability / health-record / generic 三类条件分支生成不同 audit 查询。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (domain-condition chapter-1 section 1.1 prompt)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 叙事偏置，让 Chapter 1 的默认引导直接按项目 domain 分叉，而不是由所有 domain 共用一条折中句子。
+- Changes:
+  - 更新 `tools/core/writing.py`，为 Section 1.1 新增基于 `project_profile.metadata.domain_key` 的提示词 helper，并按 `traceability` / `health_record` / generic 分别输出不同默认表述。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (neutralize default chapter-1 traceability framing)
+
+- Purpose: 继续清理 `writing.py` 中默认带出的 traceability 叙事偏置，先从最低风险的 Chapter 1 通用提示词下手。
+- Changes:
+  - 更新 `tools/core/writing.py`，将 Chapter 1 默认提示中的 “traditional ... traceability mechanisms” 改为更通用的 “traditional centralized or conventional mechanisms”，并补充多方信任、隐私、协作与问责等一般性约束。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (neutralize default Fabric traceability query)
+
+- Purpose: 开始清理 `writing.py` 中默认带出的 traceability 偏置，先从最低风险的 literature query 默认值下手。
+- Changes:
+  - 更新 `tools/core/writing.py`，将默认 Fabric 查询中的 `Hyperledger Fabric traceability audit` 替换为中性的 `Hyperledger Fabric consortium blockchain application`。
+  - traceability 方向的查询仍保留在 theme/domain 条件分支中。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py`
+  - `git diff --check`
+
+## 2026-05-03 (convert remaining extract stem logic to rule tables)
+
+- Purpose: 继续推进 screenshot stem 残留清理，但先把 `extract.py` 中剩余的兼容分支改成显式规则表，方便后续按条目稳定删除。
+- Changes:
+  - 更新 `tools/core/extract.py`，把剩余 legacy screenshot stem 识别逻辑从 `if` 链改为显式规则表与统一匹配 helper。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove redundant extract screenshot stem branches)
+
+- Purpose: 在 staging 侧已经完成 metadata 驱动收口后，继续回头删掉 `extract.py` 中不再改变结果的旧 screenshot stem 识别分支。
+- Changes:
+  - 更新 `tools/core/extract.py`，删除第一批输出结果已与当前 canonical path 一致的 legacy screenshot stem 分支。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove dead legacy stem branch)
+
+- Purpose: 在 legacy stem compatibility tables 已经移除后，继续清掉 `page_screenshot_assets.py` 中已经不可达的兼容分支。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 dead legacy stem helper 和 `legacy-source-stem` fallback 分支。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove traceability legacy stem table)
+
+- Purpose: 在 traceability 正常路径同样已经收敛到 canonical selection groups 和显式 `workspace_filename` 之后，继续移除该域的旧 stem 兼容表。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 traceability 侧的 legacy screenshot stem compatibility table。
+  - 当前 `page_screenshot_assets.py` 已不再保留 domain-specific stem fallback 表。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove health-record legacy stem table)
+
+- Purpose: 在 health-record 正常路径已经全部收敛到 canonical selection groups 和显式 `workspace_filename` 之后，开始真正移除该域的旧 stem 兼容表。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 health-record 侧的 legacy screenshot stem compatibility table。
+  - 当前剩余的 stem fallback 层只保留 traceability 侧兼容项。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove empty selection-group alias layer)
+
+- Purpose: 在 canonical `selection_group` 已经成为唯一产出路径后，继续清掉不再承担职责的中间别名层。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除已经为空的 `selection_group` alias map，让 lookup 直接走 canonical domain maps。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (canonicalize emitted screenshot selection groups)
+
+- Purpose: 继续压缩截图命名层的历史别名，让 `extract.py` 直接产出 canonical `selection_group`，而不是依赖后续 alias 解析。
+- Changes:
+  - 更新 `tools/core/extract.py`，将第一批 alias 型 `selection_group` 改为直接输出 canonical group。
+  - 更新 `tools/core/page_screenshot_assets.py`，清空对应已不再需要的 alias 表项。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (split legacy screenshot helper by domain)
+
+- Purpose: 继续推进兼容残留的显式边界化，让 `extract.py` 中剩余的 legacy screenshot stem 逻辑也按业务域拆开。
+- Changes:
+  - 更新 `tools/core/extract.py`，把剩余 legacy screenshot helper 拆成 `health_record` 与 `traceability` 两个子 helper，再由统一入口组合。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove stale role-admin-default legacy alias)
+
+- Purpose: 继续实际缩减 legacy 兼容层，并优先清掉那些已经与当前 canonical 路径不一致的旧 alias。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 `role-admin-default` 这一项 legacy alias，避免兼容层继续把它强行指向旧 dashboard 截图。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (remove merged screenshot lookup tables)
+
+- Purpose: 继续减少截图命名层的混合残留，不再把已经拆开的 domain 子表重新合并成一个平铺总表。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除 merged flat lookup tables，并让 helper 直接查询 `health_record` / `traceability` 子表。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (selection-group alias dedup)
+
+- Purpose: 继续减少截图命名层的重复真源，不只压缩 section 和 legacy 层，也开始压缩 selection-group 层自身的重复文件名常量。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把第一批输出文件名完全相同的 `selection_group` 改成 alias 指向 canonical group。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (first redundant legacy stem removal)
+
+- Purpose: 在已经完成主路径收口后，开始真正缩减 legacy 截图兼容表本身。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，删除第一批与当前 `section -> selection_group -> filename` 路径结果完全重复的 legacy stem alias。
+  - 当前仍保留其余兼容项，但这批开始从“纯结构整理”进入“实际缩表”。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (legacy stem domain split)
+
+- Purpose: 继续推进 legacy 截图兼容残留的显式边界化，让仍保留的旧 stem fallback 也按业务域拆开。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把 legacy screenshot stem 兼容表拆成 `health_record` 与 `traceability` 两组子表，再合并供当前兼容路径使用。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (final section fallback removal)
+
+- Purpose: 继续压缩截图命名规则中的重复真源，把正常的 section 驱动路径彻底统一到 `selection_group`。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，将最后一处 direct `section -> filename` fallback 改为 `section -> selection_group -> filename`。
+  - 当前正常 section 路径已经不再需要直接返回具体文件名。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (traceability section fallback reduction)
+
+- Purpose: 继续缩减 `page_screenshot_assets.py` 中仍然直接返回文件名的 traceability section fallback，让更多路径统一走 `selection_group` 真源。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把 `5.4.2 仓储物流等流转记录实现` 与 `5.5.2 溯源码管理与状态控制实现` 这两类 section 也改成先映射到 `selection_group`，再统一解析目标文件名。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (section-to-selection-group screenshot naming cleanup)
+
+- Purpose: 继续减少截图命名规则里的重复真源，让 Chapter 5 目标文件名尽量只在 selection-group 这一层定义。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把大部分 `section -> filename` 规则改成 `section -> selection_group -> filename`。
+  - 当前仍保留少量纯兼容 section fallback，但多数正式路径已经不再直接重复文件名常量。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (domain-split screenshot contract cleanup)
+
+- Purpose: 继续推进截图合同残留清理，在保持当前行为不变的前提下，把健康档案与溯源方向的截图命名/截图库规则边界显式化。
+- Changes:
+  - 更新 `tools/core/extract.py`，把 health-record Chapter 5 截图 profile 规则抽成独立 helper。
+  - 更新 `tools/core/page_screenshot_assets.py`，把截图目标文件名规则拆成 health-record 与 traceability 两组子表，再合并导出给当前运行路径使用。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (extraction-side chapter5 screenshot filename derivation)
+
+- Purpose: 让 Chapter 5 截图的目标文件名尽量在资产抽取阶段就被确定，而不是继续主要依赖 staging 阶段的反推。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把 selection-group / section 到目标文件名的规则暴露成可复用 helper。
+  - 更新 `tools/core/extract.py`，在 test-screenshot profile 已知 `selection_group` 或 `section` 时，直接生成并写回 `workspace_filename`。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (explicit chapter5 screenshot target filename support)
+
+- Purpose: 继续降低 Chapter 5 截图 staging 对旧 source stem / legacy map 的反推依赖，让正常路径逐步转向“资产自己声明目标文件名”。
+- Changes:
+  - 更新 `tools/core/extract.py`，为 test-screenshot 资产新增 `workspace_filename` 字段。
+  - 更新 `tools/core/page_screenshot_assets.py`，让 staging 优先使用资产显式提供的 `workspace_filename`，只有缺失时才回退到 selection-group、section 或 legacy stem 兼容逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/page_screenshot_assets.py`
+  - `git diff --check`
+
+## 2026-05-03 (health-record screenshot contract loosening)
+
+- Purpose: 在不改变 `health_record` 模板能力的前提下，继续降低 `extract.py` 对旧 screenshot filename 合同的硬依赖。
+- Changes:
+  - 更新 `tools/core/extract.py` 中 health-record 相关 evidence checks，使其既能识别旧 screenshot 文件名，也能识别语义等价的截图标题/描述文案。
+  - 当前仍保留兼容性，但核心判断不再只认单一历史文件名。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py`
+  - `git diff --check`
+
+## 2026-05-03 (legacy screenshot compatibility isolation)
+
+- Purpose: 继续推进公共 `workflow_bundle` 仓库中的旧项目残留清理，但先保持行为不变，把 Chapter 5 旧截图 stem 兼容规则从正常主路径里显式隔离出来。
+- Changes:
+  - 更新 `tools/core/page_screenshot_assets.py`，把旧 source stem 到 `selection_group` 的兼容映射改为显式 legacy helper。
+  - 更新 `tools/core/extract.py`，把旧 screenshot stem 规则收口到单独的 legacy helper，而不再在 `_test_screenshot_profile()` 主体里直接堆叠大量兼容分支。
+  - 当前不移除兼容性，只是先把“正常模板路径”和“旧样例 stem 兼容路径”分层。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract.py`
+  - `git diff --check`
+
 ## 2026-04-17
 
 - Purpose: 清理远端仓库中的项目残留，使公开仓库保持“通用论文工作流 bundle”定位，而不是某个具体项目的运行快照。
@@ -339,3 +2305,730 @@
   - `bash workflow/scripts/check_bundle_sync.sh`
   - `python3 tools/cli.py selftest`
   - `git diff --check`
+
+## 2026-05-04 (eleventh build_final_thesis_docx front-matter completion helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 front matter 中剩余的“结束当前节、可选换页/分节、flush template anchor、页码状态前进”逻辑统一成一层共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_complete_front_matter_section(...)`。
+  - 用该 helper 收口：
+    - `_advance_front_matter_page(...)`
+    - `_add_front_matter_toc(...)` 的结尾逻辑
+  - 更新 `task_plan.md`，把 `Phase 11` 中已完成的 accessor-helper / first-validation 状态与真实进度对齐。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twelfth build_final_thesis_docx list helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown bullet list 和 numbered list 的重复段落构造逻辑收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_markdown_list_paragraph(...)`。
+  - 用该 helper 收口 markdown 解析里两处重复的：
+    - `List Bullet`
+    - `List Number`
+    段落创建、行距设置和 citation wiring。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirteenth build_final_thesis_docx figure helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown 图像路径里重复的 `FigureItem` 构造、插图和 `figures` 记录逻辑收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_append_figure_item(...)`。
+  - 用该 helper 收口三处 markdown figure 插入路径中的重复链：
+    - `FigureItem(...)`
+    - `_add_image_with_caption(...)`
+    - `figures.append(...)`
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (fourteenth build_final_thesis_docx code-image helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 rendered code-block image 的重复段落装配逻辑收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_code_image_paragraph(...)`。
+  - 用该 helper 收口 code-image loop 中重复的：
+    - paragraph formatting
+    - rendered image scaling
+    - `run.add_picture(...)`
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (fifteenth build_final_thesis_docx inline-markup cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 headings 和 table 路径里重复的 markdown-inline 清洗逻辑收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_strip_markdown_inline_markup(...)`。
+  - 用该 helper 收口：
+    - heading text 清洗
+    - table caption 清洗
+    - table header / cell 文本清洗
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (sixteenth build_final_thesis_docx body-paragraph helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown 解析里普通正文段落的重复装配逻辑收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_body_text_paragraph(...)`。
+  - 用该 helper 收口普通正文段落路径中的：
+    - paragraph creation
+    - body paragraph format application
+    - citation wiring
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (seventeenth build_final_thesis_docx reference-run helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把参考文献条目里重复的 run 样式设置收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_style_reference_run(...)`。
+  - 用该 helper 收口参考文献路径中重复的：
+    - `10.5pt`
+    - `non-bold`
+    - `SimSun/Times New Roman` run font wiring
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (eighteenth build_final_thesis_docx image-dimension helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 figure image 和 rendered code image 的重复显示尺寸计算逻辑收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增：
+    - `_scaled_image_dimensions_mm(...)`
+    - `_scaled_code_image_dimensions_mm(...)`
+  - 用这两个 helper 收口重复的：
+    - `Image.open(...)`
+    - px-to-mm conversion
+    - display scaling
+  - 在这批改动里即时修复了一个变量名回归，确保最终验证前代码恢复一致。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (nineteenth build_final_thesis_docx table-cell helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把表格路径里重复的 cell paragraph/run 样式设置收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_apply_table_cell_styles(...)`。
+  - 用该 helper 收口 `_add_table(...)` 中重复的：
+    - cell vertical alignment
+    - paragraph alignment and line spacing
+    - run font styling
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twentieth build_final_thesis_docx caption helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 figure caption 和 table caption 的 styled paragraph 创建收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_caption_paragraph(...)`。
+  - 用该 helper 收口：
+    - `FigureCaption`
+    - `TableCaption`
+    两条 caption paragraph 创建路径。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-first build_final_thesis_docx references-file helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown 解析里 references-file 的重复判定收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_is_references_markdown(...)`。
+  - 用该 helper 收口 parser 里重复的 `md_path.name == "REFERENCES.md"` 条件分支。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-second build_final_thesis_docx body-run style helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把表格路径里重复的 SimSun/Times body-run 样式设置收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_style_simsun_times_body_run(...)`。
+  - 用该 helper 收口 `_apply_table_cell_styles(...)` 中重复的：
+    - font size
+    - bold flag
+    - SimSun/Times font wiring
+    - black run color
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-third build_final_thesis_docx reference-number helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把顶层参考文献编号收集逻辑从 `build()` 中收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_collect_reference_numbers(...)`。
+  - 用该 helper 收口 `build()` 中重复的：
+    - `REF_ENTRY_RE` scan
+    - reference number set construction
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-fourth build_final_thesis_docx references-heading helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 references-section heading 检测从 markdown parser 中收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_has_reference_heading(...)`。
+  - 用该 helper 收口 references 路径中重复的 `HEADING_RE` scan。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-fifth build_final_thesis_docx reference-match helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 references 路径里重复的 reference-entry 正则匹配收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_match_reference_entry(...)`。
+  - 用该 helper 收口 references 路径中重复的：
+    - `_add_reference_paragraph(...)`
+    - parser gating
+    - top-level reference-number collection
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-sixth build_final_thesis_docx references-flag cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown parser 中 references-file 的重复 helper 调用进一步收口到一个局部布尔量。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，在 `_parse_md_and_add(...)` 中引入局部 `is_references` 标志。
+  - 用该标志替换附近多处重复的 `_is_references_markdown(md_path)` 调用。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-seventh build_final_thesis_docx heading-dispatch helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown parser 里 Heading 1/2/3/4 的 style dispatch 收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_heading_style_for_level(...)`。
+  - 用该 helper 收口 parser 中重复的 Heading 1/2/3/4 style-selection 分支。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-eighth build_final_thesis_docx list-detection helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown parser 中无序/有序列表的重复判定逻辑收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增：
+    - `_is_unordered_list_item(...)`
+    - `_match_numbered_list_item(...)`
+  - 用这两个 helper 收口 parser 中重复的 list-item detection 条件。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (twenty-ninth build_final_thesis_docx table-start helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown parser 中重复的 table-start 判定收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_starts_markdown_table(...)`。
+  - 用该 helper 收口 parser 中重复的 `TABLE_ROW_RE + TABLE_SEP_RE` 起始判定。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirtieth build_final_thesis_docx fenced-code helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 markdown parser 中重复的 fenced-code delimiter 判定收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_is_fenced_code_delimiter(...)`。
+  - 用该 helper 收口 parser 中重复的 triple-backtick 检测。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-first build_final_thesis_docx front-matter body helper reuse)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把 front-matter abstract body 的段落装配复用到现有共享 helper 上。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，让 `_add_front_matter_abstract(...)` 复用 `_add_body_text_paragraph(...)`。
+  - 这样 abstract body 渲染不再单独 open-code paragraph creation 与 body-format application。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-second build_final_thesis_docx keywords helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把中英文摘要关键词段落的重复装配收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_keywords_paragraph(...)`。
+  - 用该 helper 收口 `_add_keywords_cn(...)` 与 `_add_keywords_en(...)` 的重复 paragraph/run 构造，同时保留中英文标签样式差异。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-third build_final_thesis_docx exact-line-spacing paragraph helper cleanup)
+
+- Purpose: 继续对 `tools/core/build_final_thesis_docx.py` 做低风险结构瘦身，把几处“小段落 + 精确行距”的重复装配收口成共享 helper。
+- Changes:
+  - 更新 `tools/core/build_final_thesis_docx.py`，新增 `_add_exact_line_spacing_paragraph(...)`。
+  - 用该 helper 收口 `_add_keywords_paragraph(...)` 与 `_add_markdown_list_paragraph(...)` 的 paragraph 创建与精确行距设置。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-fourth build_final_thesis_docx markdown-rules module split)
+
+- Purpose: 不再继续只做零碎 helper 收口，而是开始对 `tools/core/build_final_thesis_docx.py` 做第一刀真实模块拆分，把纯 markdown/reference 规则层从主构建器里剥离出去。
+- Changes:
+  - 新增 `tools/core/docx_markdown_rules.py`。
+  - 将 markdown/reference regex 常量与纯 parser-rule helpers 抽到新模块中。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为 import 并复用这些规则与 helpers。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_markdown_rules.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-fifth build_final_thesis_docx markdown-rules module expansion)
+
+- Purpose: 继续把 `tools/core/build_final_thesis_docx.py` 里的纯文本规则层从主构建器中剥离，不只停在 markdown/reference 基础判定，还把 abstract/caption-numbering 这类文本扫描逻辑也并入规则模块。
+- Changes:
+  - 更新 `tools/core/docx_markdown_rules.py`，新增：
+    - `_validate_two_level_figure_table_line(...)`
+    - `_read_markdown_abstract(...)`
+  - 更新 `tools/core/build_final_thesis_docx.py`，让 workspace/docx caption 校验与 abstract-file 解析改走已拆出的规则模块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_markdown_rules.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-sixth build_final_thesis_docx references module split)
+
+- Purpose: 继续把 `tools/core/build_final_thesis_docx.py` 里还能自成一组的职责簇整体迁出，这一轮锁定 references/bookmark/footer/citation-field 这条线，不再停留在局部 helper 收口。
+- Changes:
+  - 新增 `tools/core/docx_references.py`。
+  - 将 reference paragraph rendering、bookmark insertion、REF field generation、superscript cite fallback、page-number footer wiring 等逻辑迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 references 模块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_markdown_rules.py tools/core/docx_references.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-seventh build_final_thesis_docx front-matter module split)
+
+- Purpose: 继续沿“整组职责簇”推进真实拆分，这一轮锁定 front-matter 组装层，把标题、关键词、摘要页流程、目录页流程从主 builder 中剥离出去。
+- Changes:
+  - 新增 `tools/core/docx_front_matter.py`。
+  - 将 title rendering、keyword paragraph rendering、abstract page assembly、toc assembly 迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 front-matter 模块。
+  - 添加本地 `_add_doc_title(...)` wrapper，修正 parser 里“参考文献”标题插入与新 title 接口之间的兼容关系。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_markdown_rules.py tools/core/docx_references.py tools/core/docx_front_matter.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-eighth build_final_thesis_docx blocks module split)
+
+- Purpose: 继续沿“整组职责簇”推进真实拆分，这一轮锁定 image/table/code-block rendering 这条线，把正文块渲染层从主 builder 中剥离出去。
+- Changes:
+  - 新增 `tools/core/docx_blocks.py`。
+  - 将 image dimension scaling、caption paragraph creation、figure append flow、code-image paragraph rendering、markdown table rendering 迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 blocks 模块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_markdown_rules.py tools/core/docx_references.py tools/core/docx_front_matter.py tools/core/docx_blocks.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (thirty-ninth build_final_thesis_docx template-mode module split)
+
+- Purpose: 继续沿“整组职责簇”推进真实拆分，这一轮锁定 template-docx / donor preparation 这条线，把模板内容起点发现、anchor 准备、节点回插、相关辅助函数从主 builder 中剥离出去。
+- Changes:
+  - 新增 `tools/core/docx_template_mode.py`。
+  - 将 template content-start detection、template body preparation、appended-node relocation、paragraph clearing、style-color helper 等迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 template-mode 模块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_markdown_rules.py tools/core/docx_references.py tools/core/docx_front_matter.py tools/core/docx_blocks.py tools/core/docx_template_mode.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (fortieth build_final_thesis_docx formatting module split)
+
+- Purpose: 继续沿“整组职责簇”推进真实拆分，这一轮锁定 document-format / page-style scaffolding 这条线，把页面、页眉页脚、样式、body-format、run/style-font helpers 从主 builder 中剥离出去。
+- Changes:
+  - 新增 `tools/core/docx_formatting.py`。
+  - 将 header/footer setup、page setup、style configuration、body paragraph formatting、zoom/update-fields helpers、run/style font/color helpers 迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 formatting 模块。
+  - 修正 builder 与 references 回调接口，使新的 formatting 签名在 template-backed 路径下也保持一致。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_markdown_rules.py tools/core/docx_references.py tools/core/docx_front_matter.py tools/core/docx_blocks.py tools/core/docx_template_mode.py tools/core/docx_formatting.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-first build_final_thesis_docx assets module split)
+
+- Purpose: 继续沿“整组职责簇”推进真实拆分，这一轮锁定 image preprocessing / markdown asset resolution 这条线，把图片预处理与路径解析从主 builder 中剥离出去。
+- Changes:
+  - 新增 `tools/core/docx_assets.py`。
+  - 将 processed image generation 与 markdown image path resolution 迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 assets 模块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_markdown_rules.py tools/core/docx_references.py tools/core/docx_front_matter.py tools/core/docx_blocks.py tools/core/docx_template_mode.py tools/core/docx_formatting.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-second build_final_thesis_docx parser module initial split)
+
+- Purpose: 开始对主 builder 剩余的 parser-adjacent 逻辑动真拆，不再让所有 markdown parser 边界逻辑继续堆在 `build_final_thesis_docx.py` 里。
+- Changes:
+  - 新增 `tools/core/docx_parser.py`。
+  - 先迁出 reference-number collection 与 numbered-figure override resolution 这两块 parser-side helper。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 parser 模块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_markdown_rules.py tools/core/docx_references.py tools/core/docx_front_matter.py tools/core/docx_blocks.py tools/core/docx_template_mode.py tools/core/docx_formatting.py tools/core/docx_parser.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-third build_final_thesis_docx codeblocks module split)
+
+- Purpose: 继续沿“整组职责簇”推进真实拆分，这一轮锁定 code-image generation / text-code rendering 这条线，把代码块渲染 runtime 从主 builder 中剥离出去。
+- Changes:
+  - 新增 `tools/core/docx_codeblocks.py`。
+  - 将 rendered code-image generation 与 text-code block rendering 迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为调用已拆出的 codeblocks 模块。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-fourth build_final_thesis_docx table-helper migration into blocks module)
+
+- Purpose: 继续收紧 `docx_blocks.py` 的边界，把主 builder 里残留的 table-border / three-line-table 细节也并入 blocks 层，不让表格渲染职责继续分裂在两个文件里。
+- Changes:
+  - 更新 `tools/core/docx_blocks.py`，吸收 `_set_border(...)`、`_set_cell_border(...)`、`_clear_table_style(...)`、`_apply_three_line_table(...)`。
+  - 更新 `tools/core/build_final_thesis_docx.py`，删除对应内联实现并改为复用 blocks 模块导出的 helper。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-fifth build_final_thesis_docx text module integration)
+
+- Purpose: 继续沿“整组职责簇”推进真实拆分，这一轮锁定共享 text-rendering 这条线，把 heading/list/body/reference text 渲染层从主 builder 中剥离出来。
+- Changes:
+  - 新增 `tools/core/docx_text.py`。
+  - 将 markdown heading paragraph、list paragraph、body paragraph、reference run styling、inline cite text wiring 迁入新模块。
+  - 更新 `tools/core/build_final_thesis_docx.py`，改为通过 `docx_text.py` 完成对应文本层调用，并补齐 front-matter body callback 的新接口。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py tools/core/docx_text.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-sixth build_final_thesis_docx live parser-path switch)
+
+- Purpose: 不再只迁移 parser 周边 helper，而是把主 builder 的**实际 markdown parser 控制流**切换到 `docx_parser.py`，让外提的 parser 模块真正成为运行时主路径。
+- Changes:
+  - 扩展 `tools/core/docx_parser.py`，新增 `ParserContext` 与完整 `_parse_md_and_add(...)`。
+  - 更新 `tools/core/build_final_thesis_docx.py`，在 `build()` 中组装 `ParserContext`，并让章节循环直接调用外提后的 parser 模块。
+  - 将原主文件中的 `_parse_md_and_add(...)` 改名为 `_parse_md_and_add_legacy(...)`，避免覆盖新导入的主路径。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py tools/core/docx_text.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-seventh build_final_thesis_docx legacy parser removal)
+
+- Purpose: 在 live parser-path 已经稳定运行之后，清掉主 builder 中过渡期遗留的旧 inline parser 实现，避免双份 parser 逻辑继续长期共存。
+- Changes:
+  - 删除 `tools/core/build_final_thesis_docx.py` 中旧的 `_parse_md_and_add_legacy(...)` 实现。
+  - 现在 markdown parser 控制流只保留 `tools/core/docx_parser.py` 这一条运行路径。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py tools/core/docx_text.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-eighth build_final_thesis_docx dead-helper cleanup)
+
+- Purpose: 在主要职责已经迁出到专门模块之后，清掉主 builder 中已经完全失去调用面的残留 helper，避免“模块拆出去了但旧实现还挂着”继续增加认知负担。
+- Changes:
+  - 删除 `tools/core/build_final_thesis_docx.py` 中不再被引用的 `_code_block_render_mode(...)`、`_set_cell_shading(...)`、`_set_table_borders_half_pt(...)`。
+  - 保持运行路径不变，仅清理已死代码。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py tools/core/docx_text.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (forty-ninth build_final_thesis_docx unused-import cleanup)
+
+- Purpose: 在 live runtime path 已经稳定切到分层模块之后，清掉主 builder 里已经不再参与运行的 import 依赖，进一步压缩 orchestration 文件噪音。
+- Changes:
+  - 删除 `tools/core/build_final_thesis_docx.py` 中一批已无运行路径的 imports，包括旧 parser 常量/辅助函数、旧 code renderer 依赖、以及若干不再直接参与主 builder 执行的类型/常量引用。
+  - 不改变运行逻辑，仅收紧主文件依赖面。
+- Validation:
+  - `python3 -m py_compile tools/core/build_final_thesis_docx.py tools/core/docx_assets.py tools/core/docx_blocks.py tools/core/docx_codeblocks.py tools/core/docx_formatting.py tools/core/docx_front_matter.py tools/core/docx_markdown_rules.py tools/core/docx_parser.py tools/core/docx_references.py tools/core/docx_template_mode.py tools/core/docx_text.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (phase16 extract non-screenshot asset builder split)
+
+- Purpose: 完成 `Phase 16`，把 `tools/core/extract.py` 剩余最大的非截图 asset builder 主链迁出主文件，让 extractor 真正收口为 orchestrator + pack assembly。
+- Changes:
+  - 新增 `tools/core/extract_assets.py`。
+  - 将 asset schema/id helper、API table builder、database builder、traceability design-table builder、blockchain builder、test-asset builder、code-asset builder 迁入新模块。
+  - 更新 `tools/core/extract.py`，使 live runtime path 通过 `core.extract_assets` 承接这些 builder。
+  - 删除 `tools/core/extract.py` 中对应的旧 inline non-screenshot builder 实现，完成 live handoff。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extract_assets.py tools/core/extract_screenshots.py tools/core/selftest.py tools/cli.py`
+  - `PYTHONPATH=tools python3 - <<'PY' ... import core.extract ...`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (phase17 chapter5 screenshot contract cleanup)
+
+- Purpose: 完成 `Phase 17`，把 Chapter 5 页面截图命名/落盘路径收口为清晰的 contract surface，让 canonical `workspace_filename` / `selection_group` 成为正式路径，并把 fallback 路径显式暴露出来。
+- Changes:
+  - 重写 `tools/core/page_screenshot_assets.py` 为 canonical registry + derived indexes + unified resolver 的结构。
+  - 新增 `resolve_chapter5_workspace_target(...)`，统一返回 `filename`、`workspace_relpath`、`name_source`、`is_fallback`、`warning`。
+  - 更新 `tools/core/extract_screenshots.py`，让 test-screenshot profile 的 `workspace_filename` 通过统一 resolver 派生。
+  - 更新 `tools/core/selftest.py`，为 Chapter 5 staged screenshot 结果增加 contract-level 断言，并禁止 required page screenshots 退回 slug fallback。
+- Validation:
+  - `python3 -m py_compile tools/core/page_screenshot_assets.py tools/core/extract_screenshots.py tools/core/writing.py tools/core/figure_assets.py tools/core/selftest.py tools/cli.py`
+  - `PYTHONPATH=tools python3 - <<'PY' ... from core.page_screenshot_assets import resolve_chapter5_workspace_target ...`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (phase18 extract pack-tail split)
+
+- Purpose: 完成 `Phase 18`，把 `tools/core/extract.py` 剩余的 material-pack section assembly、validation 与 markdown render tail 从主文件中剥离出去，让 extractor 真正收口为 discovery/extraction orchestrator。
+- Changes:
+  - 新增 `tools/core/extract_pack_tail.py`，承接：
+    - section `summary/evidence/assets` 规范化
+    - asset-bucket merge / dedupe
+    - `validation.asset_counts` 统计
+    - material pack validation issue 组装
+    - `material_pack` assembly
+    - `material_pack.md` / `source_inventory.md` / `missing_items.md` rendering
+  - 更新 `tools/core/extract.py`，使 `run_extract(...)` 通过新模块完成 pack-tail 组装与 markdown 输出，同时保持现有 `material_pack.json` 顶层合同和 section key 集合不变。
+  - 更新 `tools/core/selftest.py`，为 fixture 增加以下 contract-level 断言：
+    - `docs/materials/material_pack.md` 仍会生成
+    - `docs/materials/source_inventory.md` 仍会生成
+    - `docs/materials/missing_items.md` 仍会生成
+    - fixture `material_pack["sections"]` 仍保持 `MATERIAL_SECTION_ORDER`
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extract_pack_tail.py tools/core/selftest.py tools/core/writing.py tools/core/scaffold.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase20 screenshot profile extraction)
+
+- Purpose: 把 `extract_screenshots.py` 里剩余的 Chapter 5 test-screenshot profile 知识抽成显式数据层，同时保持现有 `workspace_filename`、`selection_group`、Chapter 5 输出文件名与下游 staged screenshot contract 不变。
+- Changes:
+  - 新增 `tools/core/extract_screenshot_profiles.py`。
+  - 将以下内容迁入新模块：
+    - canonical health-record screenshot profile data
+    - legacy health-record compatibility rules
+    - legacy traceability compatibility rules
+    - canonical/legacy screenshot profile lookup helpers
+  - 更新 `tools/core/extract_screenshots.py`，让 `test_screenshot_profile(...)` 只保留：
+    - base default profile
+    - canonical/legacy profile merge
+    - `resolve_chapter5_workspace_target(...)` 调用
+    - 最终 `workspace_filename` 产出
+  - 保持 `tools/core/page_screenshot_assets.py` 继续作为 canonical Chapter 5 filename/section resolver，不调整现有输出文件名或 fallback 语义。
+- Validation:
+  - `python3 -m py_compile tools/core/extract_screenshots.py tools/core/extract_screenshot_profiles.py tools/core/page_screenshot_assets.py tools/core/writing.py tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase21 writing traceability de-bias)
+
+- Purpose: 完成 Phase 21，继续收紧 `writing.py` 中剩余的 generic-default traceability 偏置，同时保持显式 `traceability` domain 项目的专用行为。
+- Changes:
+  - 更新 `tools/core/writing.py`，收紧 `CHAPTER_THEME_MAP` 中默认预载的 `audit` 主题范围，避免 generic-default 章节过早带入审计/溯源语气。
+  - 更新 generic audit query 路径，使非 traceability 项目落到更中性的 accountability/audit 查询表达，而不是继续沿旧 traceability 审计表述延伸。
+  - 更新 `Section 1.1` 的 traceability-domain 专用提示词，使其仍只对 `traceability` 项目生效，但措辞更明确指向产品追溯协同模型而不是沿用更宽泛的旧残留表述。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/writing_packets.py tools/core/writing_diagnostics.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase22 planning recut for extract core boundary cleanup)
+
+- Purpose: 把之前散落在 `findings.md` 里的“下一步维护项”正式收拢成一个明确的下一阶段，而不是继续靠 freeform 风险列表指导后续开发。
+- Changes:
+  - 更新 `task_plan.md`，新增 `Phase 22: Extract Core Boundary Cleanup` 并将其设为当前活动阶段。
+  - 更新 `progress.md` 与 `findings.md`，明确 Phase 22 的目标是：
+    - 继续收紧 `tools/core/extract.py`
+    - 只抽 discovery / doc parsing / synthesis helper 簇
+    - 保持 `extract.py` 作为稳定 orchestrator/export surface
+    - 不在这一阶段扩大到 domain data 重组或外部合同变化
+- Validation:
+  - planning-only recut; no code-path change performed in this step
+
+## 2026-05-04 (phase22 extract discovery helper split)
+
+- Purpose: 开始落地 Phase 22，把 `tools/core/extract.py` 中剩余的 discovery / doc parsing / synthesis helper 簇抽到独立模块，同时保持 `extract.py` 作为稳定 orchestrator/export surface。
+- Changes:
+  - 新增 `tools/core/extract_discovery.py`。
+  - 将以下 helper 簇迁入新模块：
+    - path/doc discovery helpers
+    - markdown line/section/list/table parsing helpers
+    - interface/database/chaincode doc parsing helpers
+    - summary/evidence text shaping helpers
+  - 更新 `tools/core/extract.py`，通过本地 alias 回接这些 helper，尽量缩小调用点差异。
+  - 保留 `_make_asset(...)`、repo-source extraction helpers 和 `run_extract(...)` 在主文件中，不在本批扩大到 data/contract 重组。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extract_discovery.py tools/core/extract_sources.py tools/core/extract_summaries.py tools/core/extract_assets.py tools/core/extract_pack_tail.py tools/core/extract_screenshots.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase22 extract source-scan helper split)
+
+- Purpose: 继续沿 Phase 22 的低风险边界推进，把 `extract.py` 中与 repo/source 扫描直接相关的一簇 helper 再抽到单独模块中，同时保持 `run_extract(...)` 与输出合同不变。
+- Changes:
+  - 新增 `tools/core/extract_sources.py`。
+  - 将以下 helper 迁入新模块：
+    - document text loading
+    - frontend page scanning
+    - backend API scanning
+    - SQL table scanning
+    - Solidity contract scanning
+    - Fabric chaincode scanning
+  - 更新 `tools/core/extract.py`，通过本地 alias 回接这些 helper，继续保留主文件中的 orchestration、role/domain synthesis、summary assembly、section assembly 与最终写出逻辑。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extract_discovery.py tools/core/extract_sources.py tools/core/extract_summaries.py tools/core/extract_assets.py tools/core/extract_pack_tail.py tools/core/extract_screenshots.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase22 extract summary-synthesis helper split)
+
+- Purpose: 继续沿 Phase 22 的低风险边界推进，把 `extract.py` 中剩余的 role/flow/deployment/demo summary synthesis 簇抽到独立模块中，同时保持 `run_extract(...)` 与当前输出合同稳定。
+- Changes:
+  - 新增 `tools/core/extract_summaries.py`。
+  - 将以下 helper 迁入新模块：
+    - role extraction / normalization
+    - role-matrix row synthesis
+    - business-flow summary/evidence synthesis
+    - deployment/runtime summary/evidence synthesis
+    - demo/test evidence summary synthesis
+  - 更新 `tools/core/extract.py`，通过本地 alias 回接这些 helper，并删除主文件中的旧 inline summary-synthesis 实现。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extract_discovery.py tools/core/extract_sources.py tools/core/extract_summaries.py tools/core/extract_assets.py tools/core/extract_pack_tail.py tools/core/extract_screenshots.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (post-phase24 extract top-level pipeline three-layer split)
+
+- Purpose: 继续把 `extract.py` 从仍承载完整 `run_extract(...)` 顶层 pipeline 的大文件收成更薄的 orchestrator，同时保持 material-pack JSON/MD 合同稳定。
+- Changes:
+  - 新增 `tools/core/extraction/section_inputs.py`。
+  - 将 `run_extract(...)` 中的 section-summary / evidence-input synthesis 迁入新模块，包括：
+    - document/source path resolution
+    - document text loading / prioritized doc selection
+    - frontend/backend/database/blockchain extraction inputs
+    - role / flow / deployment / demo synthesis inputs
+    - objective / architecture / roles / database / blockchain summaries
+    - domain-key / normalized-role shaping
+  - 新增 `tools/core/extraction/asset_pipeline.py`。
+  - 将 `run_extract(...)` 中的 asset-family gathering orchestration 迁入新模块，包括：
+    - visual assets
+    - derived diagrams
+    - technology / role / API / database / blockchain assets
+    - traceability-only Chapter 4 design assets
+    - test assets
+    - code assets
+    - extracted code assets from code-evidence pack
+  - 新增 `tools/core/extraction/pack_emission.py`。
+  - 将 `run_extract(...)` 中的 final section assembly / material-pack emission 迁入新模块，包括：
+    - final section dict shaping
+    - material-pack metadata assembly
+    - `material_pack.json`
+    - `material_pack.md`
+    - `source_inventory.md`
+    - `missing_items.md`
+  - 更新 `tools/core/extract.py`，使 `run_extract(...)` 仅保留三层 orchestration 壳，并删除已被 `core.extraction.assets` 覆盖的死 local `_make_asset(...)` 定义。
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extraction/section_inputs.py tools/core/extraction/asset_pipeline.py tools/core/extraction/pack_emission.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (post-phase24 writing citation-orchestrator facade cleanup)
+
+- Purpose: 继续收齐 `writing.py` 的 command-facing façade pattern，但只做最小必要的一步，不再扩大到新的大块迁出。
+- Changes:
+  - 新增 `tools/core/authoring/citation_orchestrator.py`。
+  - 将 `run_normalize_citations(...)` 的顶层 orchestration 迁入新模块，包括：
+    - workspace context loading
+    - writing path resolution
+    - registry loading
+    - citation normalization dispatch
+    - output path return shaping
+  - 更新 `tools/core/writing.py`，使 `run_normalize_citations(...)` 变成薄 wrapper，并与其余 `run_*` authoring façade 形态保持一致。
+- Validation:
+  - `python3 -m py_compile tools/core/writing.py tools/core/authoring/citation_orchestrator.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-05 (post-phase24 blueprint naming cleanup and extraction spec dedup)
+
+- Purpose: 继续做低风险整理，不再扩大 workflow code 的主流程拆分，而是收齐 blueprint 文档口径，并减少 extraction 子模块之间的共享常量漂移风险。
+- Changes:
+  - 更新 `docs/repo_orientation/05-structure-reorganization-blueprint.md`，将仍停留在过渡期的目标命名统一到当前 live package reality：
+    - `core.extract.*` -> `core.extraction.*`
+    - `core.writing.*` -> `core.authoring.*`
+    - `core.document_format.*` -> `core.docformat.*`
+  - 扩展 `tools/core/extraction/specs.py`，把以下 extraction-side 共享常量/spec 收回到统一 spec 层：
+    - non-test artifact doc keywords
+    - strong/weak test-doc scoring markers
+    - database field-table priority
+    - traceability module mapping specs
+    - traceability security specs
+    - shared role-domain orders / image extension constants
+  - 更新 `tools/core/extraction/discovery.py`、`tools/core/extraction/assets.py` 与 `tools/core/extraction/screenshots.py`，改为从 `core.extraction.specs` 读取这些共享常量，删除重复本地定义。
+- Validation:
+  - `python3 -m py_compile tools/core/extraction/specs.py tools/core/extraction/discovery.py tools/core/extraction/assets.py tools/core/extraction/screenshots.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-04 (phase12-batch1 figure-assets payload module split)
+
+- Purpose: 正式切入 `Phase 12`，先从 `figure_assets.py` 里边界最清楚、风险最低的 payload generation 层下手，把 use-case / architecture payload 组装从主文件中剥离出去。
+- Changes:
+  - 新增 `tools/core/figure_assets_payloads.py`。
+  - 将 use-case payload builders、architecture payload builders、domain-key inference、以及它们的轻量辅助函数迁入新模块。
+  - 更新 `tools/core/figure_assets.py`，改为调用已拆出的 payload builders。
+  - 修正第一轮接线问题：在 `_build_specs(...)` 中向新签名显式传入 `project_profile`。
+- Validation:
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_payloads.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (phase12-batch2 figure-assets pillow renderer split)
+
+- Purpose: 继续沿“整组职责簇”推进 `figure_assets.py` 的 Phase 12 清理，这一轮锁定 Pillow drawing/rendering 层，把底层绘图原语与 use-case / architecture 的 PNG 生成从主文件中剥离出去。
+- Changes:
+  - 新增 `tools/core/figure_assets_pillow.py`。
+  - 将 font loading、text layout、node/arrow drawing、use-case PNG 渲染、architecture PNG 渲染等 Pillow 相关逻辑迁入新模块。
+  - 更新 `tools/core/figure_assets.py`，改为调用已拆出的 Pillow rendering helpers。
+- Validation:
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_payloads.py tools/core/figure_assets_pillow.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+
+## 2026-05-04 (phase12-batch3 figure-assets specs module split)
+
+- Purpose: 继续沿“整组职责簇”推进 `figure_assets.py` 的 Phase 12 清理，这一轮锁定 pure spec/config 层，把 figure spec 组装与 render option normalization 从主文件中剥离出去。
+- Changes:
+  - 新增 `tools/core/figure_assets_specs.py`。
+  - 将 configured static/ER/PlantUML spec builders、DBDIA render-option normalization、spec merge helpers 等迁入新模块。
+  - 更新 `tools/core/figure_assets.py`，改为调用已拆出的 spec/config helpers。
+  - 修正接线问题：在 `_build_specs(...)` 中向新 config-builder 签名显式传入 `FigureSpec`。
+  - 删除 `tools/core/figure_assets.py` 中对应的旧 inline spec/config 实现，完成 live handoff 到 `figure_assets_specs.py`。
+- Validation:
+  - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_payloads.py tools/core/figure_assets_pillow.py tools/core/figure_assets_specs.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`

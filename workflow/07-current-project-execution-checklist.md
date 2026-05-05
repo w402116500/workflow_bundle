@@ -16,6 +16,7 @@
    - 如输出 `workflow_signature_status: drifted`：`python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
    - 如未设置当前活动工作区：`python3 workflow_bundle/tools/cli.py set-active-workspace --config <workspace.json>`
    - 如需检查并发状态：`python3 workflow_bundle/tools/cli.py lock-status --config <workspace.json>`
+   - `selftest` 已不再作为活动指针副作用来源；若当前 active workspace 异常指向 `/tmp/workflow_bundle_selftest_*`，应视为旧状态或人工误设，而不是当前正式行为
 1. 检查工作区
    - `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`
    - `bash workflow_bundle/workflow/scripts/check_workspace.sh`
