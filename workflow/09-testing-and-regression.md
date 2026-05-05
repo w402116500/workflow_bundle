@@ -13,6 +13,7 @@
 - 默认 `selftest` 只运行 bundle 自带 fixture 的冷启动回归
 - 传入 `--workspace-config` 后，会在 fixture 回归之后追加真实 workspace 的 Linux 发布回归
 - 默认输出目录是系统临时目录；如需指定位置，可传 `--out-root <path>`
+- `selftest` 现在在隔离的 `WORKFLOW_ACTIVE_WORKSPACE_POINTER` 下运行，不再污染全局 active workspace 指针
 
 ## 2. 覆盖范围
 
@@ -38,6 +39,8 @@
 - Chapter 5 brief/packet 中仍保留“代码截图内嵌、不得单列关键代码截图小节、不编号不写图题注”的规则
 - Chapter 6 brief/packet 中仍保留“测试证据优先、真实测试表优先”的规则
 - 目标章节的 `packet_outline_status` 仍为 `current`
+- fixture `material_pack["sections"]` 仍保持 `MATERIAL_SECTION_ORDER`
+- `docs/materials/material_pack.md`、`docs/materials/source_inventory.md`、`docs/materials/missing_items.md` 仍会生成
 
 ### 2.2 真实 workspace 发布回归
 
@@ -75,7 +78,7 @@
 - 若某个内置图号在 `ai_figure_specs` 中声明了 `override_builtin=true`，但对应本地 PNG 尚未准备完成，`release-preflight` 必须直接失败，而不是静默回退到旧图
 - 当覆盖图已经准备完成时，后续 `prepare-figures` 必须保留 `figure_map` 中的 AI 条目，而不是重新覆盖为内置渲染结果
 - 抽查 AI PNG 时，图内不应出现图号、图题、章节标题、页眉页脚、`Fig.` / `Figure`、边缘竖排标签或其他非图主体装饰文字
-- 若某张图因为额度不足或质量不合格改回确定性生成，应验证该图号在 `figure_map` 中已切回 `renderer=mermaid`、`graphviz-dot`、`dbdia-er` 或其他非 `ai-image` 渲染器，同时其他 AI 图号保持不变
+- 若某张图因为额度不足或质量不合格改回确定性生成，应验证该图号在 `figure_map` 中已切回 `renderer=graphviz-dot`、`dbdia-er`、`plantuml`、`pillow-architecture`、`use_case` 或其他非 `ai-image` 渲染器，同时其他 AI 图号保持不变
 
 ### 2.4 确定性图件与 E-R 回归
 
@@ -96,8 +99,9 @@
 - 对显式声明为 `graphviz-dot` 或 `dbdia-er` 的图号，`figure_map.<fig>.renderer` 必须回写为对应渲染器
 - 对已启用的 `er_figure_specs.<fig>`，对应的 `docs/images/generated_src/<stem>.dbdia/.dot/.svg` 必须存在
 - 删除某个确定性图号的旧 `figure_map` 条目后，`check-workspace` 仍应能基于当前 spec 解析最终图路径，而不是误报 `no mapped figure asset is present`
-- 发布链不能把显式声明的确定性图件静默回退为 Mermaid 或手绘 fallback 结果
+- 发布链不能把显式声明的确定性图件静默回退为其他旧输入链路或手绘 fallback 结果
 - 若本轮仅整理 E-R 正式链路，`selftest` 不应再因为未执行与本轮无关的旧样例准备步骤而失败
+- 若项目文档中仍存在 Mermaid fence，`check-workspace` 应给出 Mermaid 已停用的迁移 warning，而不是继续把 Mermaid 作为正式图件输入消费
 
 ### 2.5 WSL -> Windows Word 终排桥接回归
 
