@@ -9,7 +9,7 @@
   - `python3 workflow_bundle/tools/cli.py resume --config <workspace.json>`
   - 若输出 `workflow_signature_status: drifted`：`python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
   - 如需刷新 handoff：`python3 workflow_bundle/tools/cli.py refresh-handoff --config <workspace.json>`
-  - 如需先把教程图/样图抽成结构化规范（推荐用于用例图/架构图/流程图/功能结构图；ER 图继续走 `dbdia-er`）：`python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace.json>`
+  - 如需先把教程图/样图抽成结构化规范（推荐用于用例图/架构图/功能结构图；ER 图继续走 `dbdia-er`）：`python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace.json>`
   - 如需先准备 AI 插图：`python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json>`
   - 如需显式生成本地 `dbdia` E-R 图：先在 workspace config 中补 `er_figure_specs`，再执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
   - 进入发布链路：`python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>` -> `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>` -> `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
@@ -44,6 +44,7 @@
 - 工作流回归
   - `python3 workflow_bundle/tools/cli.py selftest`
   - `bash workflow_bundle/workflow/scripts/selftest.sh`
+  - `selftest` 现在在隔离的 active-workspace 指针下运行，不再把全局 `workflow/configs/active_workspace.json` 留在 `/tmp` fixture workspace
 - 构建发布稿
   - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
   - `bash workflow_bundle/workflow/scripts/build_release.sh`
@@ -76,7 +77,7 @@
 - `python3 workflow_bundle/tools/cli.py start-chapter --config <workspace.json> --chapter <chapter-file>`
 - `python3 workflow_bundle/tools/cli.py finalize-chapter --config <workspace.json> --chapter <chapter-file>`
 - `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace.json> [--guide <guide-name>] [--force] [--dry-run]`
-  - 推荐优先用于 `use_case`、`architecture`、`flowchart`、`function_structure`；`ER` 图通常继续走本地 `dbdia-er`
+  - 推荐优先用于 `use_case`、`architecture`、`function_structure`；`ER` 图通常继续走本地 `dbdia-er`
 - `python3 workflow_bundle/tools/cli.py normalize-citations --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json> [--fig <图号>] [--force] [--dry-run]`
 - `python3 workflow_bundle/tools/cli.py check-workspace --config <workspace.json>`
@@ -93,6 +94,7 @@
 - `python3 workflow_bundle/tools/cli.py verify <workspace.json|docx-path>`
 - `python3 tools/cli.py example generate-diagrams --example health_record`
 - `python3 tools/cli.py example generate-skeleton --example health_record`
+  - 上述 example 命令仅在带 `tools/examples/health_record/` 的完整 checkout 中可运行；当前公共 bundle checkout 默认会返回 example assets unavailable
 
 ## 章节执行说明
 
@@ -120,5 +122,7 @@
 - `build_release.sh`、`verify_release.sh`、`check_workspace.sh`、`selftest.sh` 仍可继续使用，但它们现在都是 CLI 官方入口的兼容包装层。
 - `figure_map` 是输出登记表；如需显式启用本地 E-R 图，使用 `er_figure_specs` 而不是手工长期编辑 `figure_map`
 - `dbdia-er` 依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次干净运行需要本机可用 `java/javac` 与 `node/npm`
+- Mermaid 文档输入已停用；`prepare-figures` 不再消费项目文档中的 Mermaid fence。旧工作区中的 Mermaid fence 只会触发迁移 warning，不再参与出图。
 - `document_format` 是当前 workspace 的正式版式入口；如需学校模板式排版或文字代码块导出，应在 workspace config 中声明，而不是手工改 DOCX
 - `postprocess --config` 在 WSL 下会自动桥接宿主 Windows PowerShell / Word，并对正文引用上标做最终审计；如果桥接或审计失败，应先修 workflow 再重新发布
+- `extract.py`、`writing.py`、`figure_assets.py`、`document_format.py` 与 `build_final_thesis_docx.py` 现在都只是稳定 orchestrator/façade surfaces；更细的 builder/render/parser 逻辑已经拆到各自的子模块

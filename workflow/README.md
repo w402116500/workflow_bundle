@@ -79,7 +79,8 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - AI PNG 准备完成后，仍需再执行一次 `prepare-figures`，由它统一解析确定性图件与 AI override，并回写最终 `figure_map`
 - AI 图号允许按单图回退：如果某张图遇到额度不足、结果质量不稳定或不适合 AI 生成，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures`，让 `figure_map` 对该图号回到确定性生成资源
 - `prepare-figures` 会从项目原始文档和当前第 5 章结构中生成项目专属图资源，写入 `docs/images/generated/`，并作为唯一正式出口回写 `workspace.json.figure_map`
-- `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重新请求 Mermaid 渲染
+- `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重复走确定性渲染
+- `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重复走确定性渲染
 - `prepare-figures` 额外支持 `static_figure_specs`：可按图号显式声明某张图直接采用 workspace 内已验收的 PNG/JPG，而不是继续使用内置自动生成图
 - `static_figure_specs` 的正式输入是 workspace config；启用后工作流会把源图同步到 `docs/images/generated/` 并以 `renderer=static-image` 回写 `figure_map`
 - `VERSION` 是当前 bundle 的正式版本单一真源；`python3 workflow_bundle/tools/cli.py version` 可查询版本号、建议 tag、tag 是否已存在、当前 commit 和 dirty 状态
@@ -90,7 +91,7 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `er_figure_specs.<fig>.render_options` 可按单图微调 `dbdia-er` 布局，例如把过宽的图切到 `rankdir=TB`
 - `er_figure_specs` 的正式输入是 workspace config；`figure_map` 仍然只是输出登记表。启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 额外写出 `.dbdia/.dot/.svg` 侧车文件，便于复核与回归
 - `dbdia-er` 使用 bundle 内 vendored `dbdia + Graphviz WASM` 运行时，首次干净运行需要本机可用 `java/javac` 与 `node/npm`，但不依赖系统 Graphviz `dot`
-- `document_format` 用于声明当前 workspace 的文档版式 profile 与代码块导出方式；当前支持 `legacy` / `cuit-undergrad-zh`，以及 `document_format.code_blocks.render_mode=image|text`
+- `document_format` 用于声明当前 workspace 的文档版式 profile 与代码块导出方式；当前共享 profile 数据源为 `workflow/configs/document-format-profiles.json`，并可从 `workflow/configs/document-format-profiles/*.json` 继续合并 school/profile packs；默认支持 `legacy` / `cuit-undergrad-zh`，并支持 `document_format.code_blocks.render_mode=image|text`
 - `document_format.template_docx` 可把现成学校/机构 DOCX 作为 donor 母版使用；当前正式模式会保留母版中第一个正文主标题之前的前缀内容，再用 workspace 正文重建后续章节
 - `document_format.template_body_style_source=workflow` 可在保留 donor 前缀骨架的同时，让摘要到参考文献继续套用工作流 profile 的段落行距、首行缩进、标题和题注样式
 - `postprocess --config` 会在 WSL 下自动桥接宿主 Windows PowerShell / Word 完成终排，并强制校验正文 `REF ref_<n>` 交叉引用是否仍保持上标
@@ -129,6 +130,7 @@ Linux 下也可以显式使用：
 - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>` 会自动执行 `release-preflight`、刷新 `figure_map`、构建 DOCX 并写出 build summary
 - `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>` 会自动执行 `release-preflight`、刷新配图、重建 DOCX，并校验引用锚点、目录域、页脚页码域、`w:updateFields` 与代码截图段落格式，再写出 release summary
 - `python3 workflow_bundle/tools/cli.py selftest` 会先跑 bundle 内 `workflow/fixtures/fabric_trace_demo/` 的冷启动回归；如传入 `--workspace-config`，再追加真实 workspace 发布回归
+- `selftest` 现在在隔离的 active-workspace 指针下运行，不再把全局 `workflow/configs/active_workspace.json` 指到 `/tmp/workflow_bundle_selftest_*` fixture workspace
 - `bash workflow_bundle/workflow/scripts/check_workspace.sh <workspace.json>` 现在会同时检查 `chapter_queue.json` 中的 `packet_outline_status`，并列出 `stale / legacy / missing` 的阻塞项
 - `bash workflow_bundle/workflow/scripts/check_workspace.sh <workspace.json>` 现在还会显示 `workflow_signature_status`、`lock_status` 和 orchestration skills
 - `bash workflow_bundle/workflow/scripts/build_release.sh <workspace.json>` 与 `bash workflow_bundle/workflow/scripts/verify_release.sh <workspace.json>` 现在只是上述 CLI 发布命令的薄封装
@@ -195,3 +197,6 @@ Linux 下也可以显式使用：
 - 先确认当前版本：`python3 workflow_bundle/tools/cli.py version`
 - 仅验证 bundle 自包含冷启动链：`python3 workflow_bundle/tools/cli.py selftest`
 - 同时验证 bundle 与真实 workspace 发布链：`python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
+- `tools/core/build_final_thesis_docx.py`、`tools/core/document_format.py`、`tools/core/writing.py`、`tools/core/extract.py` 与 `tools/core/figure_assets.py` 现在都应被理解为稳定 orchestrator / façade surfaces；更细的实现边界已经拆到对应子模块，而不是继续把主文件视为唯一实现所有者。
+- `figure_assets` 与 `docx` 子系统的 live implementation 已分别迁入 `tools/core/figures/` 与 `tools/core/docx/`；原平铺文件保留为 compatibility shims。
+- `runtime_state.py` 也已完成多轮 cluster split；其 live helper 簇现在主要位于 `tools/core/runtime/`，主文件保留稳定 façade/orchestrator surface。

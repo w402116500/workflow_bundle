@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from core.project_common import CHAIN_LABELS, build_workspace_config, make_relative, read_text_safe, slugify_name, write_json, write_text
+from core.shared.project_common import CHAIN_LABELS, build_workspace_config, make_relative, read_text_safe, slugify_name, write_json, write_text
 from core.runtime_state import append_workspace_execution_log, refresh_workspace_handoff, set_active_workspace, sync_workspace_workflow_assets
 
 

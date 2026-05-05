@@ -9,16 +9,16 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from core.build_final_thesis_docx import main as build_main, resolve_output_docx_path
-from core.ai_image_generation import run_prepare_ai_figures
-from core.bundle_version import bundle_version_info, bundle_version_line
-from core.code_evidence import run_extract_code
+from core.docx.build import main as build_main, resolve_output_docx_path
+from core.figures.ai_image_generation import run_prepare_ai_figures
+from core.shared.bundle_version import bundle_version_info, bundle_version_line
+from core.extraction.code_evidence import run_extract_code
 from core.extract import run_extract
-from core.figure_assets import run_prepare_figures
+from core.figures.orchestrator import run_prepare_figures
 from core.intake import run_intake
-from core.postprocess_paths import resolve_postprocess_paths
-from core.reference_guides import run_prepare_reference_guides
-from core.release_summary import run_write_build_summary, run_write_finalization_summary, run_write_release_summary
+from core.runtime.postprocess_paths import resolve_postprocess_paths
+from core.figures.reference_guides import run_prepare_reference_guides
+from core.runtime.release_summary import run_write_build_summary, run_write_finalization_summary, run_write_release_summary
 from core.runtime_state import (
     ACTIVE_WORKSPACE_POINTER_PATH,
     WorkspaceMutationBlockedError,
@@ -37,7 +37,7 @@ from core.runtime_state import (
 )
 from core.scaffold import run_scaffold
 from core.selftest import run_selftest
-from core.verify_citation_links import verify_citation_links
+from core.validation.citation_links import verify_citation_links
 from core.workspace_checks import run_workspace_check
 from core.writing import (
     run_finalize_chapter,
@@ -99,12 +99,24 @@ def _example_base_dir() -> Path:
     raise FileNotFoundError("bundled example assets are unavailable in this checkout")
 
 
+def _example_unavailable_message(example: str) -> str:
+    return (
+        f"example assets for `{example}` are unavailable in this checkout. "
+        "The public workflow_bundle repository excludes `tools/examples/health_record/`, "
+        "so `example generate-diagrams` and `example generate-skeleton` are not runnable here."
+    )
+
+
 def _run_example(example: str, command: str) -> int:
     if example != "health_record":
         print(f"unsupported example: {example}", file=sys.stderr)
         return 2
 
-    base_dir = _example_base_dir()
+    try:
+        base_dir = _example_base_dir()
+    except FileNotFoundError:
+        print(_example_unavailable_message(example), file=sys.stderr)
+        return 1
 
     if command == "generate-diagrams":
         sys.path.insert(0, str(base_dir.parent.parent))

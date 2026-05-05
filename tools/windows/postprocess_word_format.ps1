@@ -29,52 +29,40 @@ $referenceFieldErrorMarkers = @(
     "Error! Reference source not found",
     "Error! Bookmark not defined"
 )
+$documentFormatProfilesPath = Join-Path (Split-Path -Parent $PSScriptRoot) "..\workflow\configs\document-format-profiles.json"
+$documentFormatProfilePacksDir = Join-Path (Split-Path -Parent $PSScriptRoot) "..\workflow\configs\document-format-profiles"
+$defaultDocumentFormatProfile = "legacy"
 
 function Get-DefaultDocumentFormats {
-    @{
-        "legacy" = @{
-            profile = "legacy"
-            body = @{
-                font_cn = "SimSun"
-                font_en = "Times New Roman"
-                line_spacing_pt = 23.0
-            }
-            captions = @{
-                figure = @{
-                    line_spacing_pt = 23.0
-                }
-            }
-            header_footer = @{
-                enabled = $false
-                header_text = ""
-                header_font_cn = "SimSun"
-                header_font_en = "Times New Roman"
-                header_size_pt = 10.5
-                footer_size_pt = 10.5
-            }
-        }
-        "cuit-undergrad-zh" = @{
-            profile = "cuit-undergrad-zh"
-            body = @{
-                font_cn = "SimSun"
-                font_en = "Times New Roman"
-                line_spacing_pt = 20.0
-            }
-            captions = @{
-                figure = @{
-                    line_spacing_pt = 20.0
-                }
-            }
-            header_footer = @{
-                enabled = $true
-                header_text = "成都信息工程大学学士学位论文"
-                header_font_cn = "SimSun"
-                header_font_en = "Times New Roman"
-                header_size_pt = 10.5
-                footer_size_pt = 10.5
+    if (-not (Test-Path -LiteralPath $documentFormatProfilesPath)) {
+        throw "document format profiles file not found: $documentFormatProfilesPath"
+    }
+    $profiles = Convert-JsonObjectToHashtable -InputObject (Get-Content -LiteralPath $documentFormatProfilesPath -Encoding UTF8 -Raw | ConvertFrom-Json)
+    if (Test-Path -LiteralPath $documentFormatProfilePacksDir) {
+        foreach ($pack in Get-ChildItem -LiteralPath $documentFormatProfilePacksDir -Filter *.json | Sort-Object Name) {
+            $payload = Convert-JsonObjectToHashtable -InputObject (Get-Content -LiteralPath $pack.FullName -Encoding UTF8 -Raw | ConvertFrom-Json)
+            foreach ($key in $payload.Keys) {
+                $profiles[$key] = $payload[$key]
             }
         }
     }
+    return $profiles
+}
+
+function Get-ResolvedDocumentFormatProfileName {
+    param(
+        [hashtable]$RawDocumentFormat,
+        [hashtable]$Profiles
+    )
+
+    $profileName = $defaultDocumentFormatProfile
+    if ($RawDocumentFormat.ContainsKey("profile") -and $RawDocumentFormat.profile) {
+        $profileName = [string]$RawDocumentFormat.profile
+    }
+    if (-not $Profiles.ContainsKey($profileName)) {
+        $profileName = $defaultDocumentFormatProfile
+    }
+    return $profileName
 }
 
 function Merge-Hashtable {
@@ -142,13 +130,7 @@ function Resolve-DocumentFormat {
         }
     }
 
-    $profileName = "legacy"
-    if ($rawDocumentFormat.ContainsKey("profile") -and $rawDocumentFormat.profile) {
-        $profileName = [string]$rawDocumentFormat.profile
-    }
-    if (-not $profiles.ContainsKey($profileName)) {
-        $profileName = "legacy"
-    }
+    $profileName = Get-ResolvedDocumentFormatProfileName -RawDocumentFormat $rawDocumentFormat -Profiles $profiles
 
     $base = [hashtable]$profiles[$profileName]
     $override = @{}
@@ -402,6 +384,75 @@ function Update-FigureLog {
     [System.IO.File]::WriteAllText($OutputCsv, $csvText, $utf8NoBom)
 }
 
+function Open-WordApplication {
+    $word = New-Object -ComObject Word.Application
+    $word.Visible = $false
+    $word.DisplayAlerts = 0
+    return $word
+}
+
+function Open-WordDocument {
+    param($WordApp, [string]$Path)
+    $doc = $WordApp.Documents.Open($Path)
+    if ($null -eq $doc) {
+        try { $doc = $WordApp.ActiveDocument } catch {}
+    }
+    if ($null -eq $doc) {
+        throw "Word failed to open document: $Path"
+    }
+    return $doc
+}
+
+function Ensure-TocPlaceholder {
+    param($Doc)
+    $tocPlaceholder = '（请在 Word 中插入“目录”，并更新域以生成目录。）'
+    $tocParagraph = Find-ParagraphByText -Doc $Doc -Text $tocPlaceholder
+    if ($null -ne $tocParagraph) {
+        Insert-TocAtParagraph -Doc $Doc -Paragraph $tocParagraph
+    }
+}
+
+function Update-DocumentFields {
+    param($Doc)
+    try { $Doc.Fields.Update() | Out-Null } catch {}
+}
+
+function Update-DocumentToc {
+    param($Doc)
+    try {
+        foreach ($toc in $Doc.TablesOfContents) {
+            try { $toc.Update() | Out-Null } catch {}
+        }
+    } catch {}
+}
+
+function Save-DocumentWithAudit {
+    param($Doc, [hashtable]$DocumentFormat, [string]$Figlog, [string]$FigureLogOut)
+
+    Set-StylesBlack -Doc $Doc
+    Set-HyperlinksBlack -Doc $Doc
+    Format-InlineShapes -Doc $Doc -DocumentFormat $DocumentFormat
+    Apply-HeaderFooter -Doc $Doc -DocumentFormat $DocumentFormat
+    Update-DocumentFields -Doc $Doc
+    Update-DocumentToc -Doc $Doc
+    Restore-ReferenceFieldSuperscripts -Doc $Doc
+
+    if ($Figlog -and $FigureLogOut) {
+        Update-FigureLog -Doc $Doc -InputCsv $Figlog -OutputCsv $FigureLogOut
+    }
+
+    $citationFailures = @(Test-ReferenceFieldSuperscripts -Doc $Doc)
+    if ($citationFailures.Count -gt 0) {
+        $sampleFailures = @($citationFailures | Select-Object -First 10)
+        throw ("citation superscript audit failed: " + ($sampleFailures -join ", "))
+    }
+
+    if ($null -eq $Doc) {
+        throw "Word document handle lost before save."
+    }
+    $Doc.Save()
+}
+
 $documentFormat = Resolve-DocumentFormat -ConfigPath $Config
 $inputPath = (Resolve-Path -LiteralPath $InputDocx).Path
 $outputDir = Split-Path -Parent $OutputDocx
@@ -415,58 +466,14 @@ Copy-Item -LiteralPath $inputPath -Destination $workingDocx -Force
 $outputPath = $workingDocx
 $workingFigureLogOut = if ($FiglogOut) { Join-Path $workingDir "figure_insert_log_final.csv" } else { "" }
 
-$word = New-Object -ComObject Word.Application
-$word.Visible = $false
-$word.DisplayAlerts = 0
+$word = Open-WordApplication
 $doc = $null
 
 try {
     Set-NoCompressImages -App $word
-    $doc = $word.Documents.Open($outputPath)
-    if ($null -eq $doc) {
-        try { $doc = $word.ActiveDocument } catch {}
-    }
-    if ($null -eq $doc) {
-        throw "Word failed to open document: $outputPath"
-    }
-
-    $tocPlaceholder = '（请在 Word 中插入“目录”，并更新域以生成目录。）'
-    $tocParagraph = Find-ParagraphByText -Doc $doc -Text $tocPlaceholder
-    if ($null -ne $tocParagraph) {
-        Insert-TocAtParagraph -Doc $doc -Paragraph $tocParagraph
-    }
-
-    Set-StylesBlack -Doc $doc
-    Set-HyperlinksBlack -Doc $doc
-    Format-InlineShapes -Doc $doc -DocumentFormat $documentFormat
-    Apply-HeaderFooter -Doc $doc -DocumentFormat $documentFormat
-
-    try { $doc.Fields.Update() | Out-Null } catch {}
-    try {
-        foreach ($toc in $doc.TablesOfContents) {
-            try { $toc.Update() | Out-Null } catch {}
-        }
-    } catch {}
-
-    Restore-ReferenceFieldSuperscripts -Doc $doc
-
-    if ($Figlog -and $FiglogOut) {
-        Update-FigureLog -Doc $doc -InputCsv $Figlog -OutputCsv $workingFigureLogOut
-    }
-
-    $citationFailures = @(Test-ReferenceFieldSuperscripts -Doc $doc)
-    if ($citationFailures.Count -gt 0) {
-        $sampleFailures = @($citationFailures | Select-Object -First 10)
-        throw ("citation superscript audit failed: " + ($sampleFailures -join ", "))
-    }
-
-    if ($null -eq $doc) {
-        try { $doc = $word.ActiveDocument } catch {}
-    }
-    if ($null -eq $doc) {
-        throw "Word document handle lost before save: $outputPath"
-    }
-    $doc.Save()
+    $doc = Open-WordDocument -WordApp $word -Path $outputPath
+    Ensure-TocPlaceholder -Doc $doc
+    Save-DocumentWithAudit -Doc $doc -DocumentFormat $documentFormat -Figlog $Figlog -FigureLogOut $workingFigureLogOut
     Copy-Item -LiteralPath $workingDocx -Destination $OutputDocx -Force
     if ($Figlog -and $FiglogOut -and (Test-Path -LiteralPath $workingFigureLogOut)) {
         $figlogOutDir = Split-Path -Parent $FiglogOut

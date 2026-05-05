@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from core.project_common import load_workspace_context, make_relative, read_json, read_text_safe, write_json, write_text
+from core.shared.project_common import load_workspace_context, make_relative, read_json, read_text_safe, write_json, write_text
 
 
 REFERENCE_GUIDE_SCHEMA_VERSION = 1

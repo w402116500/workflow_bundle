@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 
-THIS_ROOT = Path(__file__).resolve().parents[2]
+THIS_ROOT = Path(__file__).resolve().parents[3]
 if THIS_ROOT.name == "workflow_bundle":
     PRIMARY_WORKFLOW_ROOT = THIS_ROOT
 else:

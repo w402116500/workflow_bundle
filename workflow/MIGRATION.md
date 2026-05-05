@@ -15,6 +15,7 @@
 - 直接调用工具时优先使用 `python3 workflow_bundle/tools/cli.py ...`
 - 版本号与发版状态优先使用 `python3 workflow_bundle/tools/cli.py version` 与 `VERSION`
 - 无参命令默认从 `workflow_bundle/workflow/configs/active_workspace.json` 解析当前活动工作区
+- `selftest` 现在不会再把全局 active workspace 指针留在 `/tmp/workflow_bundle_selftest_*` fixture workspace
 - `workflow/configs/current_workspace.json` 只保留为示例配置，不再作为当前项目默认值
 - 对 `current_workspace.json` 或 `workspace_root` 落在 `workflow_bundle/` 内的配置，变更型命令会直接阻断，避免把项目改动写回公共 bundle
 - 新项目接入使用 `intake -> extract-code -> extract -> scaffold`
@@ -52,3 +53,9 @@
 - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py start-chapter --config <workspace.json> --chapter <chapter-file>`
+- 主文件职责也已迁移到更薄的 orchestrator 结构：
+  - `extract.py` -> `core.extraction.screenshots` / `core.extraction.assets` / `core.extraction.pack_tail`
+  - `writing.py` -> `core.authoring.packets` / `core.authoring.diagnostics`
+  - `figure_assets.py` -> `figure_assets_payloads.py` / `figure_assets_pillow.py` / `figure_assets_renderers.py` / `figure_assets_specs.py`
+  - `document_format.py` -> `core.docformat.profiles` / `core.docformat.rules`
+  - `build_final_thesis_docx.py` -> `docx_*` module family

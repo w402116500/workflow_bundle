@@ -2,12 +2,6 @@
     [string]$Config = ""
 )
 
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-chcp 65001 | Out-Null
-[Console]::InputEncoding = $utf8NoBom
-[Console]::OutputEncoding = $utf8NoBom
-$OutputEncoding = $utf8NoBom
-
 $ErrorActionPreference = "Stop"
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -15,18 +9,34 @@ $cli = Join-Path $root "tools\cli.py"
 
 function Resolve-PythonCommand {
     if (Get-Command py -ErrorAction SilentlyContinue) {
-        return @("py")
+        return "py"
     }
     if (Get-Command python -ErrorAction SilentlyContinue) {
-        return @("python")
+        return "python"
     }
-    throw "Python launcher not found. Please install py.exe or python.exe on Windows."
+    if (Get-Command python3 -ErrorAction SilentlyContinue) {
+        return "python3"
+    }
+    throw "Python launcher not found. Please install py.exe, python.exe, or python3."
 }
 
 $pythonCmd = Resolve-PythonCommand
 
+if ($args -contains "--help" -or $args -contains "-h") {
+    & $pythonCmd $cli postprocess --help
+    exit $LASTEXITCODE
+}
+
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+if (Get-Command chcp -ErrorAction SilentlyContinue) {
+    chcp 65001 | Out-Null
+}
+[Console]::InputEncoding = $utf8NoBom
+[Console]::OutputEncoding = $utf8NoBom
+$OutputEncoding = $utf8NoBom
+
 if (-not $Config -and $args.Count -eq 0) {
-    $resolved = & $pythonCmd[0] $cli resolve-active-workspace --print-path
+    $resolved = & $pythonCmd $cli resolve-active-workspace --print-path
     if ($LASTEXITCODE -ne 0 -or -not $resolved) {
         throw "Failed to resolve active workspace config."
     }
@@ -40,5 +50,5 @@ if ($Config) {
 }
 $forward += $args
 
-& $pythonCmd[0] $cli postprocess @forward
+& $pythonCmd $cli postprocess @forward
 exit $LASTEXITCODE

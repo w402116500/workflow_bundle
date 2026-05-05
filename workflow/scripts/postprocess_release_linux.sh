@@ -4,6 +4,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG=""
 
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    cat <<'EOF'
+usage: postprocess_release_linux.sh [workspace.json] [docx_path]
+
+Validate the Linux delivery DOCX path without invoking Microsoft Word post-processing.
+If docx_path is omitted, the script resolves the build output from the workspace config.
+EOF
+    exit 0
+fi
+
 if [[ "${1:-}" == *.json ]]; then
     CONFIG="$1"
     shift

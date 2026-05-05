@@ -11,8 +11,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from core.project_common import CHAIN_LABELS, load_workspace_context, make_relative, read_json, write_json
-from core.reference_guides import load_reference_guides_for_names, reference_guide_dependency_entries
+from core.shared.project_common import CHAIN_LABELS, load_workspace_context, make_relative, read_json, write_json
+from core.figures.reference_guides import load_reference_guides_for_names, reference_guide_dependency_entries
 
 
 AI_IMAGE_SCHEMA_VERSION = 1

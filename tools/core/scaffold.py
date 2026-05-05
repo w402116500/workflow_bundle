@@ -4,8 +4,8 @@ from pathlib import Path
 import re
 from typing import Any
 
-from core.chapter_profile import build_project_profile, render_project_profile_md
-from core.project_common import (
+from core.authoring.chapter_profile import build_project_profile, render_project_profile_md
+from core.shared.project_common import (
     CHAIN_LABELS,
     CHAPTER_BLUEPRINT,
     load_workspace_context,

@@ -76,6 +76,7 @@
 - `python3 workflow_bundle/tools/cli.py release-build` 是官方 Linux 发布构建入口，会顺序执行 `release-preflight -> prepare-figures -> build -> write-build-summary`
 - `python3 workflow_bundle/tools/cli.py release-verify` 是官方 Linux 发布校验入口，会顺序执行 `release-preflight -> prepare-figures -> build -> verify -> write-release-summary`
 - `python3 workflow_bundle/tools/cli.py selftest` 是官方本地回归入口；默认执行 bundle 自带 fixture 冷启动回归，传入 `--workspace-config` 后会追加真实 workspace 的 Linux 发布回归
+- `selftest` 现在在隔离的 active-workspace 指针下运行，不再把全局 `workflow/configs/active_workspace.json` 留在 `/tmp/workflow_bundle_selftest_*` fixture workspace 上
 - `python3 workflow_bundle/tools/cli.py version` 是官方版本查询入口；`VERSION` 是当前 bundle 版本单一真源
 - `python3 workflow_bundle/tools/cli.py sync-workflow-assets` 用于把 workspace 本地 `workflow/*.md` 与 `workflow/skills/*` 同步到当前 bundle 版本；当 `workflow_signature_status=drifted` 时应先执行它
 - `check_workspace.sh` 现在保留为兼容别名，内部直接转发到 `release_preflight.sh`
@@ -123,6 +124,11 @@
 
 它用于验证新 workspace 的 intake -> prepare-writing 冷启动链，而不是作为正文实例。
 
+需要注意：
+
+- `tools/examples/health_record/` 被排除在公共 bundle checkout 外。
+- 因此 `python3 tools/cli.py example generate-diagrams --example health_record` 与 `python3 tools/cli.py example generate-skeleton --example health_record` 不是当前 checkout 的正式可运行链路；它们会明确提示 example assets unavailable。
+
 ## 回归测试
 
 推荐的本地回归入口：
@@ -136,3 +142,4 @@
 - 默认 `selftest` 只运行 bundle 内 fixture，并把测试输出写到系统临时目录
 - 传入 `--workspace-config` 后，会追加真实 workspace 的 `release-preflight -> release-build -> release-verify` 回归
 - 对真实 workspace 的回归不会自动修复 `drifted` 或活动锁；这两类状态会直接失败并给出修复命令
+- fixture 回归当前还会显式断言 `material_pack["sections"]` 保持正式 ordered section contract，且 `material_pack.md`、`source_inventory.md`、`missing_items.md` 持续生成

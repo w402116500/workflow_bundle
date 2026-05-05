@@ -1,0 +1,476 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from core.shared.project_common import material_output_paths, read_json, read_text_safe
+
+
+def _figure_no_slug(figure_no: str) -> str:
+    import re
+
+    return re.sub(r"[^0-9A-Za-z]+", "-", str(figure_no)).strip("-").lower() or "figure"
+
+
+def _resolve_workspace_path(workspace_root: Path, raw_path: str) -> Path:
+    candidate = Path(raw_path)
+    return candidate.resolve() if candidate.is_absolute() else (workspace_root / candidate).resolve()
+
+
+def _default_er_output_name(figure_no: str) -> str:
+    return f"generated/fig{_figure_no_slug(figure_no)}-er-diagram.png"
+
+
+def _default_plantuml_output_name(figure_no: str) -> str:
+    return f"generated/fig{_figure_no_slug(figure_no)}-plantuml.png"
+
+
+def _default_static_output_name(figure_no: str) -> str:
+    return f"generated/fig{_figure_no_slug(figure_no)}-static.png"
+
+
+def _normalize_dbdia_render_options(raw_options: Any, figure_no: str) -> dict[str, Any]:
+    import math
+
+    if raw_options in (None, ""):
+        return {}
+    if not isinstance(raw_options, dict):
+        raise RuntimeError(f"er_figure_specs.{figure_no}.render_options must be an object")
+
+    allowed_keys = {"rankdir", "splines", "fontsize", "nodesep", "ranksep", "pad", "margin", "svg_width"}
+    unknown_keys = sorted(set(raw_options) - allowed_keys)
+    if unknown_keys:
+        raise RuntimeError(
+            f"er_figure_specs.{figure_no}.render_options contains unsupported keys: {', '.join(unknown_keys)}"
+        )
+
+    normalized: dict[str, Any] = {}
+
+    if "rankdir" in raw_options:
+        rankdir = str(raw_options.get("rankdir") or "").strip().upper()
+        if rankdir not in {"LR", "RL", "TB", "BT"}:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.rankdir must be one of LR/RL/TB/BT")
+        normalized["rankdir"] = rankdir
+
+    if "splines" in raw_options:
+        splines = str(raw_options.get("splines") or "").strip().lower()
+        if not splines:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.splines must not be empty")
+        normalized["splines"] = splines
+
+    for key in ("fontsize", "svg_width"):
+        if key not in raw_options:
+            continue
+        try:
+            value = int(raw_options.get(key))
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be an integer") from exc
+        if value <= 0:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be > 0")
+        normalized[key] = value
+
+    for key in ("nodesep", "ranksep", "pad", "margin"):
+        if key not in raw_options:
+            continue
+        try:
+            value = float(raw_options.get(key))
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be a number") from exc
+        if not math.isfinite(value) or value < 0:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.{key} must be a finite number >= 0")
+        normalized[key] = f"{value:g}"
+
+    return normalized
+
+
+def _build_configured_static_specs(config: dict[str, Any], workspace_root: Path, figure_spec_cls):
+    raw_specs = config.get("static_figure_specs") or {}
+    if not isinstance(raw_specs, dict):
+        raise RuntimeError("static_figure_specs must be an object keyed by figure number")
+
+    existing_figure_map = config.get("figure_map") or {}
+    explicit_specs: dict[str, Any] = {}
+    for raw_figure_no, raw_spec in raw_specs.items():
+        figure_no = str(raw_figure_no).strip()
+        if not figure_no:
+            raise RuntimeError("static_figure_specs contains an empty figure number key")
+        if not isinstance(raw_spec, dict):
+            raise RuntimeError(f"static_figure_specs.{figure_no} must be an object")
+        if raw_spec.get("enabled", True) is False:
+            continue
+
+        source_rel = str(raw_spec.get("source_path") or "").strip()
+        if not source_rel:
+            raise RuntimeError(f"static_figure_specs.{figure_no}.source_path is required")
+        source_path = _resolve_workspace_path(workspace_root, source_rel)
+        if not source_path.exists():
+            raise RuntimeError(f"static_figure_specs.{figure_no}.source_path not found: {source_path}")
+
+        caption = str(raw_spec.get("caption") or "").strip()
+        if not caption:
+            existing_cfg = existing_figure_map.get(figure_no, {}) if isinstance(existing_figure_map.get(figure_no), dict) else {}
+            caption = str(existing_cfg.get("caption") or "").strip()
+        if not caption:
+            raise RuntimeError(f"static_figure_specs.{figure_no}.caption is required")
+
+        output_name = str(raw_spec.get("output_name") or "").strip() or _default_static_output_name(figure_no)
+        if Path(output_name).is_absolute():
+            raise RuntimeError(f"static_figure_specs.{figure_no}.output_name must be relative to build.diagram_dir")
+
+        explicit_specs[figure_no] = figure_spec_cls(
+            figure_no=figure_no,
+            caption=caption,
+            output_name=output_name,
+            code=str(source_path),
+            renderer="static-image",
+            source_paths=(source_path,),
+            override_builtin=raw_spec.get("override_builtin", True) is not False,
+        )
+    return explicit_specs
+
+
+def _build_configured_er_specs(config: dict[str, Any], workspace_root: Path, figure_spec_cls):
+    raw_specs = config.get("er_figure_specs") or {}
+    if not isinstance(raw_specs, dict):
+        raise RuntimeError("er_figure_specs must be an object keyed by figure number")
+
+    existing_figure_map = config.get("figure_map") or {}
+    explicit_specs: dict[str, Any] = {}
+    for raw_figure_no, raw_spec in raw_specs.items():
+        figure_no = str(raw_figure_no).strip()
+        if not figure_no:
+            raise RuntimeError("er_figure_specs contains an empty figure number key")
+        if not isinstance(raw_spec, dict):
+            raise RuntimeError(f"er_figure_specs.{figure_no} must be an object")
+        if raw_spec.get("enabled", True) is False:
+            continue
+
+        source_rel = str(raw_spec.get("source_path") or "").strip()
+        if not source_rel:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.source_path is required")
+        source_path = _resolve_workspace_path(workspace_root, source_rel)
+        if not source_path.exists():
+            raise RuntimeError(f"er_figure_specs.{figure_no}.source_path not found: {source_path}")
+
+        caption = str(raw_spec.get("caption") or "").strip()
+        if not caption:
+            existing_cfg = existing_figure_map.get(figure_no, {}) if isinstance(existing_figure_map.get(figure_no), dict) else {}
+            caption = str(existing_cfg.get("caption") or "").strip()
+        if not caption:
+            raise RuntimeError(f"er_figure_specs.{figure_no}.caption is required")
+
+        output_name = str(raw_spec.get("output_name") or "").strip() or _default_er_output_name(figure_no)
+        if Path(output_name).is_absolute():
+            raise RuntimeError(f"er_figure_specs.{figure_no}.output_name must be relative to build.diagram_dir")
+
+        render_options = _normalize_dbdia_render_options(raw_spec.get("render_options"), figure_no)
+
+        explicit_specs[figure_no] = figure_spec_cls(
+            figure_no=figure_no,
+            caption=caption,
+            output_name=output_name,
+            code=source_path.read_text(encoding="utf-8", errors="replace"),
+            renderer="dbdia-er",
+            source_paths=(source_path,),
+            render_options=render_options,
+        )
+    return explicit_specs
+
+
+def _build_configured_plantuml_specs(config: dict[str, Any], workspace_root: Path, figure_spec_cls):
+    raw_specs = config.get("plantuml_figure_specs") or {}
+    if not isinstance(raw_specs, dict):
+        raise RuntimeError("plantuml_figure_specs must be an object keyed by figure number")
+
+    existing_figure_map = config.get("figure_map") or {}
+    explicit_specs: dict[str, Any] = {}
+    for raw_figure_no, raw_spec in raw_specs.items():
+        figure_no = str(raw_figure_no).strip()
+        if not figure_no:
+            raise RuntimeError("plantuml_figure_specs contains an empty figure number key")
+        if not isinstance(raw_spec, dict):
+            raise RuntimeError(f"plantuml_figure_specs.{figure_no} must be an object")
+        if raw_spec.get("enabled", True) is False:
+            continue
+
+        source_rel = str(raw_spec.get("source_path") or "").strip()
+        if not source_rel:
+            raise RuntimeError(f"plantuml_figure_specs.{figure_no}.source_path is required")
+        source_path = _resolve_workspace_path(workspace_root, source_rel)
+        if not source_path.exists():
+            raise RuntimeError(f"plantuml_figure_specs.{figure_no}.source_path not found: {source_path}")
+
+        caption = str(raw_spec.get("caption") or "").strip()
+        if not caption:
+            existing_cfg = existing_figure_map.get(figure_no, {}) if isinstance(existing_figure_map.get(figure_no), dict) else {}
+            caption = str(existing_cfg.get("caption") or "").strip()
+        if not caption:
+            raise RuntimeError(f"plantuml_figure_specs.{figure_no}.caption is required")
+
+        output_name = str(raw_spec.get("output_name") or "").strip() or _default_plantuml_output_name(figure_no)
+        if Path(output_name).is_absolute():
+            raise RuntimeError(f"plantuml_figure_specs.{figure_no}.output_name must be relative to build.diagram_dir")
+
+        explicit_specs[figure_no] = figure_spec_cls(
+            figure_no=figure_no,
+            caption=caption,
+            output_name=output_name,
+            code=source_path.read_text(encoding="utf-8", errors="replace"),
+            renderer="plantuml",
+            source_paths=(source_path,),
+            override_builtin=raw_spec.get("override_builtin", True) is not False,
+        )
+    return explicit_specs
+
+
+def _merge_explicit_specs(default_specs, explicit_specs):
+    merged: list[Any] = []
+    replaced: set[str] = set()
+    default_numbers = {spec.figure_no for spec in default_specs}
+    for spec in default_specs:
+        override = explicit_specs.get(spec.figure_no)
+        if override is not None and override.override_builtin:
+            merged.append(override)
+            replaced.add(spec.figure_no)
+        else:
+            merged.append(spec)
+
+    for figure_no, spec in explicit_specs.items():
+        if figure_no in replaced:
+            continue
+        if figure_no in default_numbers and not spec.override_builtin:
+            continue
+        if figure_no not in default_numbers:
+            merged.append(spec)
+    return merged
+
+
+def _resolve_project_member(project_root: Path, raw_path: str | None) -> Path | None:
+    candidate = str(raw_path or "").strip()
+    if not candidate:
+        return None
+    path = Path(candidate)
+    return path.resolve() if path.is_absolute() else (project_root / path).resolve()
+
+
+def _parse_sql_table_details(database_file: Path | None) -> list[dict[str, Any]]:
+    import re
+
+    if database_file is None or not database_file.exists():
+        return []
+    text = read_text_safe(database_file)
+    pattern = re.compile(
+        r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?\s*\((.*?)\)\s*(?:ENGINE|COMMENT|;)",
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    details: list[dict[str, Any]] = []
+    for table_name, body in pattern.findall(text):
+        primary_keys: set[str] = set()
+        for key_match in re.findall(r"PRIMARY KEY\s*\(([^)]*)\)", body, flags=re.IGNORECASE):
+            for name in re.findall(r"`([A-Za-z0-9_]+)`", key_match):
+                primary_keys.add(name)
+        columns: list[dict[str, Any]] = []
+        for raw_line in body.splitlines():
+            clean = raw_line.strip().rstrip(",")
+            upper = clean.upper()
+            if not clean or upper.startswith(("PRIMARY KEY", "KEY ", "UNIQUE KEY", "CONSTRAINT", "INDEX ", "UNIQUE INDEX", "FOREIGN KEY")):
+                continue
+            match = re.match(r"`?([A-Za-z0-9_]+)`?\s+([A-Za-z]+(?:\([^)]+\))?)\s*(.*)", clean)
+            if not match:
+                continue
+            column_name = str(match.group(1) or "").strip()
+            columns.append(
+                {
+                    "name": column_name,
+                    "is_primary": column_name in primary_keys,
+                }
+            )
+        if columns:
+            details.append({"table": table_name, "columns": columns})
+    return details
+
+
+def _material_pack_database_table_names(config: dict[str, Any], workspace_root: Path) -> list[str]:
+    import re
+
+    material_pack_path = material_output_paths(config, workspace_root)["material_pack_json"]
+    if not material_pack_path.exists():
+        return []
+    material_pack = read_json(material_pack_path)
+    tables = (
+        material_pack.get("sections", {})
+        .get("database_design", {})
+        .get("assets", {})
+        .get("tables", [])
+    )
+    names: list[str] = []
+    for item in tables:
+        for row in item.get("table_rows", []):
+            if not row:
+                continue
+            table_name = str(row[0] or "").strip()
+            if table_name and table_name not in names:
+                names.append(table_name)
+    if names:
+        return names
+
+    figure_assets = (
+        material_pack.get("sections", {})
+        .get("database_design", {})
+        .get("assets", {})
+        .get("figures", [])
+    )
+    for item in figure_assets:
+        placeholder = str(item.get("placeholder_text") or "")
+        for table_name in re.findall(r"核心实体:\s*([A-Za-z0-9_]+)", placeholder):
+            if table_name not in names:
+                names.append(table_name)
+    return names
+
+
+def _table_aliases(table_name: str) -> list[str]:
+    normalized = str(table_name or "").strip().lower()
+    if not normalized:
+        return []
+    aliases: list[str] = [normalized]
+    parts = [part for part in normalized.split("_") if part]
+    if parts:
+        aliases.append(parts[-1])
+    if len(parts) >= 2:
+        aliases.append("_".join(parts[-2:]))
+    singularized: list[str] = []
+    for alias in aliases:
+        if alias.endswith("ies") and len(alias) > 3:
+            singularized.append(alias[:-3] + "y")
+        elif alias.endswith("s") and len(alias) > 1:
+            singularized.append(alias[:-1])
+    for alias in singularized:
+        if alias not in aliases:
+            aliases.append(alias)
+    deduped: list[str] = []
+    for alias in aliases:
+        if alias and alias not in deduped:
+            deduped.append(alias)
+    return deduped
+
+
+def _infer_relationship_target(current_table: str, column_name: str, table_names: list[str]) -> str | None:
+    column = str(column_name or "").strip().lower()
+    if not column.endswith("_id") or column == "id":
+        return None
+    stem = column[:-3]
+    candidates: list[tuple[int, str]] = []
+    for table_name in table_names:
+        if table_name == current_table:
+            continue
+        aliases = _table_aliases(table_name)
+        score = 0
+        if stem in aliases:
+            score = 5
+        elif any(alias.endswith(f"_{stem}") for alias in aliases):
+            score = 4
+        elif any(alias.startswith(f"{stem}_") for alias in aliases):
+            score = 3
+        elif any(stem in alias for alias in aliases):
+            score = 2
+        if score > 0:
+            candidates.append((score, table_name))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (-item[0], item[1]))
+    return candidates[0][1]
+
+
+def _sanitize_dbdia_identifier(text: str, fallback: str = "关联") -> str:
+    import re
+
+    raw = str(text or "").strip()
+    normalized = re.sub(r"\s+", "_", raw)
+    normalized = re.sub(r"[^\w]+", "_", normalized, flags=re.UNICODE)
+    normalized = re.sub(r"_+", "_", normalized).strip("_")
+    if not normalized:
+        normalized = fallback
+    first = normalized[0]
+    if not (first.isalpha() or first == "_"):
+        normalized = f"R_{normalized}"
+    return normalized
+
+
+def _generic_er_relationship_name(target_table: str, current_table: str) -> str:
+    pair_name = f"关联_{target_table}_{current_table}"
+    return _sanitize_dbdia_identifier(pair_name, fallback="关联")
+
+
+def _build_generic_er_dsl(table_details: list[dict[str, Any]], fallback_table_names: list[str]) -> str:
+    entity_lines: list[str] = []
+    table_names: list[str] = []
+    seen_tables: set[str] = set()
+    for detail in table_details:
+        table_name = str(detail.get("table") or "").strip()
+        if not table_name or table_name in seen_tables:
+            continue
+        seen_tables.add(table_name)
+        table_names.append(table_name)
+        attributes: list[str] = []
+        for column in detail.get("columns", [])[:6]:
+            name = str(column.get("name") or "").strip()
+            if not name:
+                continue
+            attributes.append(f"_{name}_" if column.get("is_primary") else name)
+        if not attributes:
+            attributes = ["_id_"]
+        entity_lines.append(f"{table_name}({', '.join(attributes)})")
+
+    for table_name in fallback_table_names:
+        if table_name in seen_tables:
+            continue
+        seen_tables.add(table_name)
+        table_names.append(table_name)
+        entity_lines.append(f"{table_name}(_id_)")
+
+    relation_lines: list[str] = []
+    relation_seen: set[tuple[str, str]] = set()
+    for detail in table_details:
+        current_table = str(detail.get("table") or "").strip()
+        if not current_table:
+            continue
+        for column in detail.get("columns", []):
+            target = _infer_relationship_target(current_table, str(column.get("name") or ""), table_names)
+            if not target:
+                continue
+            pair = (target, current_table)
+            if pair in relation_seen:
+                continue
+            relation_seen.add(pair)
+            relation_name = _generic_er_relationship_name(target, current_table)
+            relation_lines.append(f"{target} --- 1 --- < {relation_name} > --- N --- {current_table}")
+
+    return "\n".join([*entity_lines, *([""] if relation_lines else []), *relation_lines]).strip()
+
+
+def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], workspace_root: Path, figure_spec_cls):
+    project_root = Path(manifest.get("project_root") or workspace_root).resolve()
+    source_paths = manifest.get("source_paths", {}) or {}
+    database_file = _resolve_project_member(project_root, source_paths.get("database"))
+    table_details = _parse_sql_table_details(database_file)
+    fallback_table_names = _material_pack_database_table_names(config, workspace_root)
+    dsl = _build_generic_er_dsl(table_details, fallback_table_names)
+    if not dsl:
+        return None
+
+    source_paths_for_hash: tuple[Path, ...] = ()
+    if database_file and database_file.exists():
+        source_paths_for_hash = (database_file,)
+    else:
+        material_pack_path = material_output_paths(config, workspace_root)["material_pack_json"]
+        if material_pack_path.exists():
+            source_paths_for_hash = (material_pack_path,)
+
+    return figure_spec_cls(
+        "4.2",
+        "图4.2 数据库E-R图",
+        "generated/fig4-2-er-diagram.png",
+        dsl,
+        renderer="dbdia-er",
+        source_paths=source_paths_for_hash,
+    )
