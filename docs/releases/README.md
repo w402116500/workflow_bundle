@@ -14,6 +14,8 @@
 
 ## 当前记录
 
+- `v0.7.2.md`
+  - `workspace_checks.py` execution-layer cleanup 与 repo-orientation / blueprint wording convergence 的 patch 版本。
 - `v0.7.1.md`
   - Phase 24 结构收尾后的 patch 版本，收口 `tools/core/` 分层包布局、runtime/validation façade、authoring façade、extraction façade 与版本入口修复。
 - `v0.7.0.md`
