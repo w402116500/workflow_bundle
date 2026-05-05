@@ -23,7 +23,8 @@
 - `tools/core/runtime_state.py`
 - `tools/core/workspace_checks.py`
 - `tools/core/build_final_thesis_docx.py`
-- `tools/core/verify_citation_links.py`
+- `tools/core/validation/citation_links.py`
+- `tools/verify_citation_links.py`
 - `workflow/scripts/*.sh`
 
 ### 1.2 “领域 profile 机制”本身
@@ -39,8 +40,8 @@
 对应代码位置包括：
 
 - `tools/core/extract.py`
-- `tools/core/chapter_profile.py`
-- `tools/core/code_evidence.py`
+- `tools/core/authoring/chapter_profile.py`
+- `tools/core/extraction/code_evidence.py`
 - `tools/core/figure_assets.py`
 - `tools/core/writing.py`
 
@@ -61,9 +62,9 @@
 以下内容说明仓库已经沉淀出两套真实可用的 thesis 模板：
 
 - `tools/core/extract.py` 的 domain detection / role normalization 路径
-- `tools/core/chapter_profile.py` 的 domain-conditioned chapter contract
-- `tools/core/code_evidence.py` 的 domain-conditioned code evidence path
-- `tools/core/figure_assets.py` 与其 `figure_assets_*` 子模块中的 domain-conditioned figure payload path
+- `tools/core/authoring/chapter_profile.py` 的 domain-conditioned chapter contract
+- `tools/core/extraction/code_evidence.py` 的 domain-conditioned code evidence path
+- `tools/core/figure_assets.py` 与 `tools/core/figures/*` 子模块中的 domain-conditioned figure payload path
 
 这些内容本身可保留，因为它们提供了：
 
@@ -84,8 +85,8 @@
 
 以下 domain payload 仍有保留价值：
 
-- `tools/core/figure_assets.py` 与 `tools/core/figure_assets_payloads.py` 中的 domain payload 组装层
-- `tools/core/chapter_profile.py` 中的 domain-conditioned chapter and asset contract layer
+- `tools/core/figure_assets.py` 与 `tools/core/figures/payloads.py` 中的 domain payload 组装层
+- `tools/core/authoring/chapter_profile.py` 中的 domain-conditioned chapter and asset contract layer
 
 它们应保留为显式 domain packs，而不是继续默认埋在 core。
 
@@ -112,7 +113,7 @@
 这也是明显的旧项目残留：
 
 - `tools/core/page_screenshot_assets.py`
-- `tools/core/extract_screenshots.py`
+- `tools/core/figures/page_screenshots.py`
 - `tools/core/extract.py` 中仍保留的 screenshot contract call path
 
 这里固定了健康档案旧项目的一整套截图命名体系，例如：
@@ -136,8 +137,8 @@
 以下位置保留了明显的“茶叶溯源项目”具体命名：
 
 - `tools/core/extract.py`
-- `tools/core/chapter_profile.py`
-- `tools/core/code_evidence.py`
+- `tools/core/authoring/chapter_profile.py`
+- `tools/core/extraction/code_evidence.py`
 - `tools/core/figure_assets.py` 与其 domain payload path
 
 例如：
@@ -158,7 +159,7 @@
 以下内容不是 bug，但属于强学校绑定残留：
 
 - `tools/core/document_format.py`
-- `tools/core/document_format_profiles.py`
+- `tools/core/docformat/profiles.py`
 - `tools/windows/postprocess_word_format.ps1`
 - `workflow/10-document-format-profiles.md`
 
@@ -188,7 +189,7 @@
 以下内容会直接把旧领域偏置带进自动生成流程：
 
 - `tools/core/writing.py`
-- `tools/core/writing_packets.py`
+- `tools/core/authoring/packets.py`
 - domain-conditioned literature/theme/query routing around the current chapter-writing path
 
 主要问题有：

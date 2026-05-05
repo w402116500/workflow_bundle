@@ -40,6 +40,10 @@
 - Latest full selftest after the dedicated progress/doc cleanup pass:
   - `/tmp/workflow_bundle_selftest_t96f98wt/selftest_summary.json`
   - `fixture_status=0`
+- Latest lightweight doc-sync validation after repo-orientation current-state cleanup:
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+  - `python3 -m py_compile tools/cli.py tools/core/*.py tools/core/*/*.py`
 
 ## Completed Milestones
 
@@ -186,6 +190,13 @@
 ### `runtime_state.py` 收口
 
 - `tools/core/runtime_state.py` has been reduced to a thin façade/orchestrator over the extracted runtime modules.
+
+### Repo Orientation Current-State Cleanup
+
+- `docs/repo_orientation/02-entrypoints-and-command-routing.md` now points release/build/verification troubleshooting at the live package paths instead of retired root-level helper families.
+- `docs/repo_orientation/03-maintenance-priorities.md` now treats `core.docx.*`, `core.figures.*`, and `core.validation.citation_links` as the maintained live surfaces, and no longer presents retired helper-only flat files as current priority targets.
+- `docs/repo_orientation/04-template-vs-legacy-audit.md` now references the current package paths for chapter-profile, code-evidence, screenshot, packet, and document-format profile logic.
+- `docs/repo_orientation/05-structure-reorganization-blueprint.md` now describes the current target package layout using the surviving package names and helper modules that still exist in the repository.
 
 ### `workspace_checks.py` 第一轮收口
 

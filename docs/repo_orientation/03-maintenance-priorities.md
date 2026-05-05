@@ -10,8 +10,10 @@
 - `tools/core/runtime_state.py`
 - `tools/core/workspace_checks.py`
 - `tools/core/build_final_thesis_docx.py`
-- `tools/core/docx_*.py`
-- `tools/core/verify_citation_links.py`
+- `tools/core/docx/build.py`
+- `tools/core/docx/references.py`
+- `tools/core/validation/citation_links.py`
+- `tools/verify_citation_links.py`
 - `workflow/scripts/*.sh`
 
 目标：
@@ -49,9 +51,11 @@
 优先文件：
 
 - `tools/core/figure_assets.py`
-- `tools/core/figure_assets_payloads.py`
-- `tools/core/figure_assets_renderers.py`
-- `tools/core/figure_assets_specs.py`
+- `tools/core/figures/orchestrator.py`
+- `tools/core/figures/payloads.py`
+- `tools/core/figures/renderers.py`
+- `tools/core/figures/specs.py`
+- `tools/core/figures/integration.py`
 - `tools/core/figures/reference_guides.py`
 - `tools/core/figures/ai_image_generation.py`
 - `vendor/dbdia`
@@ -90,7 +94,7 @@
 - `tools/core/docx/build.py`
 - `tools/core/selftest.py`
 - `tools/core/workspace_checks.py`
-- 以及它们各自已经拆出的 `extract_*`、`writing_*`，以及 `core/docx/*`、`core/figures/*`、`core/runtime/*` 子模块
+- 以及它们各自已经拆出的 `core.extraction.*`、`core.authoring.*`、`core.docx.*`、`core.figures.*`、`core.runtime.*` 子模块
 
 问题不一定是 bug，而是维护成本高：
 
@@ -99,10 +103,10 @@
 
 补充现实边界：
 
-- `extract_*` 与 `code_evidence.py` 的 live helper 实现已迁到 `core.extraction.*`
-- `writing_packets.py`、`writing_diagnostics.py`、`chapter_profile.py`、`research_sidecar.py` 的 live helper 实现已迁到 `core.authoring.*`
-- `document_format*` 的 live helper 实现已迁到 `core.docformat.*`
-- `verify_citation_links.py` 的 live 实现已迁到 `core.validation.citation_links`
+- `extract_*` helper family 已经退役；对应 live helper 实现现在在 `core.extraction.*`
+- `writing_packets.py`、`writing_diagnostics.py`、`chapter_profile.py`、`research_sidecar.py` helper family 已经退役；对应 live helper 实现现在在 `core.authoring.*`
+- `document_format_profiles.py` 与 `document_format_rules.py` helper family 已经退役；对应 live helper 实现现在在 `core.docformat.*`
+- `verify_citation_links.py` 的 live 实现已迁到 `core.validation.citation_links`，官方验证入口按 `tools/cli.py verify` 与 `tools/verify_citation_links.py` 理解
 
 建议：
 
@@ -128,7 +132,7 @@
 - `bash workflow/scripts/check_bundle_sync.sh`
 - `python3 tools/cli.py selftest`
 
-### 3.3 `verify_citation_links.py` 历史堆叠痕迹较重
+### 3.3 citation verification capability 历史堆叠痕迹较重
 
 当前已修掉重复入口，并把 live implementation 迁入 `core.validation.citation_links`，但该能力本身仍混合了：
 
@@ -184,10 +188,11 @@
 - `bash workflow/scripts/check_bundle_sync.sh`
 - `python3 tools/cli.py selftest`
 
-### 改了 `verify_citation_links.py`
+### 改了 citation verification 路径
 
-- `python3 -m py_compile tools/core/verify_citation_links.py`
+- `python3 -m py_compile tools/core/validation/citation_links.py tools/core/verify_citation_links.py tools/verify_citation_links.py`
 - `python3 tools/core/verify_citation_links.py --help`
+- `python3 tools/verify_citation_links.py --help`
 
 ### 改了图件链
 

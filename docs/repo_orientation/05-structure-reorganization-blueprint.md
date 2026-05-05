@@ -46,10 +46,9 @@
 - 运行时/校验/共享工具
   - `runtime_state.py`
   - `workspace_checks.py`
-  - `release_summary.py`
   - `project_common.py`
-  - `verify_citation_links.py`
-  - `bundle_version.py`
+  - `selftest.py`
+  - `page_screenshot_assets.py`
 
 这使得“我该先看哪个文件”和“哪些模块其实是同一子系统”都不够直观。
 
@@ -73,16 +72,6 @@
 
 ```text
 tools/core/
-  extract/
-    __init__.py
-    orchestrator.py
-    assets.py
-    discovery.py
-    pack_tail.py
-    screenshot_profiles.py
-    screenshots.py
-    sources.py
-    summaries.py
   figures/
     __init__.py
     orchestrator.py
@@ -91,11 +80,6 @@ tools/core/
     renderers.py
     specs.py
     integration.py
-  writing/
-    __init__.py
-    orchestrator.py
-    packets.py
-    diagnostics.py
   docx/
     __init__.py
     build.py
@@ -109,28 +93,48 @@ tools/core/
     references.py
     template_mode.py
     text.py
-  document_format/
-    __init__.py
-    facade.py
-    profiles.py
-    rules.py
   runtime/
     __init__.py
-    runtime_state.py
-    workspace_checks.py
     release_summary.py
+    postprocess_paths.py
+    workspace_pointer.py
+    workflow_assets.py
+    workspace_lock.py
+    state_paths.py
+    phase_actions.py
+    phase_classification.py
+    handoff_render.py
+    execution_log.py
+    resume_lines.py
+    handoff_refresh.py
+    workspace_snapshot.py
+    workspace_checks_markdown.py
+    workspace_checks_figures.py
+    workspace_checks_ch5.py
+    workspace_checks_queue.py
+    workspace_checks_report.py
+    workspace_checks_warnings.py
+    workspace_checks_orchestrator.py
   shared/
     __init__.py
     project_common.py
     bundle_version.py
-    postprocess_paths.py
-    chapter_profile.py
-    code_evidence.py
     code_image_renderer.py
   validation/
     __init__.py
-    selftest.py
-    verify_citation_links.py
+    citation_links.py
+    selftest_assertions.py
+    selftest_docx.py
+    selftest_helpers.py
+    selftest_orchestrator.py
+    selftest_runtime.py
+    selftest_stage_ai_figures.py
+    selftest_stage_chapter_packets.py
+    selftest_stage_checks.py
+    selftest_stage_figures.py
+    selftest_stage_packets.py
+    selftest_stage_template.py
+    selftest_workspace_stage.py
   docformat/
     __init__.py
     facade.py
@@ -149,9 +153,20 @@ tools/core/
   authoring/
     __init__.py
     chapter_profile.py
+    assets.py
+    chapter_finalizer.py
+    chapter_orchestrator.py
+    chapter_packet_orchestrator.py
+    citation_orchestrator.py
+    code_contracts.py
+    literature.py
+    outline_preparer.py
+    outline_sync.py
+    packet_builder.py
     packets.py
     diagnostics.py
     research_sidecar.py
+    writing_preparer.py
 ```
 
 ### Target `workflow/` information architecture
@@ -179,38 +194,13 @@ workflow/
 | Current File | Target Package |
 |--------------|----------------|
 | `extract.py` | `core.extraction.orchestrator` |
-| `extract_assets.py` | `core.extraction.assets` |
-| `extract_discovery.py` | `core.extraction.discovery` |
-| `extract_pack_tail.py` | `core.extraction.pack_tail` |
-| `extract_screenshot_profiles.py` | `core.extraction.screenshot_profiles` |
-| `extract_screenshots.py` | `core.extraction.screenshots` |
-| `extract_sources.py` | `core.extraction.sources` |
-| `extract_summaries.py` | `core.extraction.summaries` |
 | `figure_assets.py` | `core.figures.orchestrator` |
-| `figure_assets_orchestration.py` | `core.figures.integration` |
-| `figure_assets_payloads.py` | `core.figures.payloads` |
-| `figure_assets_pillow.py` | `core.figures.pillow` |
-| `figure_assets_renderers.py` | `core.figures.renderers` |
-| `figure_assets_specs.py` | `core.figures.specs` |
 | `writing.py` | `core.authoring.orchestrator` |
-| `writing_packets.py` | `core.authoring.packets` |
-| `writing_diagnostics.py` | `core.authoring.diagnostics` |
 | `build_final_thesis_docx.py` | `core.docx.build` |
-| `docx_*.py` | `core.docx.*` |
 | `document_format.py` | `core.docformat.facade` |
-| `document_format_profiles.py` | `core.docformat.profiles` |
-| `document_format_rules.py` | `core.docformat.rules` |
 | `runtime_state.py` | `core.runtime.runtime_state` |
 | `workspace_checks.py` | `core.runtime.workspace_checks` |
-| `release_summary.py` | `core.runtime.release_summary` |
-| `reference_guides.py` | `core.figures.reference_guides` |
-| `ai_image_generation.py` | `core.figures.ai_image_generation` |
 | `project_common.py` | `core.shared.project_common` |
-| `bundle_version.py` | `core.shared.bundle_version` |
-| `postprocess_paths.py` | `core.shared.postprocess_paths` |
-| `chapter_profile.py` | `core.authoring.chapter_profile` |
-| `code_evidence.py` | `core.extraction.code_evidence` |
-| `code_image_renderer.py` | `core.shared.code_image_renderer` |
 | `selftest.py` | `core.validation.selftest` |
 | `verify_citation_links.py` | `core.validation.citation_links` |
 
@@ -254,7 +244,7 @@ workflow/
 - 创建目标包目录与 `__init__.py`
 - 不改现有 import surface
 
-### Batch B: `extract` package migration
+### Batch B: `extraction` package migration
 
 - 把 `extract_*` 迁到 `core.extraction.*`
 - 保留 `extract.py` 作为旧入口和 orchestrator shim
@@ -269,7 +259,7 @@ workflow/
 - 把 `docx_*` 编入 `core.docx.*`
 - 把 `document_format_*` 编入 `core.docformat.*`
 
-### Batch E: `writing`
+### Batch E: `authoring`
 
 - 把 `writing_*` 编入 `core.authoring.*`
 - 再判断是否继续切 `writing.py`

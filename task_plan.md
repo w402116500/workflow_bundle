@@ -20,6 +20,7 @@ Phase 24
 - [x] Extract `extract.py` top-level pipeline into `core.extraction.section_inputs` / `asset_pipeline` / `pack_emission`
 - [x] Revalidate `extract.py` after the three-layer pipeline extraction
 - [x] Extract `writing.py` citation-normalization command orchestration into `core.authoring.citation_orchestrator`
+- [x] Refresh `docs/repo_orientation/` current-state references so helper-retirement and priority docs match the live `tools/core` layout
 
 ## Phases
 

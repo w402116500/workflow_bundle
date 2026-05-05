@@ -20,6 +20,20 @@
   - `python3 tools/cli.py selftest`
   - `git diff --check`
 
+## 2026-05-05 (repo-orientation current-state doc sync)
+
+- Purpose: 清理 `docs/repo_orientation/` 中仍把已退役根层 helper 文件当作当前维护现状来描述的段落，让维护优先级、入口路由和结构蓝图重新对齐本地 live `tools/core` 布局。
+- Changes:
+  - 更新 `docs/repo_orientation/02-entrypoints-and-command-routing.md`，将发布/验证排障入口切到当前 live 路径，避免继续把 `docx_*.py` 和 `tools/core/verify_citation_links.py` 作为唯一当前实现面来描述。
+  - 更新 `docs/repo_orientation/03-maintenance-priorities.md`，把 P0/P2 优先文件与最小验证集改为当前存在的 `core.docx.*`、`core.figures.*`、`core.validation.citation_links` 与 `tools/verify_citation_links.py` 路径。
+  - 更新 `docs/repo_orientation/04-template-vs-legacy-audit.md`，将 chapter-profile、code-evidence、packet、document-format-profile、page-screenshot 相关描述改成当前 package 路径，并保留历史 helper 名称仅作为审计证据标签。
+  - 更新 `docs/repo_orientation/05-structure-reorganization-blueprint.md`，去掉已经退役的根层 helper family 作为“当前平铺现状”的表达，改为记录当前 surviving 包结构和仍具意义的目标映射。
+  - 同步 `task_plan.md`、`progress.md`、`findings.md`，记录这次 current-state doc convergence。
+- Validation:
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+  - `python3 -m py_compile tools/cli.py tools/core/*.py tools/core/*/*.py`
+
 ## 2026-05-05 (bounded split of writing literature/reference cluster)
 
 - Purpose: 在不改入口层和 writing-stage 输出合同的前提下，开始对 `tools/core/writing.py` 做第一刀 bounded split，先抽离边界最清楚的 literature/reference helper cluster。

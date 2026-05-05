@@ -22,6 +22,7 @@
   - `core.validation.citation_links`
 - The official command entrypoint remains `tools/cli.py`.
 - Phase 24 is now treated as formally complete: the repository-structure reorganization blueprint, transition-package migration, shim retirement batches, and root-level entrypoint policy have been closed out in planning/log artifacts.
+- Current-facing repo-orientation docs have now been re-aligned with the live `tools/core` file layout, so retired helper-only flat files are no longer described as current maintenance targets.
 
 ## Compatibility Decision
 
@@ -191,6 +192,19 @@ This file is intentionally *not* treated as a long-term official root yet:
   - `tools/verify_citation_links.py`
 - The live implementation remains `core.validation.citation_links`.
 - That means the only remaining architectural transitional facade under `tools/core/` is `page_screenshot_assets.py`.
+
+### Documentation Convergence Result
+
+- `docs/repo_orientation/03-maintenance-priorities.md` previously still named retired root-level helper files such as `docx_*.py` and `figure_assets_*.py` as current priority maintenance surfaces.
+- The current state is now documented against the live package paths:
+  - `core.docx.*`
+  - `core.figures.*`
+  - `core.validation.citation_links`
+  - `core.authoring.*`
+  - `core.extraction.*`
+- `docs/repo_orientation/04-template-vs-legacy-audit.md` and `05-structure-reorganization-blueprint.md` also now distinguish more clearly between:
+  - historical helper names used as evidence labels
+  - current live package/module ownership
 
 ### Workspace Checks
 

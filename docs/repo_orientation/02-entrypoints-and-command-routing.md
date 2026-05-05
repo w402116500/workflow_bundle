@@ -43,7 +43,7 @@
 | `prepare-figures` | `tools/core/figures/orchestrator.py` | 正式 `figure_map` orchestration；平铺 `figure_assets*.py` 文件现为兼容 shim |
 | `check-workspace` | `tools/core/workspace_checks.py` | 高信号阻塞项检查 |
 | `release-preflight` | `tools/cli.py` + `workspace_checks.py` | 先 bundle sync check，再 workspace check |
-| `build` | `tools/core/docx/build.py` | DOCX build orchestration；平铺 `build_final_thesis_docx.py` 与 `docx_*.py` 文件现为兼容 shim |
+| `build` | `tools/core/docx/build.py` | DOCX build orchestration；根层仅 `build_final_thesis_docx.py` 保留 compatibility shim |
 | `release-build` | `tools/cli.py` | `prepare-figures -> build -> build summary` |
 | `release-verify` | `tools/cli.py` + `tools/core/validation/citation_links.py` | 重建并校验发布产物 |
 | `postprocess` | `tools/cli.py` + `tools/windows/postprocess_word_format.py/.ps1` | Windows Word 终排 |
@@ -162,7 +162,8 @@
 - `tools/core/extract.py`
 - `tools/core/extraction/code_evidence.py`
 - `tools/core/workspace_checks.py`
-- `tools/core/verify_citation_links.py`
+- `tools/core/validation/citation_links.py`
+- `tools/verify_citation_links.py`
 - `tools/core/document_format.py`
 
 原因：
