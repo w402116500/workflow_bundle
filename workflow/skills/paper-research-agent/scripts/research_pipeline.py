@@ -12,14 +12,14 @@ except Exception:
         current = Path(__file__).resolve()
         for candidate in [current.parent, *current.parents]:
             tools_dir = candidate / "tools"
-            if (tools_dir / "core" / "research_sidecar.py").exists():
+            if (tools_dir / "core" / "authoring" / "research_sidecar.py").exists():
                 return tools_dir
         raise RuntimeError("cannot locate repo tools directory for research pipeline")
 
     TOOLS_DIR = _resolve_tools_dir()
     if str(TOOLS_DIR) not in sys.path:
         sys.path.insert(0, str(TOOLS_DIR))
-    from core.research_sidecar import build_research_index, run_research_sidecar  # type: ignore  # noqa: E402
+    from core.authoring.research_sidecar import build_research_index, run_research_sidecar  # type: ignore  # noqa: E402
 
 
 def main() -> int:

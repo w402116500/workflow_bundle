@@ -19,4 +19,4 @@ This is the current default code-rendering font for the thesis workflow. Both co
   - `sarasa-mono-sc/SarasaMonoSC-Bold.ttf`
   - `sarasa-mono-sc/LICENSE`
 
-The workflow renderers in `tools/core/code_evidence.py` and `tools/core/build_final_thesis_docx.py` use vendored fonts before falling back to local system fonts. `Sarasa Mono SC` remains as the secondary bundled fallback.
+The workflow renderers in `tools/core/extraction/code_evidence.py` and `tools/core/build_final_thesis_docx.py` use vendored fonts before falling back to local system fonts. `Sarasa Mono SC` remains as the secondary bundled fallback.
