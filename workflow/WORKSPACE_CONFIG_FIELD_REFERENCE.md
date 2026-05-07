@@ -46,8 +46,31 @@
 | `tasks.literature_plan_md` | 文献任务规划文件。 | `literature`、人工调研 | 通常不改 |
 | `workflow_state.handoff_json` / `handoff_md` | 当前 workspace 的接手快照。 | `resume`、handoff 刷新 | 通常不改 |
 | `workflow_state.execution_log_md` | workspace 执行日志。 | 过程审计、人工追踪 | 通常不改 |
+| `workflow_state.review_state_json` | 显式人工确认 gate 真源。 | `resume`、`review-state`、phase runtime、release gate | 通常不改 |
 | `workflow_state.workspace_lock_json` | 防止并发改写 workspace 的锁文件。 | 所有变更型命令 | 通常不改 |
 | `workflow_state.workflow_assets_state_json` | 记录 bundle 资产同步状态。 | `resume`、`sync-workflow-assets` | 通常不改 |
+
+`review_state_json` 当前会承载这些正式 gate：
+
+- `project_profile_pending_review`
+- `outline_pending_review`
+- `chapter_review_required`
+- `figure_review_required`
+- `final_delivery_pending_review`
+
+当前自动触发点：
+
+- `scaffold`
+- `prepare-outline`
+- `prepare-writing`
+- `prepare-figures`
+- `finalize-chapter --status polished`
+- `release-verify`
+
+常用操作：
+
+- 手动挂起 review：`python3 workflow_bundle/tools/cli.py review-state set --config <workspace.json> --type <type> --reason "<reason>"`
+- 清除 review gate：`python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json> --notes "<notes>"`
 
 ## `writing` 写作与技能路径
 
@@ -72,7 +95,7 @@
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `scaffold.chapter_template_profile` | 章节骨架策略，如 `blockchain-fullstack`。 | `scaffold` | 一般不改，除非扩模板 |
+| `scaffold.chapter_template_profile` | 章节骨架策略，如 `general-system`。 | `scaffold` | 一般不改，除非扩模板 |
 | `build.input_dir` | 正文真源目录，通常是 `polished_v3`。 | `build`、`prepare-figures`、校验链路 | 通常不改 |
 | `build.diagram_dir` | 图件主目录。 | `prepare-figures`、DOCX 构建 | 一般不改 |
 | `build.output_dir` | Linux 侧构建产物目录。 | `build`、summary 写入 | 一般不改 |
@@ -110,7 +133,7 @@
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `enabled` | 是否启用 AI 生图能力。关掉时 `prepare-ai-figures` 不工作。 | `prepare-ai-figures` | 只有要走 AI 图时才开 |
+| `enabled` | 是否启用 AI 生图能力。关掉时 `prepare-ai-figures` 不工作。 | `prepare-ai-figures` | 只有要走 AI 旁路图时才开 |
 | `provider` | AI 生图提供方。 | `prepare-ai-figures` | 仅切 provider 时改 |
 | `base_url` | API 根地址。 | `prepare-ai-figures` | 仅切网关时改 |
 | `api_key_env` | API key 对应的环境变量名。 | `prepare-ai-figures` | 视环境而定 |
@@ -154,15 +177,27 @@
 
 ### `ai_figure_specs`
 
+这组字段默认应理解成：
+
+- 显式开启的 AI 旁路能力
+- 少数图号的 override 配置
+- 场景插图或临时补充图的配置
+
+不建议把它当成正式论文技术图的默认主链输入。当前正式默认图件主链仍应优先使用：
+
+- `drawio`：功能结构图、系统架构图、流程图
+- `dbdia-er`：E-R 图
+- `PlantUML`：时序图
+
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `<fig>.enabled` | 是否启用该 AI 图号。 | `prepare-ai-figures` | 按需 |
+| `<fig>.enabled` | 是否启用该 AI 图号。 | `prepare-ai-figures` | 仅在明确要走 AI 旁路时按需 |
 | `<fig>.caption` | 该图的标准题注。 | AI manifest、最终 `figure_map` | 要填 |
 | `<fig>.chapter` | 所属章节文件。 | AI manifest、人工定位 | 建议填 |
 | `<fig>.intent` | 这张图想表达什么。 | prompt 构造 | 要填 |
 | `<fig>.diagram_type` | 图类型，如 `architecture`、`function_structure`。 | prompt 构造 | 强烈建议填 |
 | `<fig>.style_notes` | 风格和布局限制。 | prompt 构造 | 强烈建议填 |
-| `<fig>.override_builtin` | 是否覆盖默认确定性图。 | `prepare-ai-figures`、`prepare-figures` | 覆盖内置图时必填 |
+| `<fig>.override_builtin` | 是否覆盖默认确定性图。 | `prepare-ai-figures`、`prepare-figures` | 只有要显式走 AI override 时才填 |
 | `<fig>.reference_guides` | 依赖哪些 guide。 | `prepare-ai-figures` | 有 guide 时填 |
 | `<fig>.reference_images` | 直接给模型看的参考图。 | `prepare-ai-figures` | 可选 |
 

@@ -1,0 +1,37 @@
+{
+  "actor_label": "管理员",
+  "main_use_cases": [
+    {
+      "label": "后台登录"
+    },
+    {
+      "label": "用户管理"
+    },
+    {
+      "label": "商品管理"
+    },
+    {
+      "label": "订单管理"
+    },
+    {
+      "label": "公告管理"
+    }
+  ],
+  "auxiliary_use_cases": [
+    {
+      "label": "密码找回",
+      "relation_type": "extend",
+      "target_main_use_case": "后台登录"
+    },
+    {
+      "label": "商品审核",
+      "relation_type": "include",
+      "target_main_use_case": "商品管理"
+    },
+    {
+      "label": "退款处理",
+      "relation_type": "include",
+      "target_main_use_case": "订单管理"
+    }
+  ]
+}

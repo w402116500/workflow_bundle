@@ -54,6 +54,7 @@ from core.docx.markdown_rules import (
     _is_center_title,
     _match_reference_entry,
     _read_markdown_abstract,
+    _strip_markdown_inline_markup,
     _validate_two_level_figure_table_line,
 )
 from core.docx.parser import ParserContext, _collect_reference_numbers, _parse_md_and_add, _resolve_numbered_figure_override

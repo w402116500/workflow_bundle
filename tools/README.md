@@ -59,6 +59,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py selftest`
 - `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
+- `python3 workflow_bundle/tools/cli.py selftest --summary`
 - `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py postprocess --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py write-build-summary --config <workspace.json> --docx <docx-path>`
@@ -91,7 +92,12 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - 启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 写出 `.dbdia/.dot/.svg` 侧车文件；运行时依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次恢复需要 `java/javac` 与 `node/npm`
 - `prepare-ai-figures` 会把 `ai_figure_specs` 中声明的 AI 插图生成到本地 PNG，写入 `docs/images/generated_ai/`，但不会直接更新 `workspace.json.figure_map`
 - `prepare-reference-guides` 会把 `reference_guide_specs` 中声明的教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
-- 对 `use_case`、`architecture`、`function_structure` 这类 AI 技术图，推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
+- 当前正式默认图件主链应优先使用本地确定性工具：
+  - `drawio`：功能结构图、系统架构图、流程图
+  - `dbdia-er`：E-R 图
+  - `PlantUML`：时序图
+- `prepare-ai-figures` 应视为显式开启的旁路可选能力，不是正式论文技术图的默认主链
+- 对 `use_case`、`architecture`、`function_structure` 这类图，只有在明确要走 AI 旁路 override 时，才推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，并以 `gemini-3.1-flash-image-preview` 作为默认模型；如需继续走 OpenAI Image 兼容链，可把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`
 - `ai_figure_specs` 建议为每张图补齐 `diagram_type`、`style_notes` 与 `reference_guides`，把“图法规范”和“项目特化约束”拆开
 - `er` 图通常不纳入这轮 guide 驱动优化，继续优先走 `er_figure_specs + dbdia-er` 的确定性链路
@@ -120,6 +126,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `version` 会输出当前 bundle 的 semver 版本、建议使用的 semver tag、该 tag 是否已存在、当前 commit、dirty 状态和最近 semver tag，便于做正式发版
 - `selftest` 会先跑 bundle 内 fixture 冷启动回归，并在可选的真实 workspace 上执行 Linux 发布回归；结果汇总到 `selftest_summary.json`
 - `selftest` 现在使用隔离的 active-workspace 指针执行 fixture/workspace 回归，不再污染全局 `workflow/configs/active_workspace.json`
+- `selftest --summary` 提供 widened ordinary-system coverage 的只读摘要视图，适合快速查看当前已验证的普通系统项目族、稳定模块族和待补边界，不运行完整回归
 - `refresh-handoff` 会把当前 workspace 的章节状态、发布状态、阻塞项和下一步命令收敛到 `docs/workflow/handoff.json` / `handoff.md`
 - `resume` 会基于 active workspace 指针和 handoff 输出新的 AI 对话应当读取的最小文件集，而不是假定之前的聊天上下文仍然有效
 - `sync-workflow-assets` 会把 workspace 本地 `workflow/*.md`、`workflow/references/command-map.md` 和 `workflow/skills/*` 同步到当前 bundle 版本，并把 bundle 签名落到 `docs/workflow/workflow_assets_state.json`

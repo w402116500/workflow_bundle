@@ -45,17 +45,18 @@ def generate_queries(
     title = manifest["title"]
     chain_platform = manifest["chain_platform"]
     chain_label = chain_labels.get(chain_platform, chain_platform)
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
     source_text = " ".join(
         [title]
-        + material_pack["sections"]["project_objective"]["summary"]
-        + material_pack["sections"]["business_flows"]["summary"]
-        + material_pack["sections"]["blockchain_design"]["summary"]
+        + material_pack.get("sections", {}).get("project_objective", {}).get("summary", [])
+        + material_pack.get("sections", {}).get("business_flows", {}).get("summary", [])
+        + material_pack.get("sections", {}).get("blockchain_design", {}).get("summary", [])
     )
     lowered = source_text.lower()
     themes = extract_theme_keywords(source_text)
 
     queries: list[str] = []
-    if chain_platform == "fisco":
+    if blockchain_enabled and chain_platform == "fisco":
         queries.extend(
             [
                 "FISCO BCOS system design implementation",
@@ -63,7 +64,7 @@ def generate_queries(
                 "consortium blockchain access control accountability",
             ]
         )
-    else:
+    elif blockchain_enabled:
         queries.extend(
             [
                 "Hyperledger Fabric system design implementation",
@@ -71,8 +72,16 @@ def generate_queries(
                 "Hyperledger Fabric consortium blockchain application",
             ]
         )
+    else:
+        queries.extend(
+            [
+                f"{title} system design implementation",
+                "web information system design and implementation",
+                "management information system architecture and testing",
+            ]
+        )
 
-    if "domain" in themes and any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"]):
+    if blockchain_enabled and "domain" in themes and any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"]):
         queries.extend(
             [
                 "electronic health record blockchain access control",
@@ -80,7 +89,7 @@ def generate_queries(
                 "medical data sharing blockchain privacy",
             ]
         )
-    if "traceability" in themes and any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"]):
+    if blockchain_enabled and "traceability" in themes and any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"]):
         queries.extend(
             [
                 "blockchain traceability system supply chain",
@@ -89,16 +98,18 @@ def generate_queries(
             ]
         )
     if "access_control" in themes:
-        queries.append("blockchain access control smart contract")
+        queries.append("blockchain access control smart contract" if blockchain_enabled else "system access control role permission")
     if "audit" in themes:
-        if "traceability" in themes or any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"]):
+        if blockchain_enabled and ("traceability" in themes or any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"])):
             queries.append("blockchain audit traceability")
-        elif any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"]):
+        elif blockchain_enabled and any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"]):
             queries.append("healthcare blockchain audit access control")
-        else:
+        elif blockchain_enabled:
             queries.append("consortium blockchain accountability and audit")
+        else:
+            queries.append("information system audit logging and operation monitoring")
 
-    queries.append(f"{chain_label} blockchain system")
+    queries.append(f"{chain_label} blockchain system" if blockchain_enabled else "information system design and implementation")
     unique: list[str] = []
     for query in queries:
         if query not in unique:
@@ -112,7 +123,7 @@ def chapter1_section11_prompt(project_profile: dict[str, Any]) -> str:
         return "Section 1.1 should open from the real industry/background problem first, then explain why traditional centralized or conventional product-traceability coordination models cannot adequately solve authenticity, collaboration, accountability, and multi-party trust requirements in the target domain.\n"
     if domain_key == "health_record":
         return "Section 1.1 should open from the real medical/health-data background problem first, then explain why traditional centralized or conventional mechanisms cannot adequately solve privacy, authorization, accountability, and multi-party trust requirements in the target domain.\n"
-    return "Section 1.1 should open from the real industry/background problem first, then explain why traditional centralized or conventional mechanisms cannot adequately solve authenticity, collaboration, accountability, privacy, or multi-party trust requirements in the target domain.\n"
+    return "Section 1.1 should open from the real industry/background problem first, then explain why traditional implementations still have limits in collaboration efficiency, permission control, process traceability, maintainability, or operational feedback within the target domain.\n"
 
 
 def strip_html_tags(text: str) -> str:

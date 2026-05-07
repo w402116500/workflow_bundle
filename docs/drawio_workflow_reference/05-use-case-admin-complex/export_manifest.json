@@ -1,0 +1,20 @@
+{
+  "diagram_id": "use_case_admin_complex",
+  "diagram_type": "use_case",
+  "title": "管理员复杂用例图",
+  "source_file": "campus_market_use_case_admin_complex.drawio",
+  "xml_file": "diagram.xml",
+  "native_svg": null,
+  "native_png": "campus_market_use_case_admin_complex_exported.png",
+  "preview_png": "preview.png",
+  "trimmed_png": null,
+  "primary_export": "campus_market_use_case_admin_complex_exported.png",
+  "formal_exports": [
+    "campus_market_use_case_admin_complex_exported.png"
+  ],
+  "helper_assets": [
+    "preview.png"
+  ],
+  "workflow_ready": true,
+  "notes": "管理员复杂用例图适合作为单角色正式插图，preview.png 仅作参考。"
+}

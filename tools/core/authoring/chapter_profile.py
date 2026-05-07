@@ -44,6 +44,30 @@ def _subfunction_label(subfunction: Any, fallback: str) -> str:
     return str(subfunction or fallback).strip() or fallback
 
 
+def _generic_module_test_kind(module_key: str) -> str:
+    mapping = {
+        "identity": "identity-test-table",
+        "service": "service-test-table",
+        "content": "content-test-table",
+        "query": "query-test-table",
+        "security": "security-test-table",
+        "core": "core-test-table",
+    }
+    return mapping.get(module_key, f"{module_key}-test-table")
+
+
+def _generic_module_test_title(label: str) -> str:
+    return f"{label}功能测试表"
+
+
+def _generic_function_test_section_title(index: int, label: str) -> str:
+    return f"6.2.{index} {label}功能测试"
+
+
+def _generic_core_flow_summary_section(index: int) -> str:
+    return f"6.2.{index} 核心流程用例汇总"
+
+
 def _chapter5_module_terminal_section(module: dict[str, Any], module_pos: int) -> str:
     chapter_index = module_pos + 2
     module_label = module.get("label", f"模块{module_pos + 1}")
@@ -161,16 +185,25 @@ def derive_domain_profile(manifest: dict[str, Any], material_pack: dict[str, Any
         return {"key": "traceability", "label": "产品溯源"}
     if health_score > 0:
         return {"key": "health_record", "label": "健康档案"}
-    return {"key": "generic_blockchain", "label": "区块链应用"}
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    if blockchain_enabled:
+        return {"key": "generic_blockchain", "label": "通用区块链应用"}
+    return {"key": "general_system", "label": "通用信息系统"}
 
 
 def derive_roles(material_pack: dict[str, Any]) -> list[str]:
     text = " ".join(material_pack.get("sections", {}).get("roles_permissions", {}).get("summary", []))
     roles: list[str] = []
     mapping = [
+        ("administrator", "管理员"),
         ("患者", "患者"),
         ("医生", "医生"),
         ("管理员", "管理员"),
+        ("教师", "教师"),
+        ("学生", "学生"),
+        ("操作员", "操作员"),
+        ("审核员", "审核员"),
+        ("审计员", "审计员"),
         ("茶农", "茶农"),
         ("加工厂", "加工厂"),
         ("质检机构", "质检机构"),
@@ -188,6 +221,11 @@ def derive_roles(material_pack: dict[str, Any]) -> list[str]:
         ("manufacturer", "生产方"),
         ("regulator", "监管方"),
         ("admin", "管理员"),
+        ("teacher", "教师"),
+        ("student", "学生"),
+        ("operator", "操作员"),
+        ("reviewer", "审核员"),
+        ("auditor", "审计员"),
     ]
     lowered = text.lower()
     for raw, label in mapping:
@@ -199,6 +237,7 @@ def derive_roles(material_pack: dict[str, Any]) -> list[str]:
 def _detect_modules(domain_key: str, manifest: dict[str, Any], material_pack: dict[str, Any]) -> list[dict[str, Any]]:
     text = _collect_text(material_pack, manifest)
     specs: list[dict[str, Any]]
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
 
     if domain_key == "health_record":
         specs = [
@@ -318,40 +357,165 @@ def _detect_modules(domain_key: str, manifest: dict[str, Any], material_pack: di
             {
                 "key": "identity",
                 "label": "用户与身份管理",
-                "patterns": ["auth", "login", "register", "user"],
+                "patterns": [
+                    "auth",
+                    "login",
+                    "register",
+                    "user",
+                    "account",
+                    "role",
+                    "permission",
+                    "admin",
+                    "teacher",
+                    "student",
+                    "用户",
+                    "账号",
+                    "角色",
+                    "权限",
+                    "管理员",
+                    "教师",
+                    "学生",
+                ],
                 "sections": ["roles_permissions", "api_interfaces"],
                 "subfunctions": [
-                    {"label": "账号接入与登录实现", "keywords": ["login", "register", "auth", "user"]},
-                    {"label": "角色权限与状态管理实现", "keywords": ["role", "permission", "status", "admin"]},
+                    {"label": "账号接入与登录实现", "keywords": ["login", "register", "auth", "account", "user", "username", "password"]},
+                    {"label": "角色权限与状态管理实现", "keywords": ["role", "permission", "status", "admin", "teacher", "student", "audit"]},
                 ],
             },
             {
-                "key": "core",
-                "label": "核心业务管理",
-                "patterns": ["record", "data", "batch", "business", "query", "upload", "create"],
+                "key": "service",
+                "label": "核心业务处理",
+                "patterns": [
+                    "business",
+                    "service",
+                    "process",
+                    "create",
+                    "status",
+                    "submit",
+                    "approve",
+                    "订单",
+                    "借阅",
+                    "报修",
+                    "审批流",
+                    "处理",
+                    "业务",
+                    "审批",
+                ],
                 "sections": ["business_flows", "api_interfaces", "database_design"],
                 "subfunctions": [
-                    {"label": "核心数据建档与录入实现", "keywords": ["create", "record", "upload", "data"]},
-                    {"label": "核心流程状态推进实现", "keywords": ["status", "flow", "process", "submit"]},
-                    {"label": "查询展示与结果反馈实现", "keywords": ["query", "detail", "list", "result"]},
+                    {"label": "业务受理与信息录入实现", "keywords": ["create", "submit", "record", "order", "borrow", "repair", "apply"]},
+                    {"label": "处理调度与状态流转实现", "keywords": ["status", "flow", "process", "approve", "dispatch", "update"]},
+                ],
+            },
+            {
+                "key": "content",
+                "label": "信息发布与主数据管理",
+                "patterns": [
+                    "data",
+                    "master",
+                    "asset",
+                    "book",
+                    "product",
+                    "inventory",
+                    "notice",
+                    "message",
+                    "announce",
+                    "content",
+                    "catalog",
+                    "category",
+                    "资产",
+                    "图书",
+                    "商品",
+                    "库存",
+                    "公告",
+                    "发布",
+                    "分类",
+                ],
+                "sections": ["business_flows", "api_interfaces", "database_design"],
+                "subfunctions": [
+                    {"label": "主数据建档与维护实现", "keywords": ["asset", "book", "product", "inventory", "category", "catalog"]},
+                    {"label": "内容发布与状态维护实现", "keywords": ["notice", "announce", "message", "content", "publish", "status"]},
+                ],
+            },
+            {
+                "key": "query",
+                "label": "查询统计与结果反馈",
+                "patterns": [
+                    "query",
+                    "search",
+                    "detail",
+                    "view",
+                    "result",
+                    "dashboard",
+                    "report",
+                    "stats",
+                    "feedback",
+                    "查询",
+                    "检索",
+                    "详情",
+                    "统计",
+                    "报表",
+                    "结果",
+                    "反馈",
+                ],
+                "sections": ["business_flows", "api_interfaces", "demo_test_evidence"],
+                "subfunctions": [
+                    {"label": "条件检索与详情展示实现", "keywords": ["query", "search", "detail", "view", "list", "result"]},
+                    {"label": "统计分析与结果反馈实现", "keywords": ["dashboard", "report", "stats", "feedback", "notice"]},
                 ],
             },
             {
                 "key": "security",
-                "label": "权限控制与审计",
-                "patterns": ["access", "permission", "audit", "acl", "trace"],
-                "sections": ["api_interfaces", "blockchain_design", "demo_test_evidence"],
+                "label": "权限控制与审计保障",
+                "patterns": [
+                    "access",
+                    "permission",
+                    "audit",
+                    "acl",
+                    "trace",
+                    "monitor",
+                    "log",
+                    "alert",
+                    "异常",
+                    "审计",
+                    "日志",
+                    "监控",
+                    "风控",
+                    "告警",
+                ],
+                "sections": ["api_interfaces", "demo_test_evidence", "risks_conflicts_missing"],
                 "subfunctions": [
-                    {"label": "授权校验与访问控制实现", "keywords": ["access", "permission", "acl", "guard"]},
-                    {"label": "审计留痕与运行监控实现", "keywords": ["audit", "trace", "log", "monitor"]},
+                    {"label": "访问控制与授权校验实现", "keywords": ["access", "permission", "acl", "guard", "authorize"]},
+                    {"label": "审计留痕与运行保障实现", "keywords": ["audit", "trace", "log", "monitor", "alert", "risk"]},
                 ],
             },
         ]
+        if blockchain_enabled:
+            specs.append(
+                {
+                    "key": "blockchain",
+                    "label": "链上协同与存证管理",
+                    "patterns": ["contract", "chaincode", "ledger", "tx", "block", "chain", "fabric", "fisco", "区块链", "链码", "合约", "存证"],
+                    "sections": ["blockchain_design", "business_flows", "api_interfaces"],
+                    "subfunctions": [
+                        {"label": "链上数据上链与事务提交实现", "keywords": ["submit", "invoke", "tx", "contract", "chaincode", "ledger"]},
+                        {"label": "链上查询校验与链下协同实现", "keywords": ["query", "receipt", "proof", "block", "sync", "status"]},
+                    ],
+                }
+            )
 
     modules: list[dict[str, Any]] = []
     for spec in specs:
         if any(pattern in text for pattern in spec["patterns"]):
             modules.append(spec)
+    if domain_key == "general_system":
+        if not modules:
+            modules = list(specs)
+        else:
+            seen = {module["key"] for module in modules}
+            for spec in specs:
+                if spec["key"] not in seen:
+                    modules.append(spec)
     if not modules:
         modules = specs[:2]
     return modules
@@ -369,6 +533,12 @@ def _core_flows(domain_key: str) -> list[str]:
             "批次创建与链上登记流程",
             "多环节记录提交与状态流转流程",
             "溯源码绑定与追溯查询流程",
+        ]
+    if domain_key == "general_system":
+        return [
+            "核心业务处理流程",
+            "信息发布与状态维护流程",
+            "查询统计与结果反馈流程",
         ]
     return [
         "核心业务流程",
@@ -435,6 +605,7 @@ def _base_required_assets(domain_key: str) -> dict[str, list[dict[str, Any]]]:
             _asset_requirement("figures", "flow-diagram", "图4.3 上传确认链上存证流程图", section="4.5.1 上传确认链上存证流程"),
             _asset_requirement("figures", "flow-diagram", "图4.4 授权撤销权限校验流程图", section="4.5.2 授权撤销权限校验流程"),
             _asset_requirement("figures", "flow-diagram", "图4.5 带权限查询与审计追溯流程图", section="4.5.3 带权限查询与审计追溯流程"),
+            _asset_requirement("figures", "sequence-diagram", "图4.6 关键交互时序图", section="4.5.4 关键交互时序设计"),
         ]
         design_tables = [
             _asset_requirement("tables", "database-table-summary", "表4.1 核心数据表摘要", section="4.3.3 主要数据表结构描述"),
@@ -460,6 +631,7 @@ def _base_required_assets(domain_key: str) -> dict[str, list[dict[str, Any]]]:
             _asset_requirement("figures", "flow-diagram", "图4.3 核心业务流程图一", section="4.5.1 批次创建与链上登记流程"),
             _asset_requirement("figures", "flow-diagram", "图4.4 核心业务流程图二", section="4.5.2 多环节记录提交与状态流转流程"),
             _asset_requirement("figures", "flow-diagram", "图4.5 核心业务流程图三", section="4.5.3 溯源码绑定与追溯查询流程"),
+            _asset_requirement("figures", "sequence-diagram", "图4.6 关键交互时序图", section="4.5.4 关键交互时序设计"),
         ]
         design_tables = [
             _asset_requirement("tables", "module-design-mapping-table", "表4.1 功能模块—设计落点映射", section="4.2.1 模块划分与分层落点"),
@@ -488,17 +660,61 @@ def _base_required_assets(domain_key: str) -> dict[str, list[dict[str, Any]]]:
             _asset_requirement("tables", "nonfunctional-test-table", "表6.11 非功能测试项", section="6.3 非功能测试"),
             _asset_requirement("test_artifacts", "test-document", "测试章节至少引用 2 项测试证据", min_count=2, section="6.2 功能测试"),
         ]
+    elif domain_key == "general_system":
+        generic_module_specs = [
+            ("identity", "用户与身份管理"),
+            ("service", "核心业务处理"),
+            ("content", "信息发布与主数据管理"),
+            ("query", "查询统计与结果反馈"),
+            ("security", "权限控制与审计保障"),
+        ]
+        design_figures = [
+            _asset_requirement("figures", "architecture-diagram", "图4.1 系统总体架构图", section="4.1 系统架构设计"),
+            _asset_requirement("figures", "er-diagram", "图4.2 数据库E-R图", section="4.3.2 概念模型 E-R"),
+            _asset_requirement("figures", "flow-diagram", "图4.3 核心业务流程图一", section="4.5.1 核心业务处理流程"),
+            _asset_requirement("figures", "flow-diagram", "图4.4 核心业务流程图二", section="4.5.2 信息发布与状态维护流程"),
+            _asset_requirement("figures", "flow-diagram", "图4.5 核心业务流程图三", section="4.5.3 查询统计与结果反馈流程"),
+            _asset_requirement("figures", "sequence-diagram", "图4.6 关键交互时序图", section="4.5.4 关键交互时序设计"),
+        ]
+        design_tables = [
+            _asset_requirement("tables", "database-table-summary", "表4.1 核心数据表摘要", section="4.3.3 主要数据表结构描述"),
+            _asset_requirement("tables", "module-design-mapping-table", "表4.2 功能模块—设计落点映射", section="4.2.1 模块划分与分层落点"),
+        ]
+        chapter6_tables = [
+            _asset_requirement("tables", "server-hardware-config", "表6.1 服务器端硬件配置表", section="6.1.1 服务器端"),
+            _asset_requirement("tables", "server-software-config", "表6.2 服务器端软件配置表", section="6.1.1 服务器端"),
+            _asset_requirement("tables", "client-hardware-config", "表6.3 客户端硬件配置表", section="6.1.2 客户端"),
+            _asset_requirement("tables", "client-software-config", "表6.4 客户端软件配置表", section="6.1.2 客户端"),
+            *[
+                _asset_requirement(
+                    "tables",
+                    _generic_module_test_kind(module_key),
+                    f"表6.{index + 4} {_generic_module_test_title(module_label)}",
+                    section=_generic_function_test_section_title(index, module_label),
+                )
+                for index, (module_key, module_label) in enumerate(generic_module_specs, start=1)
+            ],
+            _asset_requirement(
+                "tables",
+                "core-flow-test-table",
+                "表6.10 功能测试用例（核心流程汇总）",
+                section=_generic_core_flow_summary_section(len(generic_module_specs) + 1),
+            ),
+            _asset_requirement("tables", "nonfunctional-test-table", "表6.11 非功能测试项", section="6.3 非功能测试"),
+            _asset_requirement("test_artifacts", "test-document", "测试章节至少引用 2 项测试证据", min_count=2, section="6.2 功能测试"),
+        ]
     else:
         design_figures = [
             _asset_requirement("figures", "architecture-diagram", "图4.1 系统总体架构图", section="4.1 系统架构设计"),
             _asset_requirement("figures", "er-diagram", "图4.2 数据库E-R图", section="4.3.2 概念模型 E-R"),
-            _asset_requirement("figures", "flow-diagram", "图4.3 核心业务流程图一", section="4.5.1 批次创建与链上登记流程"),
-            _asset_requirement("figures", "flow-diagram", "图4.4 核心业务流程图二", section="4.5.2 多环节记录提交与状态流转流程"),
-            _asset_requirement("figures", "flow-diagram", "图4.5 核心业务流程图三", section="4.5.3 溯源码绑定与追溯查询流程"),
+            _asset_requirement("figures", "flow-diagram", "图4.3 核心业务流程图一", section="4.5.1 核心业务流程"),
+            _asset_requirement("figures", "flow-diagram", "图4.4 核心业务流程图二", section="4.5.2 权限控制与校验流程"),
+            _asset_requirement("figures", "flow-diagram", "图4.5 核心业务流程图三", section="4.5.3 查询与审计流程"),
+            _asset_requirement("figures", "sequence-diagram", "图4.6 关键交互时序图", section="4.5.4 关键交互时序设计"),
         ]
         design_tables = [
             _asset_requirement("tables", "database-table-summary", "表4.1 核心数据表摘要", section="4.3.3 主要数据表结构描述"),
-            _asset_requirement("tables", "blockchain-transaction-table", "表4.2 链码事务与关键链上能力清单", section="4.4 区块链与链码设计"),
+            _asset_requirement("tables", "module-design-mapping-table", "表4.2 功能模块—设计落点映射", section="4.2.1 模块划分与分层落点"),
         ]
         chapter6_tables = [
             _asset_requirement("tables", "server-hardware-config", "表6.1 服务器端硬件配置表", section="6.1.1 服务器端"),
@@ -556,6 +772,7 @@ def _chapter_profile_for(
 ) -> dict[str, Any]:
     chain_platform = manifest["chain_platform"]
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform)
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
     module_labels = [module["label"] for module in modules]
     role_labels = [f"{role}用例分析" for role in roles]
     flow_labels = _core_flows(domain["key"])
@@ -566,18 +783,24 @@ def _chapter_profile_for(
         *_chapter5_screenshot_requirements(modules),
     ]
 
-    if chain_platform == "fisco":
+    if blockchain_enabled and chain_platform == "fisco":
         chapter_44_children = _numbered_children("4.4", ["链上数据结构与职责划分", "合约—业务功能映射", "链上/链下协同数据流"], ["blockchain_design"])
         tech_23_title = "2.3 智能合约技术"
         tech_23_children = _numbered_children("2.3", ["合约职责与接口摘要", "合约接口可用性说明"], ["blockchain_design"])
         tech_22_title = "2.2 FISCO BCOS 联盟链平台"
         tech_22_children = _numbered_children("2.2", ["本系统的链上职责"], ["blockchain_design"])
-    else:
+    elif blockchain_enabled:
         chapter_44_children = _numbered_children("4.4", ["组织、通道与链码职责划分", "链码事务与账本数据设计", "链上/链下协同数据流"], ["blockchain_design"])
         tech_23_title = "2.3 链码技术"
         tech_23_children = _numbered_children("2.3", ["链码职责与接口摘要", "链码事务说明"], ["blockchain_design"])
         tech_22_title = f"2.2 {chain_label} 区块链平台"
         tech_22_children = _numbered_children("2.2", ["本系统的链上职责"], ["blockchain_design"])
+    else:
+        chapter_44_children = _numbered_children("4.4", ["权限与访问控制设计", "安全机制与运行保障设计", "异常处理与日志追踪设计"], ["api_interfaces", "risks_conflicts_missing", "deployment_runtime"])
+        tech_23_title = "2.3 后端核心支撑技术"
+        tech_23_children = _numbered_children("2.3", ["接口组织与业务编排", "鉴权、日志与异常处理机制"], ["architecture", "api_interfaces", "deployment_runtime"])
+        tech_22_title = "2.2 系统运行平台与开发环境"
+        tech_22_children = _numbered_children("2.2", ["前后端协同方式", "运行环境与部署载体"], ["architecture", "deployment_runtime"])
 
     def _chapter_entry(
         title: str,
@@ -658,14 +881,14 @@ def _chapter_profile_for(
             "2 系统开发工具及技术介绍",
             [
                 _node("2.1 技术栈与选型概览", ["architecture"]),
-                _node(tech_22_title, ["blockchain_design"], tech_22_children),
-                _node(tech_23_title, ["blockchain_design"], tech_23_children),
+                _node(tech_22_title, ["blockchain_design"] if blockchain_enabled else ["architecture", "deployment_runtime"], tech_22_children),
+                _node(tech_23_title, ["blockchain_design"] if blockchain_enabled else ["architecture", "api_interfaces", "deployment_runtime"], tech_23_children),
                 _node("2.4 后端开发框架与关键技术", ["architecture", "api_interfaces"], _numbered_children("2.4", ["分层架构", "鉴权与接口交互方式"], ["architecture", "api_interfaces"])),
                 _node("2.5 前端开发框架与页面组织", ["architecture", "api_interfaces"]),
                 _node("2.6 数据库与存储技术", ["database_design"]),
-                _node("2.7 本章小结", ["architecture", "blockchain_design"]),
+                _node("2.7 本章小结", ["architecture", "blockchain_design"] if blockchain_enabled else ["architecture", "deployment_runtime"]),
             ],
-            ["architecture", "blockchain_design", "deployment_runtime"],
+            ["architecture", "blockchain_design", "deployment_runtime"] if blockchain_enabled else ["architecture", "deployment_runtime", "api_interfaces"],
             "02-系统开发工具及技术介绍.md",
         ),
         "03-需求分析.md": _chapter_entry(
@@ -685,18 +908,25 @@ def _chapter_profile_for(
                 _node("4.1 系统架构设计", ["architecture"]),
                 _node("4.2 功能模块设计", ["architecture", "business_flows"], _numbered_children("4.2", ["模块划分与分层落点", "关键模块协同关系"], ["architecture", "business_flows"])),
                 _node("4.3 数据库设计", ["database_design"], _numbered_children("4.3", ["数据库设计概述", "概念模型 E-R", "主要数据表结构描述"], ["database_design"])),
-                _node("4.4 区块链与合约设计" if chain_platform == "fisco" else "4.4 区块链与链码设计", ["blockchain_design"], chapter_44_children),
-                _node("4.5 核心业务流程", ["business_flows"], _numbered_children("4.5", flow_labels, ["business_flows", "blockchain_design"])),
-                _node("4.6 安全与隐私设计", ["risks_conflicts_missing", "blockchain_design"], _numbered_children("4.6", ["威胁与风险分析", "安全机制汇总"], ["risks_conflicts_missing", "blockchain_design"])),
-                _node("4.7 本章小结", ["architecture", "database_design", "blockchain_design"]),
+                _node("4.4 区块链与合约设计" if blockchain_enabled and chain_platform == "fisco" else ("4.4 区块链与链码设计" if blockchain_enabled else "4.4 权限、安全与运行保障设计"), ["blockchain_design"] if blockchain_enabled else ["api_interfaces", "risks_conflicts_missing", "deployment_runtime"], chapter_44_children),
+                _node(
+                    "4.5 核心业务流程",
+                    ["business_flows"],
+                    [
+                        *_numbered_children("4.5", flow_labels, ["business_flows", "blockchain_design"] if blockchain_enabled else ["business_flows", "api_interfaces"]),
+                        _node("4.5.4 关键交互时序设计", ["business_flows", "blockchain_design"] if blockchain_enabled else ["business_flows", "api_interfaces"]),
+                    ],
+                ),
+                _node("4.6 安全与隐私设计", ["risks_conflicts_missing", "blockchain_design"] if blockchain_enabled else ["risks_conflicts_missing", "api_interfaces", "deployment_runtime"], _numbered_children("4.6", ["威胁与风险分析", "安全机制汇总"], ["risks_conflicts_missing", "blockchain_design"] if blockchain_enabled else ["risks_conflicts_missing", "api_interfaces", "deployment_runtime"])),
+                _node("4.7 本章小结", ["architecture", "database_design", "blockchain_design"] if blockchain_enabled else ["architecture", "database_design", "api_interfaces", "deployment_runtime"]),
             ],
-            ["architecture", "database_design", "blockchain_design", "business_flows"],
+            ["architecture", "database_design", "blockchain_design", "business_flows"] if blockchain_enabled else ["architecture", "database_design", "business_flows", "api_interfaces", "deployment_runtime"],
             "04-系统设计.md",
         ),
         "05-系统实现.md": _chapter_entry(
             "5 系统实现",
             chapter5_sections,
-            ["api_interfaces", "database_design", "blockchain_design", "business_flows", "demo_test_evidence"],
+            ["api_interfaces", "database_design", "blockchain_design", "business_flows", "demo_test_evidence"] if blockchain_enabled else ["api_interfaces", "database_design", "business_flows", "demo_test_evidence", "deployment_runtime"],
             "05-系统实现.md",
             module_implementation_policy=chapter5_module_policy,
         ),
@@ -709,7 +939,7 @@ def _chapter_profile_for(
                     ["demo_test_evidence"],
                     [
                         *_numbered_children("6.2", [f"{label}功能测试" for label in module_labels], ["demo_test_evidence", "business_flows"]),
-                        _node("6.2.6 核心流程用例汇总", ["demo_test_evidence", "business_flows"]),
+                        _node(_generic_core_flow_summary_section(len(module_labels) + 1), ["demo_test_evidence", "business_flows"]),
                     ],
                 ),
                 _node("6.3 非功能测试", ["demo_test_evidence", "risks_conflicts_missing"]),

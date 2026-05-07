@@ -63,7 +63,7 @@ def run_chapter_packet_checks(
 
     chapter4_text = chapter4_path.read_text(encoding="utf-8")
     chapter5_text = chapter5_path.read_text(encoding="utf-8")
-    chapter4_markers = ["<!-- figure:4.2 -->", "<!-- figure:4.3 -->", "<!-- figure:4.4 -->", "<!-- figure:4.5 -->"]
+    chapter4_markers = ["<!-- figure:4.2 -->", "<!-- figure:4.3 -->", "<!-- figure:4.4 -->", "<!-- figure:4.5 -->", "<!-- figure:4.6 -->"]
     chapter5_markers = ["<!-- figure:5.1 -->"]
     if not all(marker in chapter4_text for marker in chapter4_markers):
         chapter4_appendix = "\n\n" + "\n".join(marker for marker in chapter4_markers if marker not in chapter4_text) + "\n"

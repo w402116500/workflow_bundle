@@ -24,6 +24,7 @@ def build_asset_pipeline(
     build_code_assets_from_pack_fn,
     empty_assets_fn,
 ) -> dict[str, Any]:
+    blockchain_enabled = bool(section_inputs.get("blockchain_enabled"))
     visual_assets = build_visual_assets_fn(project_root)
     derived_diagram_assets = build_derived_diagram_assets_fn(
         project_root,
@@ -33,6 +34,8 @@ def build_asset_pipeline(
         section_inputs["api_items"],
         section_inputs["tables"],
         section_inputs["flows"],
+        domain_key=section_inputs["domain_key"],
+        blockchain_enabled=blockchain_enabled,
     )
     technology_assets = build_technology_assets_fn(project_root, manifest, manifest.get("source_paths", {}))
     role_assets = build_role_assets_fn(project_root, section_inputs["normalized_roles"], section_inputs["domain_key"])
@@ -48,12 +51,16 @@ def build_asset_pipeline(
         section_inputs["tables"],
         section_inputs["database_doc"],
     )
-    blockchain_assets = build_blockchain_assets_fn(
-        project_root,
-        section_inputs["blockchain_items"],
-        section_inputs["blockchain_evidence"],
-        section_inputs["chaincode_doc"],
-        manifest.get("chain_platform", "fabric"),
+    blockchain_assets = (
+        build_blockchain_assets_fn(
+            project_root,
+            section_inputs["blockchain_items"],
+            section_inputs["blockchain_evidence"],
+            section_inputs["chaincode_doc"],
+            manifest.get("chain_platform", "fabric"),
+        )
+        if blockchain_enabled
+        else empty_assets_fn()
     )
     chapter4_design_assets = (
         build_traceability_design_table_assets_fn(
@@ -79,6 +86,8 @@ def build_asset_pipeline(
         section_inputs["demo_evidence"],
         manifest_title=manifest["title"],
         flow_items=section_inputs["flows"],
+        domain_key=section_inputs["domain_key"],
+        blockchain_enabled=blockchain_enabled,
     )
     code_assets = build_code_assets_fn(
         project_root,

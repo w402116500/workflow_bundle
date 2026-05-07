@@ -4,7 +4,16 @@ import re
 from pathlib import Path
 from typing import Any
 
-from core.shared.project_common import CHAIN_LABELS, build_workspace_config, make_relative, read_text_safe, slugify_name, write_json, write_text
+from core.shared.project_common import (
+    CHAIN_LABELS,
+    DEFAULT_PROJECT_TYPE,
+    build_workspace_config,
+    make_relative,
+    read_text_safe,
+    slugify_name,
+    write_json,
+    write_text,
+)
 from core.runtime_state import append_workspace_execution_log, refresh_workspace_handoff, set_active_workspace, sync_workspace_workflow_assets
 
 
@@ -69,6 +78,13 @@ def _score_chain_platform(project_root: Path) -> tuple[dict[str, int], list[str]
     return scores, reasons
 
 
+def detect_project_capabilities(project_root: Path) -> dict[str, bool]:
+    scores, _ = _score_chain_platform(project_root)
+    return {
+        "blockchain": (scores["fisco"] + scores["fabric"]) > 0,
+    }
+
+
 def detect_chain_platform(project_root: Path, requested: str) -> tuple[str, str, list[str]]:
     if requested in {"fisco", "fabric"}:
         return requested, "explicit", [f"chain platform fixed by user: {requested}"]
@@ -77,9 +93,9 @@ def detect_chain_platform(project_root: Path, requested: str) -> tuple[str, str,
     platform = "fisco" if scores["fisco"] >= scores["fabric"] else "fabric"
     confidence = "high" if abs(scores["fisco"] - scores["fabric"]) >= 3 else "medium"
     if scores["fisco"] == 0 and scores["fabric"] == 0:
-        platform = "fisco"
+        platform = "fabric"
         confidence = "low"
-        reasons.append("no strong chain indicator found; defaulted to fisco")
+        reasons.append("no strong chain indicator found; defaulted to fabric as a lower-assumption blockchain placeholder")
     return platform, confidence, reasons
 
 
@@ -250,13 +266,23 @@ def detect_stack(project_root: Path, source_paths: dict[str, str], chain_platfor
     }
 
 
-def _collect_missing_inputs(source_paths: dict[str, str], document_paths: dict[str, list[str]], chain_platform: str) -> list[str]:
+def _collect_missing_inputs(
+    source_paths: dict[str, str],
+    document_paths: dict[str, list[str]],
+    chain_platform: str,
+    project_capabilities: dict[str, bool],
+) -> list[str]:
     missing: list[str] = []
     required_sources = ["frontend", "backend", "database", "ops_docs"]
-    required_sources.append("contracts" if chain_platform == "fisco" else "chaincode")
+    if project_capabilities.get("blockchain"):
+        required_sources.append("contracts" if chain_platform == "fisco" else "chaincode")
     for key in required_sources:
         if not source_paths.get(key):
             missing.append(f"missing source path: {key}")
+    if project_capabilities.get("blockchain"):
+        blockchain_path = source_paths.get("contracts") or source_paths.get("chaincode")
+        if not blockchain_path:
+            missing.append("blockchain capability detected but no contract/chaincode source path resolved")
     for key in ["requirements", "design"]:
         if not document_paths.get(key):
             missing.append(f"missing document category: {key}")
@@ -294,10 +320,11 @@ def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | 
     project_root = project_root.resolve()
     workspace_root = out_dir.resolve()
     chain_platform, confidence, reasons = detect_chain_platform(project_root, chain)
+    project_capabilities = detect_project_capabilities(project_root)
     source_paths = detect_source_paths(project_root, chain_platform)
     document_paths = detect_document_paths(project_root)
     stack = detect_stack(project_root, source_paths, chain_platform)
-    missing_inputs = _collect_missing_inputs(source_paths, document_paths, chain_platform)
+    missing_inputs = _collect_missing_inputs(source_paths, document_paths, chain_platform, project_capabilities)
 
     workspace_root.mkdir(parents=True, exist_ok=True)
     for rel in [
@@ -324,7 +351,7 @@ def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | 
         "project_id": slugify_name(title),
         "title": title,
         "discipline": discipline or "计算机类",
-        "project_type": "blockchain-fullstack",
+        "project_type": DEFAULT_PROJECT_TYPE,
         "project_root": str(project_root),
         "chain_platform": chain_platform,
         "detection_confidence": confidence,
@@ -336,6 +363,7 @@ def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | 
         },
         "source_paths": source_paths,
         "document_paths": document_paths,
+        "project_capabilities": project_capabilities,
         "detected_stack": stack,
         "missing_inputs": missing_inputs,
     }

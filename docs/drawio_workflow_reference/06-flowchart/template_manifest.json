@@ -1,0 +1,76 @@
+{
+  "diagram_id": "flowchart",
+  "diagram_type": "flowchart",
+  "title": "流程图",
+  "template_level": "stable",
+  "recommended_for_workflow": true,
+  "layout_family": "horizontal_primary_flow_with_side_branches",
+  "fixed_layout_rules": [
+    "主流程优先保持横向主线",
+    "处理节点使用矩形",
+    "判断节点使用菱形",
+    "判断节点必须保留双分支",
+    "默认使用黑白风格和正交直线",
+    "异常分支尽量向下或向侧边收束"
+  ],
+  "parameter_fields": [
+    {
+      "name": "start_label",
+      "required": true,
+      "kind": "text",
+      "description": "开始节点文案"
+    },
+    {
+      "name": "end_label",
+      "required": true,
+      "kind": "text",
+      "description": "结束节点文案"
+    }
+  ],
+  "repeatable_blocks": [
+    {
+      "name": "main_steps",
+      "description": "主流程处理步骤",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 2,
+      "max_items": 8
+    },
+    {
+      "name": "decision_nodes",
+      "description": "判断节点列表",
+      "item_fields": [
+        "label",
+        "yes_label",
+        "no_label"
+      ],
+      "min_items": 1,
+      "max_items": 4
+    },
+    {
+      "name": "exception_steps",
+      "description": "异常分支处理步骤",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 0,
+      "max_items": 5
+    }
+  ],
+  "non_parameterized_elements": [
+    "主线横向优先策略",
+    "节点形状规则",
+    "黑白风格",
+    "直线/正交线规则"
+  ],
+  "manual_adjustment_risk": "medium",
+  "default_generation_order": [
+    "start_label",
+    "main_steps",
+    "decision_nodes",
+    "exception_steps",
+    "end_label"
+  ],
+  "notes": "当前已适合作为稳定模板，但步骤数量变化较大时仍建议人工压缩间距。"
+}

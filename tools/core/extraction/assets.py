@@ -542,7 +542,14 @@ def _role_matrix_rows(domain_key: str, roles: list[str]) -> list[list[str]]:
     return rows[:12]
 
 
-def _detect_domain_key(title: str, api_items: list[str], page_names: list[str], flow_items: list[str]) -> str:
+def _detect_domain_key(
+    title: str,
+    api_items: list[str],
+    page_names: list[str],
+    flow_items: list[str],
+    *,
+    blockchain_enabled: bool = False,
+) -> str:
     text = " ".join([title] + api_items + page_names + flow_items).lower()
     trace_tokens = ["trace", "batch", "logistics", "qrcode", "溯源", "批次", "茶", "二维码", "supply"]
     health_tokens = ["health", "medical", "ehr", "patient", "doctor", "医疗", "病历", "患者", "医生"]
@@ -552,7 +559,17 @@ def _detect_domain_key(title: str, api_items: list[str], page_names: list[str], 
         return "traceability"
     if health_score > 0:
         return "health_record"
-    return "generic_blockchain"
+    return "generic_blockchain" if blockchain_enabled else "general_system"
+
+
+def _generic_module_test_specs() -> list[dict[str, str]]:
+    return [
+        {"key": "identity", "kind": "identity-test-table", "label": "用户与身份管理", "section": "6.2.1 用户与身份管理功能测试"},
+        {"key": "service", "kind": "service-test-table", "label": "核心业务处理", "section": "6.2.2 核心业务处理功能测试"},
+        {"key": "content", "kind": "content-test-table", "label": "信息发布与主数据管理", "section": "6.2.3 信息发布与主数据管理功能测试"},
+        {"key": "query", "kind": "query-test-table", "label": "查询统计与结果反馈", "section": "6.2.4 查询统计与结果反馈功能测试"},
+        {"key": "security", "kind": "security-test-table", "label": "权限控制与审计保障", "section": "6.2.5 权限控制与审计保障功能测试"},
+    ]
 
 
 def _pick_matches(candidates: list[str], keywords: list[str], limit: int = 4) -> list[str]:
@@ -657,13 +674,19 @@ def _build_technology_assets(
 ) -> dict[str, list[dict[str, Any]]]:
     assets = _empty_assets()
     stack = manifest.get("detected_stack", {})
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
     rows = [
-        ["前端", stack.get("frontend_framework", "unknown"), "承担多角色业务录入、状态展示与溯源查询交互"],
-        ["后端", stack.get("backend_framework", "unknown"), "负责接口提供、业务编排、权限控制与链码调用封装"],
-        ["数据库", stack.get("database_kind", "unknown"), "保存用户、主档、过程记录、预警信息与交易映射等链下数据"],
-        ["区块链", CHAIN_LABELS.get(manifest["chain_platform"], manifest["chain_platform"]), "保存关键摘要、状态约束与可信凭证"],
-        ["链交互", stack.get("chain_sdk", "unknown"), "完成后端与区块链之间的交易提交、查询与回执处理"],
+        ["前端", stack.get("frontend_framework", "unknown"), "承担页面展示、表单交互、角色操作入口与状态反馈。"],
+        ["后端", stack.get("backend_framework", "unknown"), "负责接口提供、业务编排、权限控制与数据处理。"],
+        ["数据库", stack.get("database_kind", "unknown"), "保存用户、业务主档、过程记录、测试与运行相关链下数据。"],
     ]
+    if blockchain_enabled:
+        rows.extend(
+            [
+                ["区块链", CHAIN_LABELS.get(manifest["chain_platform"], manifest["chain_platform"]), "保存关键摘要、状态约束与可信凭证。"],
+                ["链交互", stack.get("chain_sdk", "unknown"), "完成后端与区块链之间的交易提交、查询与回执处理。"],
+            ]
+        )
     _add_asset(
         assets,
         _make_table_asset(
@@ -714,21 +737,36 @@ def _build_derived_diagram_assets(
     api_items: list[str],
     table_names: list[str],
     flow_items: list[str],
+    *,
+    domain_key: str | None = None,
+    blockchain_enabled: bool | None = None,
 ) -> dict[str, dict[str, list[dict[str, Any]]]]:
     section_assets = {
         "architecture": _empty_assets(),
         "database_design": _empty_assets(),
         "business_flows": _empty_assets(),
     }
-    domain_key = _detect_domain_key(manifest.get("title", ""), api_items, page_names, flow_items)
     stack = manifest.get("detected_stack", {})
+    if blockchain_enabled is None:
+        blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    if domain_key is None:
+        domain_key = _detect_domain_key(
+            manifest.get("title", ""),
+            api_items,
+            page_names,
+            flow_items,
+            blockchain_enabled=blockchain_enabled,
+        )
 
     architecture_lines = [
         f"表现层: {stack.get('frontend_framework', 'unknown')} | source: {source_paths.get('frontend') or 'missing'}",
         f"业务层: {stack.get('backend_framework', 'unknown')} | source: {source_paths.get('backend') or 'missing'}",
         f"数据层: {stack.get('database_kind', 'unknown')} | source: {source_paths.get('database') or 'missing'}",
-        f"区块链层: {CHAIN_LABELS.get(manifest['chain_platform'], manifest['chain_platform'])} | source: {source_paths.get('contracts') or source_paths.get('chaincode') or 'missing'}",
     ]
+    if blockchain_enabled:
+        architecture_lines.append(
+            f"区块链层: {CHAIN_LABELS.get(manifest['chain_platform'], manifest['chain_platform'])} | source: {source_paths.get('contracts') or source_paths.get('chaincode') or 'missing'}"
+        )
     _add_asset(
         section_assets["architecture"],
         _make_asset(
@@ -1210,6 +1248,8 @@ def _build_test_assets(
     *,
     manifest_title: str = "",
     flow_items: list[str] | None = None,
+    domain_key: str | None = None,
+    blockchain_enabled: bool = False,
 ) -> dict[str, list[dict[str, Any]]]:
     assets = _empty_assets()
     flow_items = flow_items or []
@@ -1334,7 +1374,8 @@ def _build_test_assets(
     browser_desc = "待根据实际页面验证浏览器补充"
     test_tool_desc = "浏览器开发者工具 / Postman" if ("Postman" in (manual_test_doc[1] if manual_test_doc else "")) else "待根据实际测试工具补充"
 
-    domain_key = _detect_domain_key(manifest_title, [], [], flow_items)
+    if domain_key is None:
+        domain_key = _detect_domain_key(manifest_title, [], [], flow_items, blockchain_enabled=blockchain_enabled)
     all_docs_text = "\n".join(text for _, text in doc_texts)
     docs_lower = all_docs_text.lower()
 
@@ -1390,9 +1431,14 @@ def _build_test_assets(
         ["操作系统", fallback_value(server_os)],
         ["后端", backend_framework + (f"；默认端口 {backend_port}" if backend_port else "")],
         ["数据库", database_label],
-        ["区块链平台", chain_platform + (f"；网络 {fabric_network}" if fabric_network else "")],
-        ["链交互组件", chain_sdk + (f"；链码 {chaincode_name}" if chaincode_name else "")],
     ]
+    if blockchain_enabled:
+        server_software_rows.extend(
+            [
+                ["区块链平台", chain_platform + (f"；网络 {fabric_network}" if fabric_network else "")],
+                ["链交互组件", chain_sdk + (f"；链码 {chaincode_name}" if chaincode_name else "")],
+            ]
+        )
     client_hardware_rows = [
         ["CPU", "待根据当前测试主机补充"],
         ["内存", "待根据当前测试主机补充"],
@@ -1480,17 +1526,30 @@ def _build_test_assets(
                 "；".join(frontend_env_bits) + "。",
                 _join_source_paths(frontend_test_path, start_doc_path, overall_doc_path),
             ],
-            [
-                "区块链与链码环境",
-                "；".join(chain_env_bits) + "。",
-                _join_source_paths(deploy_doc_path, overall_doc_path),
-            ],
+        ]
+        if blockchain_enabled:
+            env_rows.append(
+                [
+                    "区块链与链码环境",
+                    "；".join(chain_env_bits) + "。",
+                    _join_source_paths(deploy_doc_path, overall_doc_path),
+                ]
+            )
+        else:
+            env_rows.append(
+                [
+                    "权限与运行保障",
+                    "基于后端接口、数据库和运行日志验证角色权限控制、异常处理和运行状态反馈。",
+                    _join_source_paths(backend_report_path, manual_test_path, overall_doc_path),
+                ]
+            )
+        env_rows.append(
             [
                 "测试执行方式",
                 " + ".join(test_env_bits) + "。",
                 _join_source_paths(manual_test_path, frontend_test_path, backend_report_path),
-            ],
-        ]
+            ]
+        )
 
     source_candidates: list[dict[str, str]] = []
     for path, text in doc_texts:
@@ -1763,30 +1822,26 @@ def _build_test_assets(
     else:
         result_rows = [
             ["核心业务链路", "待补", "待根据测试报告补充。"],
+            ["信息发布与状态维护", "待补", "待根据测试报告补充。"],
+            ["查询统计与结果反馈", "待补", "待根据测试报告补充。"],
             ["权限与界面边界", "待补", "待根据测试报告补充。"],
         ]
+        generic_rows = {
+            "identity": [["1", "账号注册、登录与角色鉴权", "登录成功；角色权限边界生效", "待补"]],
+            "service": [["1", "提交核心业务单据并推进状态", "业务受理成功；状态按预期流转", "待补"]],
+            "content": [["1", "维护主数据并发布通知/内容", "主数据保存成功；发布结果可见", "待补"]],
+            "query": [["1", "按条件检索并查看统计结果", "检索成功；结果与统计信息正常展示", "待补"]],
+            "security": [["1", "执行权限校验、日志审计与异常拦截", "越权访问被拦截；审计记录可追踪", "待补"]],
+        }
         module_test_assets = [
             {
-                "kind": "identity-test-table",
-                "title": "用户与身份管理功能测试表",
-                "section": "6.2.1 用户与身份管理功能测试",
+                "kind": spec["kind"],
+                "title": f"{spec['label']}功能测试表",
+                "section": spec["section"],
                 "note": "待根据测试文档补充。",
-                "rows": [["1", "待补", "待补", "待补"]],
-            },
-            {
-                "kind": "record-test-table",
-                "title": "核心业务管理功能测试表",
-                "section": "6.2.2 核心业务管理功能测试",
-                "note": "待根据测试文档补充。",
-                "rows": [["1", "待补", "待补", "待补"]],
-            },
-            {
-                "kind": "audit-test-table",
-                "title": "查询与审计功能测试表",
-                "section": "6.2.3 查询与审计功能测试",
-                "note": "待根据测试文档补充。",
-                "rows": [["1", "待补", "待补", "待补"]],
-            },
+                "rows": generic_rows.get(spec["key"], [["1", "待补", "待补", "待补"]]),
+            }
+            for spec in _generic_module_test_specs()
         ]
         core_flow_rows = [["TC-01", "待补", "待补", "待补", "待补", "待补", "待补"]]
         nonfunctional_rows = [["待补", "待补", "待补", "待补"]]
@@ -1904,7 +1959,11 @@ def _build_test_assets(
             "core-flow-test-table",
             "功能测试用例（核心流程汇总）",
             chapter_candidates=["06-系统测试.md"],
-            section_candidates=["6.2.6 核心流程用例汇总"],
+            section_candidates=[
+                "6.2.6 核心流程用例汇总"
+                if domain_key in {"traceability", "health_record"}
+                else "6.2.6 核心流程用例汇总"
+            ],
             evidence_level="derived",
             source_path_override=_join_source_paths(manual_test_path, frontend_test_path, backend_report_path),
             note="核心流程用例汇总表，按完整业务主线生成。",

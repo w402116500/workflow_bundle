@@ -120,10 +120,13 @@ def _render_section_tree(
 
 def _render_chapter(filename: str, chapter_info: dict[str, Any], material_pack: dict[str, Any], literature_plan_rel: str) -> str:
     chain_label = CHAIN_LABELS.get(material_pack["metadata"]["chain_platform"], material_pack["metadata"]["chain_platform"])
+    blockchain_enabled = bool((material_pack.get("metadata", {}).get("project_capabilities") or {}).get("blockchain"))
     if filename == "00-摘要.md":
-        return "（根据材料包补充中文摘要正文）\n\n关键词：" + chain_label + "；区块链；系统设计；系统实现；论文工作流\n"
+        keywords = [chain_label, "区块链", "系统设计", "系统实现", "论文工作流"] if blockchain_enabled else ["系统设计", "系统实现", "软件工程", "业务流程", "功能模块"]
+        return "（根据材料包补充中文摘要正文）\n\n关键词：" + "；".join(keywords) + "\n"
     if filename == "00-Abstract.md":
-        return "(Fill the English abstract based on the material pack.)\n\nKey words: blockchain; thesis workflow; system design; system implementation\n"
+        keywords = "blockchain; thesis workflow; system design; system implementation" if blockchain_enabled else "system design; system implementation; software engineering; business process; functional modules"
+        return "(Fill the English abstract based on the material pack.)\n\nKey words: " + keywords + "\n"
     if filename == "REFERENCES.md":
         return "[1] 待根据 docs/tasks/literature_plan.md 与 reference registry 补充正式参考文献。\n"
 
@@ -160,24 +163,41 @@ def _render_chapter(filename: str, chapter_info: dict[str, Any], material_pack: 
     return "\n".join(lines) + "\n"
 
 
-def _render_literature_plan(title: str, chain_platform: str) -> str:
+def _render_literature_plan(title: str, chain_platform: str, *, blockchain_enabled: bool) -> str:
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform)
+    search_keywords = [
+        f"- 中文：{title}",
+    ]
+    if blockchain_enabled:
+        search_keywords.extend(
+            [
+                f"- 中文：{chain_label} 系统设计 与 实现",
+                f"- 中文：{chain_label} 区块链 应用",
+                f"- English: {chain_label} system design and implementation",
+                f"- English: {chain_label} blockchain application",
+            ]
+        )
+    else:
+        search_keywords.extend(
+            [
+                "- 中文：系统设计 与 实现",
+                "- 中文：Web 管理系统 架构设计",
+                "- English: system design and implementation",
+                "- English: web information system architecture",
+            ]
+        )
     return "\n".join(
         [
             "# Literature Plan",
             "",
             "## Search Keywords",
             "",
-            f"- 中文：{title}",
-            f"- 中文：{chain_label} 系统设计 与 实现",
-            f"- 中文：{chain_label} 区块链 应用",
-            f"- English: {chain_label} system design and implementation",
-            f"- English: {chain_label} blockchain application",
+            *search_keywords,
             "",
             "## Tasks",
             "",
             "- 收集近 5 年相关论文与应用案例。",
-            "- 区分系统设计类、访问控制类、数据存证类、审计追溯类文献。",
+            "- 区分系统设计类、模块实现类、权限控制类、测试与运维类文献。",
             "- 形成研究现状对比表，补入 01-绪论.md。",
             "- 将筛选后的正式参考文献补入 REFERENCES.md。",
             "",
@@ -222,7 +242,14 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
         else:
             skipped_existing_chapters.append(filename)
 
-    write_text(material_paths["literature_plan_md"], _render_literature_plan(manifest["title"], manifest["chain_platform"]))
+    write_text(
+        material_paths["literature_plan_md"],
+        _render_literature_plan(
+            manifest["title"],
+            manifest["chain_platform"],
+            blockchain_enabled=bool((material_pack.get("metadata", {}).get("project_capabilities") or {}).get("blockchain")),
+        ),
+    )
     return {
         "polished_dir": polished_dir,
         "literature_plan": material_paths["literature_plan_md"],

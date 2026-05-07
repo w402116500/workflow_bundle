@@ -46,7 +46,7 @@
     "paper_reader_skill_path": "workflow/skills/paper-reader/SKILL.md"
   },
   "scaffold": {
-    "chapter_template_profile": "blockchain-fullstack"
+    "chapter_template_profile": "general-system"
   },
   "build": {
     "input_dir": "polished_v3",
@@ -155,6 +155,6 @@
     "project_root": "/abs/path/to/project",
     "title": "论文题目",
     "discipline": "计算机类",
-    "chain_platform": "fisco"
+    "chain_platform": "fabric"
   }
 }

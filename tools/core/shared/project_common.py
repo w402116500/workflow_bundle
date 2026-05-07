@@ -14,8 +14,13 @@ CHAIN_LABELS = {
     "fabric": "Hyperledger Fabric",
 }
 
+DEFAULT_PROJECT_TYPE = "general-system"
+DEFAULT_CHAPTER_TEMPLATE_PROFILE = "general-system"
+DEFAULT_KEYWORDS_CN_GENERIC = "系统设计；系统实现；软件工程；本科毕业设计；计算机应用"
+DEFAULT_KEYWORDS_EN_GENERIC = "system design; system implementation; software engineering; undergraduate thesis; computer application"
+
 MATERIAL_PACK_SCHEMA_VERSION = 10
-PROJECT_PROFILE_SCHEMA_VERSION = 16
+PROJECT_PROFILE_SCHEMA_VERSION = 17
 CHAPTER_PACKET_SCHEMA_VERSION = 13
 CODE_EVIDENCE_SCHEMA_VERSION = 3
 
@@ -148,6 +153,7 @@ def build_workspace_config(project_root: Path, title: str, workspace_root: Path,
             "handoff_json": "docs/workflow/handoff.json",
             "handoff_md": "docs/workflow/handoff.md",
             "execution_log_md": "docs/workflow/execution_log.md",
+            "review_state_json": "docs/workflow/review_state.json",
             "workspace_lock_json": "docs/workflow/workspace.lock.json",
             "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json",
         },
@@ -174,7 +180,7 @@ def build_workspace_config(project_root: Path, title: str, workspace_root: Path,
             "paper_reader_skill_path": "workflow/skills/paper-reader/SKILL.md",
         },
         "scaffold": {
-            "chapter_template_profile": "blockchain-fullstack",
+            "chapter_template_profile": DEFAULT_CHAPTER_TEMPLATE_PROFILE,
         },
         "build": {
             "input_dir": "polished_v3",
@@ -202,8 +208,8 @@ def build_workspace_config(project_root: Path, title: str, workspace_root: Path,
             },
         },
         "defaults": {
-            "keywords_cn": DEFAULT_KEYWORDS_CN if chain_platform == "fisco" else f"{chain_label}；区块链；系统设计；系统实现；论文工作流",
-            "keywords_en": DEFAULT_KEYWORDS_EN if chain_platform == "fisco" else f"{chain_label}; blockchain; system design; system implementation; thesis workflow",
+            "keywords_cn": DEFAULT_KEYWORDS_CN_GENERIC,
+            "keywords_en": DEFAULT_KEYWORDS_EN_GENERIC,
         },
         "image_generation": {
             "enabled": False,
@@ -267,6 +273,7 @@ def workflow_state_paths(config: dict[str, Any], workspace_root: Path) -> dict[s
         "handoff_json": workspace_root / workflow_state.get("handoff_json", "docs/workflow/handoff.json"),
         "handoff_md": workspace_root / workflow_state.get("handoff_md", "docs/workflow/handoff.md"),
         "execution_log_md": workspace_root / workflow_state.get("execution_log_md", "docs/workflow/execution_log.md"),
+        "review_state_json": workspace_root / workflow_state.get("review_state_json", "docs/workflow/review_state.json"),
         "workspace_lock_json": workspace_root / workflow_state.get("workspace_lock_json", "docs/workflow/workspace.lock.json"),
         "workflow_assets_state_json": workspace_root / workflow_state.get("workflow_assets_state_json", "docs/workflow/workflow_assets_state.json"),
     }

@@ -9,6 +9,746 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-07 (current-facing docs final consistency close-out)
+
+- Purpose: 收掉 generalized mainline 实施完成后遗留在 `task_plan.md` 中的两处状态漂移，并对 current-facing 文档做一次最终一致性 sweep，确认正式运行口径已经同步。
+- Changes:
+  - 更新 `task_plan.md`：
+    - `Generalization Batch 3` 状态改为 `complete`
+    - 图件主链接入批次单独明确为 `Generalization Batch 4`
+    - `Keep AI figures as explicit optional side lane only` 改为已完成
+    - `Generalization Batch 4` 状态改为 `complete`
+    - `Current Phase` 收口为：
+      - `Generalized mainline complete; current-facing docs synchronized`
+  - 更新 `progress.md` / `findings.md`：
+    - 记录 current-facing docs sweep 的正式结论
+    - 明确 current truth 与历史快照的边界
+- Notes:
+  - 这次 sweep 只覆盖 current-facing 文档，不重写 `docs/releases/` 等历史快照资产。
+  - close-out 结果是：当前运行口径、figure mainline、AI side-lane policy、review-state runtime、ordinary-system coverage/applicability 文档已经对齐。
+- Validation:
+  - `rg` targeted sweep over current-facing docs
+  - `git diff --check`
+
+## 2026-05-07 (selective historical strategy-doc cleanup)
+
+- Purpose: 不全量重写历史说明文档，但把最容易被误读成“当前正式口径”的历史策略文档收口，明确它们的角色边界。
+- Changes:
+  - 更新：
+    - `docs/workflow_generalization_strategy/README.md`
+    - `01-generalization-roadmap.md`
+    - `06-current-workflow-figure-types.md`
+    - `07-why-ai-override-is-not-a-stable-primary-path.md`
+    - `08-figure-tooling-plan-by-diagram-type.md`
+  - 统一补充“状态说明”或索引提示，明确区分：
+    - 历史策略/诊断/选型形成过程
+    - 当前 runtime truth / current-facing operational docs
+- Notes:
+  - 这一步不改写历史论证正文，只降低误读风险。
+  - `docs/releases/` 等历史快照继续保持历史性质。
+- Validation:
+  - targeted `rg` sweep over strategy/current-facing docs
+  - `git diff --check`
+
+## 2026-05-07 (prepare local v0.8.0 release cut)
+
+- Purpose: 把这轮 generalized mainline 改造、deterministic figure mainline 接线、review-state runtime 和 widened ordinary-system validation 收口为一个正式本地版本，避免后续继续迭代时丢失稳定切点。
+- Changes:
+  - 更新根层 `VERSION` 到 `0.8.0`。
+  - 更新 `CHANGELOG.md`，新增 `0.8.0` minor release 记录。
+  - 更新 `workflow/11-versioning-and-release.md` 的当前版本说明到 `0.8.0`。
+  - 新增：
+    - `docs/releases/v0.8.0.md`
+  - 更新：
+    - `docs/releases/README.md`
+  - 顺手修正 `.gitignore` 中对 `docs/figure_tooling_playground/` 的错误绝对路径写法，改回相对路径。
+- Notes:
+  - 这次版本切点不是单纯维护性 patch，而是 generalized workflow mainline 的阶段性 minor release。
+  - 本地临时 PNG 不纳入版本资产。
+- Validation:
+  - `python3 tools/cli.py version`
+  - `python3 tools/cli.py reference-library --summary`
+  - `python3 tools/cli.py selftest --summary`
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 5 explicit review-state runtime slice)
+
+## 2026-05-07 (ordinary-system coverage summary surfaced in selftest CLI)
+
+- Purpose: 把 widened ordinary-system generalized coverage 从“只能翻 `selftest_summary.json` 的机器可读摘要”提升成 workflow-facing 诊断输出，让维护者直接运行 `python3 tools/cli.py selftest` 就能看到当前普通系统覆盖面。
+- Changes:
+  - 更新 `tools/cli.py`：
+    - `selftest` 命令现在在标准输出中追加：
+      - `ordinary_system_coverage_status`
+      - `ordinary_system_validated_fixture_count`
+      - `ordinary_system_project_families`
+      - `ordinary_system_module_families`
+      - `ordinary_system_pending_edge_families`
+  - 保持 `selftest_summary.json` 仍然是真正的完整 machine-readable artifact；CLI 这里只做高信号摘要展示。
+- Notes:
+  - 这一步不把 coverage summary 接进 `resume`，因为它属于 bundle 自检覆盖事实，不属于某个 workspace 的 runtime 状态。
+  - 当前 ordinary-system widened coverage 仍以 `selftest_summary.json` 为完整真源，而 CLI 摘要只负责降低人工查看门槛。
+- Validation:
+  - `python3 tools/cli.py selftest --out-root /tmp/workflow_bundle_selftest_cli_summary_probe`
+  - `git diff --check`
+
+## 2026-05-07 (ordinary-system coverage quick summary CLI)
+
+- Purpose: 继续降低 widened ordinary-system coverage 的查看成本，不要求维护者每次都跑完整 `selftest` 长链回归，才能知道当前普通系统覆盖到了哪些项目族和模块族。
+- Changes:
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `ordinary_system_coverage_contract_summary()`
+    - 用于直接返回 widened ordinary-system coverage 的只读合同摘要，不依赖一次完整 selftest 运行结果。
+  - 更新 `tools/cli.py`：
+    - `selftest` 新增：
+      - `--summary`
+    - 行为：
+      - 直接打印 widened ordinary-system coverage 的只读摘要
+      - 不运行完整 fixture/release 回归
+  - 更新 `workflow/references/command-map.md` 与 `tools/README.md`：
+    - 把 `python3 tools/cli.py selftest --summary` 升成正式工作流诊断入口
+- Notes:
+  - 当前 CLI 诊断层现在分成两级：
+    - `selftest --summary`：快速只读 coverage 摘要
+    - `selftest`：完整 bundle regression + ordinary-system coverage + artifact 输出
+  - 这样 widened `general_system` 合同既有 machine-readable artifact，也有低成本人工诊断入口。
+- Validation:
+  - `python3 tools/cli.py selftest --summary`
+  - `python3 tools/cli.py selftest --out-root /tmp/workflow_bundle_selftest_cli_summary_probe2`
+  - `git diff --check`
+
+## 2026-05-07 (ordinary-system applicability note)
+
+- Purpose: widened `general_system` 已经有 coverage matrix 和 CLI 摘要，但真实新项目接入时仍缺一层“人该怎么判断这个项目能不能直接套 ordinary-system generalized mainline”的说明，因此补一份 workflow-facing 适用范围与边界文档。
+- Changes:
+  - 新增：
+    - `docs/workflow_generalization_strategy/14-ordinary-system-applicability-and-boundaries.md`
+  - 文档内容明确：
+    - 当前 widened `general_system` 最适合直接接入的普通系统项目族
+    - 当前不宜盲目乐观套用的边界
+    - 哪些真实项目信号应触发未来 ordinary-system variant 拆分
+  - 更新：
+    - `docs/workflow_generalization_strategy/README.md`
+    - `workflow/README.md`
+    - 把该文档挂入 generalized workflow 和 workflow-facing 入口索引
+- Notes:
+  - 这一步不引入新代码路径，重点是让 widened `general_system` 从“已验证”进一步变成“可判断、可接入、可识别边界”的正式合同说明。
+  - 后续真实项目接入时，不应只看 fixture 数量，而应先看它属于 direct-fit 还是 near-boundary family。
+- Validation:
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 5 explicit review-state runtime slice)
+
+- Purpose: 开始第 5 批，把“人工确认点”从文档约定升级成 runtime 可见的正式状态，不再让 `resume` 和新对话执行者只能靠 `chapter_queue` / 文档提示去猜是否该停下人审。
+- Changes:
+  - 新增 `tools/core/runtime/review_state.py`：
+    - 定义 `review_state.json` 读写与规范化逻辑
+    - 当前支持：
+      - `intake_pending_review`
+      - `project_profile_pending_review`
+      - `outline_pending_review`
+      - `chapter_review_required`
+      - `figure_review_required`
+      - `final_delivery_pending_review`
+  - 更新 `tools/core/shared/project_common.py`：
+    - `workflow_state_paths(...)` 新增：
+      - `review_state_json -> docs/workflow/review_state.json`
+  - 更新 `tools/core/runtime_state.py` / `workspace_snapshot.py` / `phase_classification.py` / `resume_lines.py` / `handoff_render.py`：
+    - `workspace_snapshot` 正式暴露 `review_state`
+    - `resume` 文本与 `resume --json` 都能看到 pending review 类型
+    - handoff 文档新增 Pending Review 区块
+    - phase classification 在 review pending 时优先停到 review gate，而不是继续给出写章/release 下一步
+  - 更新 `tools/cli.py`：
+    - 新增：
+      - `python3 tools/cli.py review-state set --type ... --reason ...`
+      - `python3 tools/cli.py review-state clear --notes ...`
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 新增 review-state 回归：
+      - set `outline_pending_review`
+      - `resume --json` 进入 `outline-review`
+      - clear review state 后恢复非 pending 状态
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 5 first auto-review hook slice)
+
+- Purpose: 在 review-state runtime 真源已经落地后，把最自然的几条 workflow 主链命令接到自动 review gate 上，让人工确认点不再只能靠手动 `review-state set` 才出现。
+- Changes:
+  - 更新 `tools/core/runtime_state.py`：
+    - 新增：
+      - `read_review_state(...)`
+      - `maybe_request_review_state(...)`
+    - 语义：
+      - 若当前已有 pending review，则保留，不覆盖
+      - 若当前无 pending review，则按调用命令自动挂上新的 review gate
+  - 更新 `tools/cli.py`：
+    - `scaffold` 结束后自动请求：
+      - `project_profile_pending_review`
+    - `prepare-outline` 结束后自动请求：
+      - `outline_pending_review`
+    - `prepare-writing` 结束后自动请求：
+      - `outline_pending_review`
+    - `release-verify` 成功后自动请求：
+      - `final_delivery_pending_review`
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 新增自动 review hook 回归：
+      - `prepare-outline` 后自动出现 `outline_pending_review`
+      - `prepare-writing` 后自动出现 `outline_pending_review`
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 5 figure/chapter review hook slice)
+
+- Purpose: 把第 5 批从“大纲/画像/终稿 review gate”继续推进到最常用的两个人审点：
+  - `prepare-figures`
+  - `finalize-chapter --status polished`
+- Changes:
+  - 更新 `tools/cli.py`：
+    - `prepare-figures` 结束后自动请求：
+      - `figure_review_required`
+    - `finalize-chapter --status polished` 后自动请求：
+      - `chapter_review_required`
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 新增自动 review hook 回归：
+      - `prepare-figures` 后自动出现 `figure_review_required`
+      - `finalize-chapter --status polished` 后自动出现 `chapter_review_required`
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 first neutral-system chapter-contract slice)
+
+- Purpose: 开始第 3 批泛化，把 `project_profile -> scaffold -> thesis_outline` 这一条主骨架从“普通项目默认长成区块链章节结构”改成“只有检测到链能力时才默认展开链章节块”。
+- Changes:
+  - 更新 `tools/core/authoring/chapter_profile.py`：
+    - `derive_domain_profile(...)` 在无特定领域且无链能力时，改为返回 `general_system`，不再默认回落到 `generic_blockchain`。
+    - generic module detection 维持普通系统模块为默认，并仅在 `project_capabilities.blockchain=true` 时追加链上协同模块。
+    - Chapter 2 / 4 / 5 的 generic 章节合同改为区分：
+      - ordinary system path：平台/运行环境/安全与运行保障
+      - blockchain-enabled path：保留区块链与合约/链码设计
+    - 为 `general_system` 单独补齐了更中性的流程图、设计表和测试表命名。
+  - 更新 `tools/core/scaffold.py`：
+    - `00-摘要.md` 与 `00-Abstract.md` 占位关键词改为按链能力条件分支，普通项目不再默认出现 `区块链 / blockchain`。
+    - literature plan 默认检索词改为普通系统项目可接受的系统设计/架构/测试方向词。
+  - 更新 `tools/core/authoring/literature.py`：
+    - literature query generation 改为按 `project_capabilities.blockchain` 决定是否走链方向检索词。
+    - 普通项目不再默认生成 `Fabric/FISCO blockchain` 检索词。
+    - Chapter 1 Section 1.1 的 generic prompt 改成更中性的系统问题导向。
+  - 更新 `tools/core/authoring/outline_preparer.py`：
+    - `thesis_outline` 元数据新增 `project_capabilities`，markdown 展示新增 `blockchain_enabled`。
+  - 更新 `tools/core/extraction/pack_emission.py`：
+    - `material_pack` 元数据新增 `project_capabilities`，供后续 authoring/scaffold 直接消费。
+  - 更新 `tools/core/shared/project_common.py`：
+    - `PROJECT_PROFILE_SCHEMA_VERSION` 从 `16` 升到 `17`，触发既有 profile 正常刷新。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/authoring/chapter_profile.py tools/core/authoring/outline_preparer.py tools/core/authoring/literature.py tools/core/scaffold.py tools/core/extraction/pack_emission.py tools/core/shared/project_common.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 second neutral-system extract-scaffold alignment slice)
+
+- Purpose: 继续第 3 批泛化，把普通系统项目在 `scaffold -> extract assets -> Chapter 6 testing contract` 之间剩余的链中心漂移和命名不一致收口，避免已经泛化的章节合同继续被旧的资产命名和文献计划逻辑拉回区块链语义。
+- Changes:
+  - 更新 `tools/core/scaffold.py`：
+    - literature plan 渲染不再单靠 `chain_platform` 推断是否走区块链检索词。
+    - 改为由 `material_pack.metadata.project_capabilities.blockchain` 显式决定是否启用链方向文献计划。
+  - 更新 `tools/core/extraction/asset_pipeline.py`：
+    - 将 `domain_key` 与 `blockchain_enabled` 显式传入图资产和测试资产生成层，减少重复局部猜测。
+  - 更新 `tools/core/extraction/assets.py`：
+    - `_detect_domain_key(...)` 在无特定领域且无链能力时改为回落到 `general_system`，不再默认 `generic_blockchain`。
+    - 普通系统 Chapter 6 测试表命名改为对齐 neutral-system 合同：
+      - `identity-test-table`
+      - `core-test-table`
+      - `security-test-table`
+      - `core-flow-test-table`
+      - `nonfunctional-test-table`
+    - 普通系统测试环境与服务器软件配置表不再默认强制产出区块链平台和链交互组件行。
+    - `core-flow-test-table` 的 section candidate 现在会按普通系统 vs 领域化项目的章节层级分别落到 `6.2.4` 或 `6.2.6`。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/scaffold.py tools/core/extraction/asset_pipeline.py tools/core/extraction/assets.py tools/core/extract.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 2 formal ordinary-system validation close-out)
+
+- Purpose: 正式收掉第 2 批“普通 Web/管理系统路径仍缺显式验证”的残留项，把 intake/extract 去链偏结果从“逻辑判断成立”升级为“可执行 selftest 回归成立”。
+- Changes:
+  - 新增 `workflow/fixtures/general_system_demo/`：
+    - 作为最小普通信息系统 fixture，包含：
+      - `frontend/` Vue 页面
+      - `backend/` Spring Boot 控制器与启动类
+      - `sql/init.sql`
+      - `docs/requirements.md`
+      - `docs/design.md`
+      - `scripts/start.sh`
+    - 明确不包含区块链源码/合约材料。
+  - 更新 `tools/core/selftest.py`：
+    - 新增 `GENERAL_SYSTEM_FIXTURE_PROJECT_ROOT`
+    - 新增 `general_system_fixture` 阶段，直接走官方：
+      - `python3 tools/cli.py smoke-intake --project-root workflow/fixtures/general_system_demo ...`
+    - 阶段校验项包括：
+      - `project_capabilities.blockchain = false`
+      - `missing_inputs` 不包含 `contracts` / `chaincode`
+      - `material_pack.sections` 不包含 `blockchain_design`
+      - `project_profile.metadata.domain_key = general_system`
+      - 普通系统 Chapter 4 标题不含 `区块链 / 链码 / 合约`
+      - 文献计划不含 `blockchain / fabric / fisco`
+      - neutral-system Chapter 6 测试表命名存在
+  - 更新 `tools/core/extraction/pack_tail.py`：
+    - `build_material_pack(...)` 与 `render_material_pack_md(...)` 不再无条件遍历固定 `MATERIAL_SECTION_ORDER`
+    - 当 `project_capabilities.blockchain = false` 时，正式去掉 `blockchain_design` 段的默认排序/渲染
+    - 修掉了普通系统仍会保留空 `blockchain_design` section 的最后一个 Batch 2 残留问题
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py tools/core/extraction/pack_tail.py tools/core/extract.py tools/cli.py`
+  - `python3 tools/cli.py smoke-intake --project-root workflow/fixtures/general_system_demo --title "Workflow Bundle General System Fixture Debug" --out /tmp/workflow_bundle_general_system_debug2 --chain auto --min-refs 1 --max-refs 1 --skip-research-sidecar`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 third neutral-system role and code-evidence slice)
+
+- Purpose: 继续第 3 批泛化，把普通系统项目在 `project_profile.roles -> core_modules -> code_evidence_pack` 这一层剩余的“过于抽象 / 仍会回到 blockchain 语义”的问题收口，确保普通 Web/管理系统能稳定长出更真实的角色、模块和第 5 章代码证据分组。
+- Changes:
+  - 更新 `tools/core/authoring/chapter_profile.py`：
+    - `derive_roles(...)` 新增普通系统常见角色识别：
+      - `管理员 / 教师 / 学生 / 操作员 / 审核员 / 审计员`
+      - 以及对应英文 token
+    - `general_system` 模块模板从过于抽象的三块，细化成更贴近普通系统项目的 neutral family：
+      - `用户与身份管理`
+      - `核心业务与主数据管理`
+      - `权限控制与审计保障`
+    - 对应 `patterns / subfunctions / sections` 同步扩展到 `asset/order/book/product/status/search/feedback` 等普通系统词汇。
+  - 更新 `tools/core/extraction/code_evidence.py`：
+    - `_detect_domain_key(...)` 默认回落从 `generic_blockchain` 改成 `general_system`
+    - neutral-system `module_specs` 的 backend/frontend 关键词与 preferred paths 扩展为普通 Web/info-system 友好版本
+    - 保证第 5 章代码证据分组能更稳定落到：
+      - `identity`
+      - `core`
+      - `security`
+  - 更新 `tools/core/extraction/specs.py`：
+    - `ROLE_PATTERNS`、`ROLE_ALIAS_GROUPS`、`ROLE_DOMAIN_ORDERS` 新增普通系统角色支持
+    - 为 `general_system` 增加正式角色顺序定义
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 新增断言：
+      - `project_profile.roles` 必须保留 `管理员 / 教师 / 学生`
+      - `code_evidence_pack.metadata.domain_key = general_system`
+      - `code_evidence_pack.modules` 必须包含 `identity / core / security`
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/extraction/specs.py tools/core/authoring/chapter_profile.py tools/core/extraction/code_evidence.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3/4 builtin ordinary-system figure-name de-bias)
+
+- Purpose: 先清 `prepare-figures` 里普通系统仍会默认长出 `batch-flow / record-flow / trace-flow` 这类溯源导向文件名的问题，把 ordinary-system builtin figure naming 从 traceability 旧默认中切出来。
+- Changes:
+  - 更新 `tools/core/figures/orchestrator.py`：
+    - `_build_specs(...)` 现在读取 `project_profile.metadata.domain_key`
+    - `traceability` 保留 legacy builtin flow specs：
+      - `fig4-3-batch-flow.png`
+      - `fig4-4-record-flow.png`
+      - `fig4-5-trace-flow.png`
+    - 普通系统 / generic 路径改为 neutral builtin flow specs：
+      - `fig4-3-core-flow.png`
+      - `fig4-4-access-flow.png`
+      - `fig4-5-feedback-flow.png`
+  - 更新 `tools/core/figures/renderers.py`：
+    - 新增普通系统 builtin flowchart builders：
+      - `build_general_system_core_flow_dot()`
+      - `build_general_system_access_flow_dot()`
+      - `build_general_system_feedback_flow_dot()`
+  - 更新 `tools/core/figures/payloads.py`：
+    - `_infer_domain_key(...)` 的默认回落从 `generic_blockchain` 改成 `general_system`
+    - 避免 figure payload 侧再次把普通系统 silently 拉回旧默认域
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/payloads.py tools/core/figures/renderers.py tools/core/figures/orchestrator.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - ordinary-system fixture `figure_map` 验证：
+    - `4.3 -> docs/images/generated/fig4-3-core-flow.png`
+    - `4.4 -> docs/images/generated/fig4-4-access-flow.png`
+    - `4.5 -> docs/images/generated/fig4-5-feedback-flow.png`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 fourth ordinary-system module-contract slice)
+
+- Purpose: 继续打磨第 3 批剩余的 ordinary-system 泛化深度，把 `general_system` 从“只有 `identity/core/security` 的薄弱回退”提升成更稳定的普通信息系统五模块合同，并同步收口第 5/6 章结构、测试资产和代码证据分组。
+- Changes:
+  - 更新 `tools/core/authoring/chapter_profile.py`：
+    - 新增通用 helper：
+      - `_generic_module_test_kind(...)`
+      - `_generic_module_test_title(...)`
+      - `_generic_function_test_section_title(...)`
+      - `_generic_core_flow_summary_section(...)`
+    - `general_system` 模块模板从三族扩成五族：
+      - `identity` -> 用户与身份管理
+      - `service` -> 核心业务处理
+      - `content` -> 信息发布与主数据管理
+      - `query` -> 查询统计与结果反馈
+      - `security` -> 权限控制与审计保障
+    - `general_system` 关键流程标题改成更贴近普通系统：
+      - 核心业务处理流程
+      - 信息发布与状态维护流程
+      - 查询统计与结果反馈流程
+    - `general_system` Chapter 6 所需测试表改成五族功能测试表 + 核心流程汇总 + 非功能测试：
+      - `identity-test-table`
+      - `service-test-table`
+      - `content-test-table`
+      - `query-test-table`
+      - `security-test-table`
+      - `core-flow-test-table`
+      - `nonfunctional-test-table`
+    - `6.2` 子章节和核心流程汇总位置改为跟随动态模块数，五族普通系统默认落到 `6.2.6`
+    - 当普通系统只命中少量关键词时，模块检测现在会优先保留命中的族，同时补齐剩余 ordinary-system family，避免 chapter contract 再次退化成过薄结构。
+  - 更新 `tools/core/extraction/code_evidence.py`：
+    - neutral-system `module_specs` 同步扩成五族：
+      - `identity / service / content / query / security`
+    - backend/frontend 关键词和 preferred paths 一起对齐新的 ordinary-system family。
+  - 更新 `tools/core/extraction/assets.py`：
+    - 新增 `_generic_module_test_specs()` 统一普通系统 Chapter 6 功能测试表定义
+    - ordinary-system fallback 测试结果摘要从两项扩成四项：
+      - 核心业务链路
+      - 信息发布与状态维护
+      - 查询统计与结果反馈
+      - 权限与界面边界
+    - ordinary-system fallback `module_test_assets` 改成五族测试表，而不是旧的三表 fallback
+    - ordinary-system `core-flow-test-table` 汇总位置同步落到 `6.2.6`
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 现在要求：
+      - `code_evidence_pack.modules` 包含 `identity/service/content/query/security`
+      - Chapter 6 测试表资产包含同一组五族 table contract
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/authoring/chapter_profile.py tools/core/extraction/assets.py tools/core/extraction/code_evidence.py tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_ha_i_9na/selftest_summary.json`
+    - `fixture_status=0`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 second ordinary-system fixture validation)
+
+- Purpose: 不只依赖原来的校园资产管理 ordinary-system fixture，再拿一个不同项目族做 generalized smoke/selftest，验证新的五族 `general_system` 合同不是只对一个窄例子成立。
+- Changes:
+  - 新增第二个普通系统 fixture：
+    - `workflow/fixtures/general_library_demo/`
+    - 最小项目族定位：
+      - 图书管理系统
+      - Vue 前端
+      - Spring Boot 后端
+      - MySQL 数据库
+      - 无区块链模块
+    - 真实业务关键词覆盖：
+      - 登录与角色校验
+      - 图书目录/库存维护
+      - 借阅与归还业务处理
+      - 查询、统计与结果反馈
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `GENERAL_LIBRARY_FIXTURE_PROJECT_ROOT`
+      - `_run_general_library_fixture_stage(...)`
+      - `_run_generic_general_system_fixture_stage(...)`
+    - 将原来的 ordinary-system fixture 断言抽成可复用 helper，让：
+      - `general_system_fixture`
+      - `general_library_fixture`
+      两者共享同一套 generalized ordinary-system 回归合同
+    - 共享验证内容包括：
+      - `project_capabilities.blockchain = false`
+      - 无 `contracts/chaincode` missing inputs
+      - `material_pack` 不含 `blockchain_design`
+      - `project_profile.metadata.domain_key = general_system`
+      - ordinary-system 角色识别保留
+      - `code_evidence_pack.modules` 包含：
+        - `identity`
+        - `service`
+        - `content`
+        - `query`
+        - `security`
+      - Chapter 6 测试资产包含五族 ordinary-system test table contract
+    - 修复一个真实 artifact 真源问题：
+      - `run_selftest()` 之前只在 post-suite fixture 失败时才重写 `selftest_summary.json`
+      - 现在无论成功或失败，都会在追加：
+        - `general_system_fixture`
+        - `general_library_fixture`
+        后重新写 summary
+      - 保证最终 summary artifact 不再丢失这两个 ordinary-system fixture stage
+    - 同时将 ordinary-system fixture 的 log 目录改成按 stage 名分开：
+      - `logs/general-system-fixture/`
+      - `logs/general-library-fixture/`
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_ovbzh0do/selftest_summary.json`
+    - `fixture_status=0`
+    - `general_system_fixture.status=0`
+    - `general_library_fixture.status=0`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 third ordinary-system fixture validation)
+
+- Purpose: 继续往外扩第三类普通系统项目族，用报修/工单系统验证 widened five-family `general_system` contract 不只是对资产管理和图书管理这种目录/借阅类系统成立。
+- Changes:
+  - 新增第三个普通系统 fixture：
+    - `workflow/fixtures/general_repair_demo/`
+    - 最小项目族定位：
+      - 报修/工单系统
+      - Vue 前端
+      - Spring Boot 后端
+      - MySQL 数据库
+      - 无区块链模块
+    - 真实业务关键词覆盖：
+      - 登录与角色校验
+      - 报修分类与通知发布
+      - 工单提交、派单与状态流转
+      - 进度查询与结果反馈
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `GENERAL_REPAIR_FIXTURE_PROJECT_ROOT`
+      - `_run_general_repair_fixture_stage(...)`
+    - `run_selftest()` 现在正式回归 3 个 ordinary-system fixture：
+      - `general_system_fixture`
+      - `general_library_fixture`
+      - `general_repair_fixture`
+    - 第三个 fixture 继续复用同一个 generalized ordinary-system regression helper，不新增分叉断言逻辑。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest__m1nszkw/selftest_summary.json`
+    - `fixture_status=0`
+    - `general_system_fixture.status=0`
+    - `general_library_fixture.status=0`
+    - `general_repair_fixture.status=0`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 fourth ordinary-system fixture validation)
+
+- Purpose: 继续扩第四类普通系统项目族，用预约/订座系统验证 widened five-family `general_system` contract 不只是对资产、图书和工单这类对象流转型项目成立，也能覆盖带有时段/审批/取消流程的普通系统。
+- Changes:
+  - 新增第四个普通系统 fixture：
+    - `workflow/fixtures/general_reservation_demo/`
+    - 最小项目族定位：
+      - 预约/订座系统
+      - Vue 前端
+      - Spring Boot 后端
+      - MySQL 数据库
+      - 无区块链模块
+    - 真实业务关键词覆盖：
+      - 登录与角色校验
+      - 场地与时段发布
+      - 预约提交、审批与取消
+      - 日程查询与结果反馈
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `GENERAL_RESERVATION_FIXTURE_PROJECT_ROOT`
+      - `_run_general_reservation_fixture_stage(...)`
+    - `run_selftest()` 现在正式回归 4 个 ordinary-system fixture：
+      - `general_system_fixture`
+      - `general_library_fixture`
+      - `general_repair_fixture`
+      - `general_reservation_fixture`
+    - 第四个 fixture 继续复用同一个 generalized ordinary-system regression helper，不新增分叉断言逻辑。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_u7frbzh4/selftest_summary.json`
+    - `fixture_status=0`
+    - `general_system_fixture.status=0`
+    - `general_library_fixture.status=0`
+    - `general_repair_fixture.status=0`
+    - `general_reservation_fixture.status=0`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 fifth ordinary-system fixture validation)
+
+- Purpose: 继续扩大普通系统项目族覆盖，验证 widened five-family `general_system` contract 在宿舍/物业管理类系统上是否仍然稳定。
+- Changes:
+  - 新增第五个普通系统 fixture：
+    - `workflow/fixtures/general_dormitory_demo/`
+    - 最小项目族定位：
+      - 宿舍/物业管理系统
+      - Vue 前端
+      - Spring Boot 后端
+      - MySQL 数据库
+      - 无区块链模块
+    - 真实业务关键词覆盖：
+      - 登录与角色校验
+      - 楼栋/房间主数据维护
+      - 住宿申请与审批
+      - 报修派单、完成与投诉反馈
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `GENERAL_DORMITORY_FIXTURE_PROJECT_ROOT`
+      - `_run_general_dormitory_fixture_stage(...)`
+    - `run_selftest()` 现在正式回归 5 个 ordinary-system fixture：
+      - `general_system_fixture`
+      - `general_library_fixture`
+      - `general_repair_fixture`
+      - `general_reservation_fixture`
+      - `general_dormitory_fixture`
+    - 第五个 fixture 继续复用同一个 generalized ordinary-system regression helper，不新增分叉断言逻辑。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_nj63wcwc/selftest_summary.json`
+    - `fixture_status=0`
+    - `general_system_fixture.status=0`
+    - `general_library_fixture.status=0`
+    - `general_repair_fixture.status=0`
+    - `general_reservation_fixture.status=0`
+    - `general_dormitory_fixture.status=0`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 sixth ordinary-system fixture validation)
+
+- Purpose: 继续扩大普通系统项目族覆盖，验证 widened five-family `general_system` contract 在 analytics-first / dashboard-backoffice 类系统上是否仍然稳定。
+- Changes:
+  - 新增第六个普通系统 fixture：
+    - `workflow/fixtures/general_dashboard_demo/`
+    - 最小项目族定位：
+      - 报表/看板型后台系统
+      - Vue 前端
+      - Spring Boot 后端
+      - MySQL 数据库
+      - 无区块链模块
+    - 真实业务关键词覆盖：
+      - 登录与角色校验
+      - 指标/组件维护与看板发布
+      - 预警规则处理
+      - 报表查询导出与结果反馈
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `GENERAL_DASHBOARD_FIXTURE_PROJECT_ROOT`
+      - `_run_general_dashboard_fixture_stage(...)`
+    - `run_selftest()` 现在正式回归 6 个 ordinary-system fixture：
+      - `general_system_fixture`
+      - `general_library_fixture`
+      - `general_repair_fixture`
+      - `general_reservation_fixture`
+      - `general_dormitory_fixture`
+      - `general_dashboard_fixture`
+    - 第六个 fixture 继续复用同一个 generalized ordinary-system regression helper，不新增分叉断言逻辑。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_at8yi8u6/selftest_summary.json`
+    - `fixture_status=0`
+    - `general_system_fixture.status=0`
+    - `general_library_fixture.status=0`
+    - `general_repair_fixture.status=0`
+    - `general_reservation_fixture.status=0`
+    - `general_dormitory_fixture.status=0`
+    - `general_dashboard_fixture.status=0`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 3 seventh ordinary-system fixture validation)
+
+- Purpose: 继续扩大普通系统项目族覆盖，验证 widened five-family `general_system` contract 在强审批流/申请流类系统上是否仍然稳定。
+- Changes:
+  - 新增第七个普通系统 fixture：
+    - `workflow/fixtures/general_approval_demo/`
+    - 最小项目族定位：
+      - 审批流/申请流系统
+      - Vue 前端
+      - Spring Boot 后端
+      - MySQL 数据库
+      - 无区块链模块
+    - 真实业务关键词覆盖：
+      - 登录与角色校验
+      - 模板/审批节点维护
+      - 申请提交、审批、驳回与重提
+      - 进度查询与结果反馈
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `GENERAL_APPROVAL_FIXTURE_PROJECT_ROOT`
+      - `_run_general_approval_fixture_stage(...)`
+    - `run_selftest()` 现在正式回归 7 个 ordinary-system fixture：
+      - `general_system_fixture`
+      - `general_library_fixture`
+      - `general_repair_fixture`
+      - `general_reservation_fixture`
+      - `general_dormitory_fixture`
+      - `general_dashboard_fixture`
+      - `general_approval_fixture`
+    - 第七个 fixture 继续复用同一个 generalized ordinary-system regression helper，不新增分叉断言逻辑。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_o8i9so9n/selftest_summary.json`
+    - `fixture_status=0`
+    - `general_system_fixture.status=0`
+    - `general_library_fixture.status=0`
+    - `general_repair_fixture.status=0`
+    - `general_reservation_fixture.status=0`
+    - `general_dormitory_fixture.status=0`
+    - `general_dashboard_fixture.status=0`
+    - `general_approval_fixture.status=0`
+  - `git diff --check`
+
+## 2026-05-07 (ordinary-system coverage-matrix close-out)
+
+- Purpose: 停止继续机械增加普通系统 fixture 数量，把 widened `general_system` 合同当前已经覆盖到的项目族正式收成一份人读文档和一份机器可读摘要，方便后续判断边界，而不是继续靠长日志回忆。
+- Changes:
+  - 更新 `tools/core/selftest.py`：
+    - 新增：
+      - `GENERAL_SYSTEM_MODULE_FAMILIES`
+      - `GENERAL_SYSTEM_TEST_TABLE_FAMILIES`
+      - `GENERAL_SYSTEM_FIXTURE_COVERAGE`
+      - `_ordinary_system_coverage_summary(...)`
+    - `run_selftest()` 现在会在最终 `selftest_summary.json` 中写入：
+      - `ordinary_system_coverage_summary`
+    - 该摘要当前包含：
+      - 已验证 fixture 数量
+      - 已覆盖项目族
+      - widened `general_system` 的稳定模块族
+      - widened Chapter 6 测试表合同
+      - 仍待关注的长尾普通系统边界
+  - 新增文档：
+    - `docs/workflow_generalization_strategy/13-ordinary-system-validation-coverage-matrix.md`
+    - 将 7 个普通系统 fixture 的项目族、覆盖点和当前结论收成正式矩阵
+  - 更新：
+    - `docs/workflow_generalization_strategy/README.md`
+    - `docs/workflow_generalization_strategy/01-generalization-roadmap.md`
+    - 将覆盖矩阵纳入当前 generalized ordinary-system contract 的正式索引与阶段结论
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-07 (ordinary-system selftest summary artifact checkpoint fix)
+
+- Purpose: 修复一个在 ordinary-system 长链回归里暴露出来的真实 artifact 问题：`run_selftest()` 虽然在内存里已经追加了 7 个普通系统 fixture 结果和 `ordinary_system_coverage_summary`，但最终 `selftest_summary.json` 在长时间运行场景下可能仍过于接近 base suite 结构，不利于后续机器消费和回归判定。
+- Changes:
+  - 更新 `tools/core/selftest.py`：
+    - 新增 `_write_selftest_summary_checkpoint(...)`
+    - `run_selftest()` 在每个 ordinary-system fixture stage 完成后都会 checkpoint 一次 `selftest_summary.json`
+    - checkpoint 会在已有普通系统 stage 时同步刷新：
+      - `ordinary_system_coverage_summary`
+  - 结果：
+    - 即使 ordinary-system 长链回归耗时较长，中间与最终 artifact 也不再只保留 base suite 结构
+    - `selftest_summary.json` 现在会显式保留：
+      - `general_system_fixture`
+      - `general_library_fixture`
+      - `general_repair_fixture`
+      - `general_reservation_fixture`
+      - `general_dormitory_fixture`
+      - `general_dashboard_fixture`
+      - `general_approval_fixture`
+      - `ordinary_system_coverage_summary`
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_orchestrator.py`
+  - `python3 tools/cli.py selftest --out-root /tmp/workflow_bundle_selftest_final_verify3`
+    - `/tmp/workflow_bundle_selftest_final_verify3/selftest_summary.json`
+    - `has_general_system=true`
+    - `has_coverage=true`
+    - `coverage_count=7`
+  - `git diff --check`
+
 ## 2026-05-05 (phase24 post-close-out bundle version path fix)
 
 - Purpose: 修复 Phase 24 包迁移后 `python3 tools/cli.py version` 仍读取错误 `VERSION` 路径的问题，恢复官方版本入口对根层 `VERSION` 的正确解析。
@@ -3020,6 +3760,88 @@
   - `python3 tools/cli.py selftest`
   - `git diff --check`
 
+## 2026-05-07 (workflow generalization batch1 defaults kickoff)
+
+- Purpose: 正式开始 workflow 泛化实施，先做最小安全的第 1 批默认偏置清理，只改默认生成值与 intake 推断，不提前碰章节合同与后续生成主链。
+- Changes:
+  - 在 `tools/core/shared/project_common.py` 中新增中性默认常量：
+    - `DEFAULT_PROJECT_TYPE = "general-system"`
+    - `DEFAULT_CHAPTER_TEMPLATE_PROFILE = "general-system"`
+    - `DEFAULT_KEYWORDS_CN_GENERIC`
+    - `DEFAULT_KEYWORDS_EN_GENERIC`
+  - 将 `build_workspace_config(...)` 默认脚手架 profile 从 `blockchain-fullstack` 改为 `general-system`。
+  - 将生成 workspace 的默认关键词从 FISCO/健康档案/区块链偏置改为中性系统项目关键词。
+  - 在 `tools/core/intake.py` 中：
+    - 让 manifest 默认 `project_type` 改为 `general-system`
+    - 将“无明显链信号时”的占位默认链从 `fisco` 调整为 `fabric`
+    - 把 intake 报告理由改成“lower-assumption blockchain placeholder”，避免继续把 FISCO 当天然默认链
+  - 更新模板：
+    - `workflow/templates/project-manifest.template.json`
+    - `workflow/templates/workspace-config.template.json`
+    使其与新的中性默认值保持一致。
+- Notes:
+  - 这一轮没有删除 blockchain 支持，只是停止把 blockchain/FISCO 作为默认项目画像。
+  - `chain_platform` 的进一步去中心化以及 `missing_inputs` 去偏，将放到后续 Batch 2 连同 intake/extract schema 一起处理。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/intake.py tools/core/shared/project_common.py tools/cli.py`
+  - `python3 -m json.tool workflow/templates/project-manifest.template.json`
+  - `python3 -m json.tool workflow/templates/workspace-config.template.json`
+  - `python3 tools/cli.py version`
+  - `python3 tools/cli.py reference-library --summary`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-07 (workflow generalization batch2 intake-extract schema first slice)
+
+- Purpose: 开始第 2 批 intake / extract schema 去偏，先用最小安全改动引入“区块链能力是否存在”的显式信号，让普通系统项目不再被默认当成“必须有链模块”。
+- Changes:
+  - 在 `tools/core/intake.py` 中新增 `detect_project_capabilities(...)`，当前先落地：
+    - `project_capabilities.blockchain`
+  - `run_intake(...)` 现在会把 `project_capabilities` 写入生成的 manifest。
+  - `_collect_missing_inputs(...)` 不再默认强制要求 `contracts/chaincode`；
+    - 只有 `project_capabilities.blockchain=true` 时才把链源码路径当成必需项。
+    - 若检测到区块链能力但未解析出链源码路径，会额外给出更准确的缺失项提示。
+  - 更新 `workflow/templates/project-manifest.template.json` 与 `workflow/WORKSPACE_SPEC.md`，补入：
+    - `project_capabilities.blockchain`
+  - 在 `tools/core/extraction/section_inputs.py` 中：
+    - 引入 `blockchain_enabled`
+    - 无区块链能力时，不再默认抽 Solidity/chaincode 项、链模块摘要、链平台目标描述
+  - 在 `tools/core/extraction/asset_pipeline.py` 中：
+    - 无区块链能力时不再构造 blockchain asset cluster
+  - 在 `tools/core/extraction/pack_emission.py` 中：
+    - 无区块链能力时不再默认生成 `blockchain_design` section
+- Notes:
+  - 这一轮仍保留 `chain_platform` 字段与区块链项目支持。
+  - 目标是先把“普通项目默认必须有链模块”的假设去掉，而不是一次性重写所有 chapter/profile 逻辑。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/intake.py tools/core/extraction/section_inputs.py tools/core/extraction/asset_pipeline.py tools/core/extraction/pack_emission.py tools/cli.py`
+  - `python3 -m json.tool workflow/templates/project-manifest.template.json`
+  - `python3 tools/cli.py selftest`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (workflow generalization batch2 narrative de-bias follow-up)
+
+- Purpose: 继续压第 2 批，把 extraction/material pack 中仍然默认以“链层/链交互”为中心的描述降到可选能力，避免普通系统项目的技术栈表和架构草图继续天然长成区块链系统。
+- Changes:
+  - 更新 `tools/core/extraction/assets.py`：
+    - `_build_technology_assets(...)` 现在默认只输出：
+      - 前端
+      - 后端
+      - 数据库
+    - 只有 `project_capabilities.blockchain=true` 时，才追加：
+      - 区块链
+      - 链交互
+    - `_build_derived_diagram_assets(...)` 现在默认只生成前端/业务/数据三层架构草图描述；
+      只有在 blockchain capability 打开时，才额外加“区块链层”。
+- Notes:
+  - 这一步继续维持“链能力可选、不是默认形状”的原则。
+  - 仍未进入章节合同重写；这里只处理 intake/extract/material pack 的 schema 与默认叙事。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/extraction/assets.py tools/core/extraction/section_inputs.py tools/core/extraction/asset_pipeline.py tools/core/extraction/pack_emission.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
 ## 2026-05-05 (post-phase24 blueprint naming cleanup and extraction spec dedup)
 
 - Purpose: 继续做低风险整理，不再扩大 workflow code 的主流程拆分，而是收齐 blueprint 文档口径，并减少 extraction 子模块之间的共享常量漂移风险。
@@ -3079,3 +3901,282 @@
   - `python3 -m py_compile tools/core/figure_assets.py tools/core/figure_assets_payloads.py tools/core/figure_assets_pillow.py tools/core/figure_assets_specs.py`
   - `git diff --check`
   - `python3 tools/cli.py selftest`
+
+## 2026-05-07 (generalization batch 4 first reference-library mainline routing slice)
+
+- Purpose: 开始把正式默认确定性图件主链切到已经整理好的 `reference_library`，先落“模板合同选择权”和 `figure_map` 元数据，不假装模板实例化已经完成。
+- Changes:
+  - 更新 `tools/core/figures/orchestrator.py`：
+    - `FigureSpec` 新增：
+      - `diagram_type`
+      - `reference_record`
+    - `_build_specs(...)` 现在会读取 `reference_library` 中 `workflow_ready + recommended_for_workflow + template_level=stable` 的记录
+    - 当前正式默认 stable 图开始绑定参考库合同：
+      - `4.1` -> `drawio::system_architecture`
+      - `4.3 / 4.4 / 4.5` -> `drawio::flowchart`
+      - `5.1` -> `drawio::function_structure`
+    - `run_prepare_figures(...)` 回写 `figure_map` 时新增：
+      - `diagram_type`
+      - `reference_library_id`
+      - `reference_diagram_id`
+      - `reference_diagram_type`
+      - `reference_template_level`
+      - `reference_layout_family`
+  - 更新 `tools/core/figures/specs.py`：
+    - `_build_generic_er_spec(...)` 现在会绑定 `dbdia-er::er_diagram` 的 stable 参考记录
+  - 更新 `tools/core/figures/integration.py`：
+    - `figure_spec_hash(...)` 现在把 `diagram_type` 和 `reference_record` 关键字段纳入 hash，确保 stable 模板合同变化时不会错误复用旧缓存
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 现在验证 `4.1 / 4.2 / 4.3 / 4.4 / 4.5 / 5.1` 的 `figure_map` 已绑定到预期的 `reference_library`
+- Notes:
+  - 这一步是“正式主链开始受 reference_library 约束”，不是“参数化模板实例化已完成”。
+  - 当前 stable 图仍复用现有 deterministic renderers 出正式 `png`，后续再继续做：
+    - `sample_input.json + template_manifest.json` -> 实例化源图
+  - 用例图依然保持 candidate，不进入默认主链。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/orchestrator.py tools/core/figures/specs.py tools/core/figures/integration.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py reference-library --summary`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 4 stable reference-template input sidecar slice)
+
+- Purpose: 继续推进第 4 批，不直接宣称模板实例化已完成，而是先让 stable 图正式产出统一的 `reference-template-input` sidecar，给后续 `.drawio / .dbdia / .puml` 实例化提供正式输入面。
+- Changes:
+  - 新增 `tools/core/figures/template_inputs.py`：
+    - 为 stable 图生成统一的 `reference-template-input` payload
+    - 当前支持：
+      - `system_architecture`
+      - `function_structure`
+      - `flowchart`
+      - `er_diagram`
+  - 更新 `tools/core/figures/orchestrator.py`：
+    - `prepare-figures` 现在在 stable 图渲染后写入：
+      - `docs/images/generated_src/*.reference-template-input.json`
+    - `figure_map` 现在新增：
+      - `reference_template_input`
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 现在验证 stable 图的 template-input sidecar 存在
+    - 并验证 sidecar 的 `diagram_type` 与绑定的 stable 模板合同一致
+- Notes:
+  - 这一步把第 4 批从“只接 reference_library 元数据”推进到了“正式生成模板化输入资产”。
+  - 仍未进入真正的 `.drawio / .dbdia / .puml` 源图实例化；当前 sidecar 是后续实例化路径的正式输入契约。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/template_inputs.py tools/core/figures/orchestrator.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py reference-library --summary`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 4 first stable reference-source instantiation slice)
+
+- Purpose: 继续推进第 4 批，把 stable 图从“模板输入 sidecar”进一步推进到“真源实例化”，先覆盖当前 builtin 主链里最稳的 `drawio` / `dbdia-er` 图型。
+- Changes:
+  - 新增 `tools/core/figures/template_instantiation.py`：
+    - 根据 `reference-template-input` 生成第一批 instantiated source 文件
+    - 当前支持：
+      - `function_structure` -> `.drawio`
+      - `system_architecture` -> `.drawio`
+      - `flowchart` -> `.drawio`
+      - `er_diagram` -> `.dbdia`
+      - `sequence_diagram` -> `.puml`（生成器已补，但默认 builtin 主链尚未接入）
+  - 更新 `tools/core/figures/orchestrator.py`：
+    - stable 图在写完 `reference-template-input` 后，继续写：
+      - `docs/images/generated_src/*.reference-instantiated.drawio`
+      - `docs/images/generated_src/*.reference-instantiated.dbdia`
+    - `figure_map` 现在新增：
+      - `reference_instantiated_source`
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 现在验证 stable 图的 instantiated source 文件存在
+- Notes:
+  - 这一步已经不只是“模板合同绑定”或“sidecar 输入”，而是 stable 图开始真正生成参考真源文件。
+  - 当前 builtin 主链已覆盖：
+    - `drawio`：架构图 / 流程图 / 功能结构图
+    - `dbdia-er`：E-R 图
+  - `PlantUML` 时序图的实例化生成器已补，但默认 builtin 主链尚未接上时序图。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/template_instantiation.py tools/core/figures/orchestrator.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 4 builtin PlantUML sequence mainline slice)
+
+- Purpose: 继续推进第 4 批，把 `PlantUML` 时序图从“参考库存在 + 实例化生成器已补”推进到“默认 builtin 主链正式接入”。
+- Changes:
+  - 更新 `tools/core/figures/payloads.py`：
+    - 新增共享时序图 payload 生成器：
+      - `health_record`
+      - `traceability`
+      - `general_system`
+    - 新增共享 `PlantUML` 序列图源码序列化函数
+  - 更新 `tools/core/figures/template_inputs.py`：
+    - stable 参考模板输入现在支持：
+      - `sequence_diagram`
+  - 更新 `tools/core/figures/template_instantiation.py`：
+    - `sequence_diagram` 的 `.puml` 实例化改为复用共享序列图序列化函数
+  - 更新 `tools/core/figures/orchestrator.py`：
+    - builtin stable 图新增：
+      - `4.6 -> 图4.6 关键交互时序图`
+      - renderer: `plantuml`
+      - diagram_type: `sequence_diagram`
+      - reference_record: `plantuml::sequence_diagram`
+    - `prepare-figures` 现在会为 `4.6` 正式写入：
+      - `docs/images/generated/fig4-6-sequence-diagram.png`
+      - `docs/images/generated_src/fig4-6-sequence-diagram.reference-template-input.json`
+      - `docs/images/generated_src/fig4-6-sequence-diagram.reference-instantiated.puml`
+  - 更新 `tools/core/authoring/chapter_profile.py`：
+    - Chapter 4 required figure assets 现在新增：
+      - `图4.6 关键交互时序图`
+      - section: `4.5.4 关键交互时序设计`
+    - Chapter 4 的 `4.5 核心业务流程` 现在新增子节：
+      - `4.5.4 关键交互时序设计`
+  - 更新 `tools/core/authoring/packet_builder.py`：
+    - Chapter 4 prompt 现在明确要求 `4.5.4` 解释参与者、调用顺序与关键状态变化
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 现在验证 `4.6`：
+      - `reference_library_id = plantuml`
+      - `reference_diagram_type = sequence_diagram`
+      - `reference_template_level = stable`
+      - `reference_template_input` 存在
+      - `reference_instantiated_source` 存在
+  - 更新 `tools/core/validation/selftest_stage_packets.py`
+  - 更新 `tools/core/validation/selftest_stage_chapter_packets.py`
+    - Chapter 4 figure marker集合现在补入：
+      - `<!-- figure:4.6 -->`
+- Notes:
+  - 这一步意味着 `PlantUML` 时序图已经不再只是“后续建议默认”，而是进入了 builtin deterministic mainline。
+  - 当前 stable builtin 图的参考主链已经覆盖：
+    - `drawio`：架构图 / 流程图 / 功能结构图
+    - `dbdia-er`：E-R 图
+    - `plantuml`：时序图
+  - 用例图仍然保持 candidate，不进入默认主链。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/payloads.py tools/core/figures/template_inputs.py tools/core/figures/template_instantiation.py tools/core/figures/orchestrator.py tools/core/authoring/chapter_profile.py tools/core/authoring/packet_builder.py tools/core/selftest.py tools/core/validation/selftest_stage_packets.py tools/core/validation/selftest_stage_chapter_packets.py tools/cli.py`
+  - `python3 tools/cli.py reference-library --summary`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_8jsomsx1/selftest_summary.json`
+    - `fixture_status=0`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 4 candidate use-case exclusion guard)
+
+- Purpose: 继续推进第 4 批，把“用例图当前仍是 candidate，不进入默认主链”的策略从文档判断升级成代码级回归保护。
+- Changes:
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 现在显式验证 builtin `3.1`：
+      - 不绑定 `reference_library_id`
+      - 不写 `reference_template_input`
+      - 不写 `reference_instantiated_source`
+- Notes:
+  - 这一步不是把用例图接进主链，而是把“暂不接入”的边界固化下来，避免后续改造时被误接到 stable mainline。
+  - 当前默认 deterministic mainline 仍是：
+    - `drawio`：架构图 / 流程图 / 功能结构图
+    - `dbdia-er`：E-R 图
+    - `plantuml`：时序图
+  - 用例图继续保持 candidate-only。
+- Validation:
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_8jsomsx1/selftest_summary.json`
+    - `fixture_status=0`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 5 final review-state lifecycle close-out)
+
+- Purpose: 收掉第 5 批最后一层，把显式 review gate 从“能挂起”推进到“有完整生命周期和优先级”，并让 release 链正式尊重它。
+- Changes:
+  - 更新 `tools/core/runtime/review_state.py`：
+    - 新增 `review_state_matches(...)`
+    - 用于按 `review_type + context` 精确匹配待清理的 review gate
+  - 更新 `tools/core/runtime_state.py`：
+    - 新增 `clear_matching_review_state(...)`
+    - 允许 runtime 在只匹配到正确 gate 时执行自动清理，而不是盲清
+  - 更新 `tools/cli.py`：
+    - `finalize-chapter --status reviewed`
+      - 现在会自动清理同一章节触发的 `chapter_review_required`
+    - `release-build`
+      - 现在会在 `figure_review_required` pending 时直接阻断
+    - `release-verify`
+      - 现在会在以下 gate pending 时直接阻断：
+        - `figure_review_required`
+        - `chapter_review_required`
+      - 只有在这些更高优先级 review gate 已清理后，才允许自动请求：
+        - `final_delivery_pending_review`
+  - 更新 `tools/core/selftest.py`：
+    - `general_system_fixture` 现在新增完整生命周期验证：
+      - `polished -> chapter_review_required`
+      - `reviewed -> chapter_review_required auto-clear`
+      - `prepare-figures -> figure_review_required`
+      - `release-build` 被 `figure_review_required` 阻断
+      - `release-verify` 被 `figure_review_required` 阻断
+      - 清除更高优先级 gate 后，`release-verify` 才会请求 `final_delivery_pending_review`
+  - 顺手修复两处在新 `release-verify` 自检路径下暴露出的 DOCX build 漏 import 问题：
+    - `tools/core/docx/build.py`
+      - 补入 `_strip_markdown_inline_markup`
+    - `tools/core/docx/blocks.py`
+      - 补入 `qn`
+      - 补入 `OxmlElement`
+- Notes:
+  - 这一步完成后，第 5 批不再只是“review-state 能显示、能挂起”，而是有了明确的自动清理和优先级规则。
+  - 当前 review gate 的实际优先顺序已经成型：
+    - `chapter_review_required` / `figure_review_required`
+    - 再到 `final_delivery_pending_review`
+  - 这也意味着 `release-build` / `release-verify` 不会再悄悄越过图件或单章 review debt。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/docx/build.py tools/core/docx/blocks.py tools/cli.py tools/core/selftest.py tools/core/runtime_state.py tools/core/runtime/review_state.py`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_6p8odv_y/selftest_summary.json`
+    - `fixture_status=0`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
+
+## 2026-05-07 (generalization batch 6 wrap-up and workflow contract sync)
+
+- Purpose: 收掉第 6 批，把 generalized mainline 的最终状态同步到 workflow 面向使用者的正式文档，并用最新回归结果作为实现完成证据。
+- Changes:
+  - 更新 `workflow/WORKSPACE_SPEC.md`：
+    - `workflow_state` 现在显式列出：
+      - `review_state_json`
+    - 新增 review gate 说明：
+      - 自动触发点
+      - `review-state clear` 的继续条件
+      - `figure_review_required` / `chapter_review_required` 对 release 链的阻断语义
+  - 更新 `workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md`：
+    - 新增 `workflow_state.review_state_json` 字段说明
+    - 新增当前支持的正式 review types：
+      - `project_profile_pending_review`
+      - `outline_pending_review`
+      - `chapter_review_required`
+      - `figure_review_required`
+      - `final_delivery_pending_review`
+    - 新增：
+      - `review-state set`
+      - `review-state clear`
+      命令说明
+  - 更新 `workflow/README.md`：
+    - 当前推荐顺序中补入 explicit review-state runtime 说明
+    - 明确 `release-build` / `release-verify` 会尊重 pending figure/chapter review gate
+    - 当前工作流接手入口中补入：
+      - `review-state set`
+      - `review-state clear`
+  - 更新 `workflow/references/command-map.md`：
+    - 把 `review-state set/clear` 纳入官方命令图谱
+    - 明确 release 命令被 review gate 阻断时，先清 gate 再继续
+  - 更新 `workflow/CHAPTER_EXECUTION.md`：
+    - `polished -> chapter_review_required`
+    - `reviewed -> matching chapter review gate auto-clear`
+    - `prepare-figures -> figure_review_required`
+    - release 前若仍有 figure/chapter review debt，则先阻断
+- Notes:
+  - 到这一步，Batch 6 不是在继续扩内核，而是在把已经做完的 generalized deterministic mainline 和 explicit review runtime 正式提升为“workflow 使用合同”。
+  - generalized mainline 当前已由这三层共同保护：
+    - `reference_library`
+    - `general_system_fixture` selftest
+    - workflow-facing docs
+- Validation:
+  - `python3 tools/cli.py reference-library --summary`
+    - `count=8`
+    - `workflow_ready_count=8`
+  - `python3 tools/cli.py selftest`
+    - `/tmp/workflow_bundle_selftest_4_iuoejz/selftest_summary.json`
+    - `fixture_status=0`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`

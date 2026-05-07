@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from core.docx.build import main as build_main, resolve_output_docx_path
 from core.figures.ai_image_generation import run_prepare_ai_figures
+from core.figures.reference_library import load_reference_library_index, summarize_reference_library
 from core.shared.bundle_version import bundle_version_info, bundle_version_line
 from core.extraction.code_evidence import run_extract_code
 from core.extract import run_extract
@@ -26,17 +27,22 @@ from core.runtime_state import (
     append_workspace_execution_log,
     build_workspace_snapshot,
     build_resume_lines,
+    clear_matching_review_state,
+    clear_review_state,
     ensure_workspace_mutation_allowed,
     get_workspace_lock_status,
+    maybe_request_review_state,
     read_active_workspace_pointer,
+    read_review_state,
     release_workspace_lock,
     refresh_workspace_handoff,
+    request_review_state,
     resolve_default_config_path,
     set_active_workspace,
     sync_workspace_workflow_assets,
 )
 from core.scaffold import run_scaffold
-from core.selftest import run_selftest
+from core.selftest import ordinary_system_coverage_contract_summary, run_selftest
 from core.validation.citation_links import verify_citation_links
 from core.workspace_checks import run_workspace_check
 from core.writing import (
@@ -399,6 +405,28 @@ def _build_parser() -> argparse.ArgumentParser:
     refresh_handoff_parser = subparsers.add_parser("refresh-handoff", help="Refresh the workspace handoff artifacts.")
     refresh_handoff_parser.add_argument("--config", type=Path)
 
+    review_state_parser = subparsers.add_parser("review-state", help="Set or clear explicit manual review state for the active workflow.")
+    review_state_subparsers = review_state_parser.add_subparsers(dest="review_state_command", required=True)
+    review_state_set = review_state_subparsers.add_parser("set", help="Request a manual review checkpoint.")
+    review_state_set.add_argument("--config", type=Path)
+    review_state_set.add_argument(
+        "--type",
+        required=True,
+        choices=[
+            "intake_pending_review",
+            "project_profile_pending_review",
+            "outline_pending_review",
+            "chapter_review_required",
+            "figure_review_required",
+            "final_delivery_pending_review",
+        ],
+    )
+    review_state_set.add_argument("--reason", required=True)
+    review_state_set.add_argument("--context-json", default="")
+    review_state_clear = review_state_subparsers.add_parser("clear", help="Clear the current manual review checkpoint.")
+    review_state_clear.add_argument("--config", type=Path)
+    review_state_clear.add_argument("--notes", default="")
+
     resume_parser = subparsers.add_parser("resume", help="Summarize the current workspace state and recommended next step.")
     resume_parser.add_argument("--config", type=Path)
     resume_parser.add_argument("--json", action="store_true")
@@ -434,6 +462,16 @@ def _build_parser() -> argparse.ArgumentParser:
     prepare_reference_guides_parser.add_argument("--guide", action="append", dest="guides")
     prepare_reference_guides_parser.add_argument("--force", action="store_true")
     prepare_reference_guides_parser.add_argument("--dry-run", action="store_true")
+
+    reference_library_parser = subparsers.add_parser(
+        "reference-library",
+        help="Read diagram reference manifests from drawio/dbdia-er/plantuml libraries into one normalized structure.",
+    )
+    reference_library_parser.add_argument("--library", choices=["drawio", "dbdia-er", "plantuml"])
+    reference_library_parser.add_argument("--diagram-type")
+    reference_library_parser.add_argument("--workflow-ready-only", action="store_true")
+    reference_library_parser.add_argument("--summary", action="store_true")
+    reference_library_parser.add_argument("--json", action="store_true")
 
     scaffold_parser = subparsers.add_parser("scaffold", help="Generate chapter skeletons and literature tasks from a workspace config.")
     scaffold_parser.add_argument("--config", type=Path)
@@ -530,6 +568,7 @@ def _build_parser() -> argparse.ArgumentParser:
     selftest_parser = subparsers.add_parser("selftest", help="Run bundled workflow regression checks against the fixture and optionally a real workspace.")
     selftest_parser.add_argument("--workspace-config", type=Path)
     selftest_parser.add_argument("--out-root", type=Path)
+    selftest_parser.add_argument("--summary", action="store_true", help="Print the ordinary-system coverage contract summary without running the full regression suite.")
 
     return parser
 
@@ -622,6 +661,37 @@ def main(argv: list[str] | None = None) -> int:
         print(f"workflow_signature_status: {result['workflow_signature_status']}")
         print(f"lock_status: {result['lock_status']}")
         return 0
+
+    if args.command == "review-state":
+        if args.review_state_command == "set":
+            config_path = _resolve_config_arg(args.config)
+            ensure_workspace_mutation_allowed(config_path, "review-state set")
+            context = json.loads(args.context_json) if args.context_json else {}
+            result = request_review_state(
+                config_path,
+                review_type=args.type,
+                reason=args.reason,
+                requested_by_command="review-state set",
+                context=context,
+            )
+            _record_workspace_state(
+                config_path,
+                "review-state set",
+                {"review_type": args.type, "reason": args.reason, "context": context},
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if args.review_state_command == "clear":
+            config_path = _resolve_config_arg(args.config)
+            ensure_workspace_mutation_allowed(config_path, "review-state clear")
+            result = clear_review_state(config_path, review_notes=args.notes)
+            _record_workspace_state(
+                config_path,
+                "review-state clear",
+                {"review_notes": args.notes},
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
 
     if args.command == "resume":
         config_path = _resolve_config_arg(args.config)
@@ -726,6 +796,14 @@ def main(argv: list[str] | None = None) -> int:
                 lambda inner: (_record_workspace_state(config_path, "prepare-figures", {"generated_figures": len(inner["generated_figures"])}), inner)[1]
             )(run_prepare_figures(config_path)),
         )
+        auto_review = maybe_request_review_state(
+            config_path,
+            review_type="figure_review_required",
+            reason="figure assets have been regenerated and should be manually reviewed before final delivery decisions",
+            requested_by_command="prepare-figures",
+            context={"stage": "prepare-figures", "generated_figures": len(result["generated_figures"])},
+        )
+        _record_workspace_state(config_path, "prepare-figures", {"generated_figures": len(result["generated_figures"]), "auto_review_state": auto_review})
         print(f"config_path: {result['config_path']}")
         print(f"diagram_dir: {result['diagram_dir']}")
         print(f"generated_figures: {len(result['generated_figures'])}")
@@ -788,6 +866,14 @@ def main(argv: list[str] | None = None) -> int:
             "scaffold",
             lambda: (lambda inner: (_record_workspace_state(config_path, "scaffold", inner), inner)[1])(run_scaffold(config_path)),
         )
+        auto_review = maybe_request_review_state(
+            config_path,
+            review_type="project_profile_pending_review",
+            reason="project profile and chapter scaffold have been refreshed and should be reviewed before broader workflow continuation",
+            requested_by_command="scaffold",
+            context={"stage": "scaffold"},
+        )
+        _record_workspace_state(config_path, "scaffold", {**result, "auto_review_state": auto_review})
         print(f"polished_dir: {result['polished_dir']}")
         print(f"literature_plan: {result['literature_plan']}")
         print(f"initialized_chapters: {len(result.get('initialized_chapters', []))}")
@@ -817,6 +903,14 @@ def main(argv: list[str] | None = None) -> int:
             "prepare-outline",
             lambda: (lambda inner: (_record_workspace_state(config_path, "prepare-outline", inner), inner)[1])(run_prepare_outline(config_path)),
         )
+        auto_review = maybe_request_review_state(
+            config_path,
+            review_type="outline_pending_review",
+            reason="thesis outline has been regenerated and should be locked by manual review before chapter progression",
+            requested_by_command="prepare-outline",
+            context={"stage": "prepare-outline"},
+        )
+        _record_workspace_state(config_path, "prepare-outline", {**result, "auto_review_state": auto_review})
         print(f"thesis_outline_json: {result['thesis_outline_json']}")
         print(f"thesis_outline_md: {result['thesis_outline_md']}")
         return 0
@@ -828,6 +922,14 @@ def main(argv: list[str] | None = None) -> int:
             "prepare-writing",
             lambda: (lambda inner: (_record_workspace_state(config_path, "prepare-writing", inner), inner)[1])(run_prepare_writing(config_path)),
         )
+        auto_review = maybe_request_review_state(
+            config_path,
+            review_type="outline_pending_review",
+            reason="chapter queue has been regenerated from the current outline and should be confirmed before drafting continues",
+            requested_by_command="prepare-writing",
+            context={"stage": "prepare-writing"},
+        )
+        _record_workspace_state(config_path, "prepare-writing", {**result, "auto_review_state": auto_review})
         print(f"chapter_queue_json: {result['chapter_queue_json']}")
         return 0
 
@@ -873,6 +975,32 @@ def main(argv: list[str] | None = None) -> int:
                 )[1]
             )(run_finalize_chapter(config_path, args.chapter, args.status)),
         )
+        auto_review: dict[str, Any] | None = None
+        if args.status == "polished":
+            auto_review = maybe_request_review_state(
+                config_path,
+                review_type="chapter_review_required",
+                reason=f"{args.chapter} has been polished and now requires manual review before reviewed status",
+                requested_by_command="finalize-chapter",
+                context={"stage": "finalize-chapter", "chapter": args.chapter, "status": args.status},
+            )
+            _record_workspace_state(
+                config_path,
+                "finalize-chapter",
+                {"chapter": args.chapter, "status": args.status, **result, "auto_review_state": auto_review},
+            )
+        elif args.status == "reviewed":
+            auto_review = clear_matching_review_state(
+                config_path,
+                review_type="chapter_review_required",
+                context_filters={"chapter": args.chapter},
+                review_notes=f"{args.chapter} marked reviewed; clearing matching chapter review gate",
+            )
+            _record_workspace_state(
+                config_path,
+                "finalize-chapter",
+                {"chapter": args.chapter, "status": args.status, **result, "auto_review_state": auto_review},
+            )
         print(f"review_md: {result['review_md']}")
         print(f"references_md: {result['references_md']}")
         print(f"citation_audit_md: {result['citation_audit_md']}")
@@ -901,6 +1029,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "release-build":
         config_path = _resolve_release_config_input(args.config_option, args.config_path)
+        current_review = read_review_state(config_path)
+        if current_review.get("status") == "pending" and str(current_review.get("review_type") or "").strip() == "figure_review_required":
+            print("release-build is blocked until the pending figure review gate is cleared.", file=sys.stderr)
+            print(f"review_reason: {current_review.get('reason') or 'figure_review_required is pending'}", file=sys.stderr)
+            print(f"next_command: python3 workflow_bundle/tools/cli.py review-state clear --config {config_path}", file=sys.stderr)
+            return 2
         preflight_status = _run_release_preflight_command(config_path, "release-build-preflight")
         if preflight_status != 0:
             return preflight_status
@@ -927,6 +1061,15 @@ def main(argv: list[str] | None = None) -> int:
         if config_mode:
             config_arg = None if args.config_option or not args.target or not str(args.target).lower().endswith(".json") else args.target
             config_path = _resolve_release_config_input(args.config_option, config_arg)
+            current_review = read_review_state(config_path)
+            if current_review.get("status") == "pending":
+                pending_type = str(current_review.get("review_type") or "").strip()
+                if pending_type in {"figure_review_required", "chapter_review_required"}:
+                    print("release-verify is blocked until the pending review gate is cleared.", file=sys.stderr)
+                    print(f"review_type: {pending_type}", file=sys.stderr)
+                    print(f"review_reason: {current_review.get('reason') or f'{pending_type} is pending'}", file=sys.stderr)
+                    print(f"next_command: python3 workflow_bundle/tools/cli.py review-state clear --config {config_path}", file=sys.stderr)
+                    return 2
             preflight_status = _run_release_preflight_command(config_path, "release-verify-preflight")
             if preflight_status != 0:
                 return preflight_status
@@ -947,6 +1090,13 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return verify_status
             summary = run_write_release_summary(config_path, result["docx_path"])
+            auto_review = maybe_request_review_state(
+                config_path,
+                review_type="final_delivery_pending_review",
+                reason="release verification completed and the final delivery artifact should be manually reviewed before handoff",
+                requested_by_command="release-verify",
+                context={"stage": "release-verify", "docx_path": str(result["docx_path"])},
+            )
             _record_workspace_state(
                 config_path,
                 "release-verify",
@@ -954,6 +1104,7 @@ def main(argv: list[str] | None = None) -> int:
                     "docx_path": str(result["docx_path"]),
                     "output_name": result["output_name"],
                     "generated_figures": len(result["generated_figures"]),
+                    "auto_review_state": auto_review,
                     **summary,
                 },
             )
@@ -1118,11 +1269,52 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "selftest":
+        if args.summary:
+            summary = ordinary_system_coverage_contract_summary()
+            print(f"ordinary_system_validated_fixture_count: {summary['validated_fixture_count']}")
+            print(
+                "ordinary_system_project_families: "
+                + ", ".join(str(item) for item in summary["covered_project_families"])
+            )
+            print(
+                "ordinary_system_module_families: "
+                + ", ".join(str(item) for item in summary["stable_module_families"])
+            )
+            print(
+                "ordinary_system_pending_edge_families: "
+                + json.dumps(summary["pending_edge_families"], ensure_ascii=False)
+            )
+            return 0
         result = run_selftest(args.workspace_config, args.out_root)
         print(f"out_root: {result['out_root']}")
         print(f"summary_json: {result['summary_json']}")
         fixture = result.get("fixture") or {}
         print(f"fixture_status: {fixture.get('status', 1)}")
+        ordinary_coverage = result.get("ordinary_system_coverage_summary") or {}
+        if ordinary_coverage:
+            print(f"ordinary_system_coverage_status: {ordinary_coverage.get('status', 1)}")
+            print(
+                "ordinary_system_validated_fixture_count: "
+                f"{ordinary_coverage.get('validated_fixture_count', 0)}"
+            )
+            covered_project_families = ordinary_coverage.get("covered_project_families") or []
+            if covered_project_families:
+                print(
+                    "ordinary_system_project_families: "
+                    + ", ".join(str(item) for item in covered_project_families)
+                )
+            stable_module_families = ordinary_coverage.get("stable_module_families") or []
+            if stable_module_families:
+                print(
+                    "ordinary_system_module_families: "
+                    + ", ".join(str(item) for item in stable_module_families)
+                )
+            pending_edge_families = ordinary_coverage.get("pending_edge_families") or []
+            if pending_edge_families:
+                print(
+                    "ordinary_system_pending_edge_families: "
+                    + json.dumps(pending_edge_families, ensure_ascii=False)
+                )
         if fixture.get("workspace_root"):
             print(f"fixture_workspace_root: {fixture['workspace_root']}")
         workspace = result.get("workspace") or {}
@@ -1135,6 +1327,27 @@ def main(argv: list[str] | None = None) -> int:
         if result.get("error"):
             print(result["error"], file=sys.stderr)
         return int(result.get("status", 1))
+
+    if args.command == "reference-library":
+        if args.summary:
+            result = summarize_reference_library(library_id=args.library)
+        else:
+            result = load_reference_library_index(
+                library_id=args.library,
+                diagram_type=args.diagram_type,
+                workflow_ready_only=args.workflow_ready_only,
+            )
+        if args.json or args.summary:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        for item in result:
+            print(
+                f"{item['library_id']}::{item['diagram_type']}::{item['diagram_id']} "
+                f"[{item['template_level'] or 'unknown'}] "
+                f"primary={item['primary_export'] or 'none'} "
+                f"workflow_ready={str(item['workflow_ready']).lower()}"
+            )
+        return 0
 
     parser.error(f"unsupported command: {args.command}")
     return 2

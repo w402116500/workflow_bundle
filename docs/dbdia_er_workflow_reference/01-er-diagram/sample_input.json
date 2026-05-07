@@ -1,0 +1,66 @@
+{
+  "diagram_title": "校园二手交易系统 E-R 图",
+  "entities": [
+    {
+      "name": "用户",
+      "attributes": [
+        {
+          "name": "user_id",
+          "is_primary_key": true
+        },
+        {
+          "name": "username"
+        },
+        {
+          "name": "phone"
+        }
+      ]
+    },
+    {
+      "name": "商品",
+      "attributes": [
+        {
+          "name": "item_id",
+          "is_primary_key": true
+        },
+        {
+          "name": "item_name"
+        },
+        {
+          "name": "price"
+        }
+      ]
+    },
+    {
+      "name": "订单",
+      "attributes": [
+        {
+          "name": "order_id",
+          "is_primary_key": true
+        },
+        {
+          "name": "user_id"
+        },
+        {
+          "name": "status"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "name": "发布",
+      "from_entity": "用户",
+      "to_entity": "商品",
+      "from_cardinality": "1",
+      "to_cardinality": "N"
+    },
+    {
+      "name": "创建",
+      "from_entity": "用户",
+      "to_entity": "订单",
+      "from_cardinality": "1",
+      "to_cardinality": "N"
+    }
+  ]
+}

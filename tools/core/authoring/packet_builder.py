@@ -129,6 +129,7 @@ def chapter_specific_prompt_lines(
                 "When table specs are provided for chapter 4, render their title, headers, and rows directly from the packet data instead of paraphrasing them into prose.\n",
                 "In the design chapter, emphasize structural decisions, data boundaries, and inter-module coordination, rather than repeating implementation details or test conclusions.\n",
                 "For each flow subsection in 4.5, keep the flow diagram caption in place and explain the business trigger, backend coordination, and chain-side effect in that order.\n",
+                "For section 4.5.4, keep the sequence diagram caption in place and explain the participant roles, request ordering, and key state changes in thesis-style prose instead of turning it into raw interface chronology.\n",
                 "For section 4.6, summarize risks and matching protection mechanisms in a design-oriented tone instead of writing it as a testing or operational checklist.\n",
                 "If section 4.6 has no staged security table asset, keep the section prose-only or use an explicit placeholder rather than inventing a new table.\n",
                 "The chapter closing paragraph should summarize the overall design basis for the implementation chapter, not repeat the full chapter outline.\n",

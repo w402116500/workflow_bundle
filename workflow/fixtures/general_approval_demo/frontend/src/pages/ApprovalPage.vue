@@ -1,0 +1,11 @@
+<template>
+  <section>
+    <h2>申请审批中心</h2>
+    <ul>
+      <li>申请提交</li>
+      <li>流程跟踪</li>
+      <li>审批处理</li>
+      <li>结果反馈</li>
+    </ul>
+  </section>
+</template>

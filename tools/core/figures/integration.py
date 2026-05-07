@@ -82,7 +82,18 @@ def figure_spec_hash(
         "caption": spec.caption,
         "output_name": spec.output_name,
         "renderer": spec.renderer,
+        "diagram_type": str(getattr(spec, "diagram_type", "") or ""),
     }
+    reference_record = getattr(spec, "reference_record", None)
+    if reference_record is not None:
+        payload["reference_record"] = {
+            "library_id": reference_record.library_id,
+            "diagram_id": reference_record.diagram_id,
+            "diagram_type": reference_record.diagram_type,
+            "template_level": reference_record.template_level,
+            "layout_family": reference_record.layout_family,
+            "primary_export": reference_record.primary_export,
+        }
     if spec.renderer == "pillow":
         chapter5_path = workspace_root / config.get("build", {}).get("input_dir", "polished_v3") / "05-系统实现.md"
         project_title = config.get("metadata", {}).get("title") or manifest.get("title", "系统功能结构图")

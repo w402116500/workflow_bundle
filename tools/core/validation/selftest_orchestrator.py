@@ -286,8 +286,10 @@ def run_selftest_suite(
     restore_active_workspace_pointer_fn,
     write_json,
     scan_generic_scope_markers_fn,
+    run_reference_library_stage_fn,
     run_fixture_stage_fn,
     run_workspace_stage_fn,
+    finalize_summary_fn=None,
     failure_cls,
 ) -> dict[str, Any]:
     created_out_root = Path(out_root).resolve() if out_root else Path(tempfile.mkdtemp(prefix="workflow_bundle_selftest_")).resolve()
@@ -302,6 +304,7 @@ def run_selftest_suite(
         "summary_json": str(created_out_root / "selftest_summary.json"),
         "status": 0,
         "generic_scope": {},
+        "reference_library": {},
         "fixture": {},
         "workspace": {},
         "error": "",
@@ -316,6 +319,11 @@ def run_selftest_suite(
         if generic_scope_hits:
             rendered_hits = ", ".join(f"{item['marker']} @ {item['path']}" for item in generic_scope_hits[:10])
             raise failure_cls(f"generic scope purity failed: {rendered_hits}")
+
+        reference_library_stage = run_reference_library_stage_fn(created_out_root)
+        summary["reference_library"] = reference_library_stage
+        if reference_library_stage["status"] != 0:
+            raise failure_cls(reference_library_stage["error"] or "reference library selftest failed")
 
         fixture_stage = run_fixture_stage_fn(created_out_root)
         summary["fixture"] = fixture_stage
@@ -333,6 +341,8 @@ def run_selftest_suite(
         summary["error"] = str(exc)
     finally:
         restore_active_workspace_pointer_fn(pointer_existed, pointer_content)
+        if finalize_summary_fn is not None:
+            finalize_summary_fn(summary)
         write_json(Path(summary["summary_json"]), summary)
 
     return summary

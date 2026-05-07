@@ -36,6 +36,8 @@ def build_section_inputs(
     extract_role_outline_fn,
     clean_doc_line_fn,
 ) -> dict[str, Any]:
+    project_capabilities = manifest.get("project_capabilities", {})
+    blockchain_enabled = bool(project_capabilities.get("blockchain"))
     frontend_dir = abs_project_path_fn(project_root, source_paths.get("frontend"))
     backend_dir = abs_project_path_fn(project_root, source_paths.get("backend"))
     database_file = abs_project_path_fn(project_root, source_paths.get("database"))
@@ -57,18 +59,22 @@ def build_section_inputs(
         api_items = prepend_unique_fn(api_items, extract_interface_doc_routes_fn(backend_api_doc[1]), limit=20)
     api_summary = extract_interface_outline_fn(backend_api_doc[1]) if backend_api_doc else []
     tables, db_evidence = extract_sql_tables_fn(project_root, database_file)
-    if chain_platform == "fisco":
-        blockchain_items, blockchain_evidence = extract_solidity_contracts_fn(project_root, contracts_dir)
+    if blockchain_enabled:
+        if chain_platform == "fisco":
+            blockchain_items, blockchain_evidence = extract_solidity_contracts_fn(project_root, contracts_dir)
+        else:
+            blockchain_items, blockchain_evidence = extract_fabric_chaincode_fn(project_root, chaincode_dir)
+        if chaincode_doc:
+            blockchain_items = prepend_unique_fn(blockchain_items, extract_chaincode_doc_functions_fn(chaincode_doc[1]), limit=20)
+        elif backend_plan_doc:
+            blockchain_items = prepend_unique_fn(
+                blockchain_items,
+                extract_chaincode_doc_functions_fn(backend_plan_doc[1]),
+                limit=20,
+            )
     else:
-        blockchain_items, blockchain_evidence = extract_fabric_chaincode_fn(project_root, chaincode_dir)
-    if chaincode_doc:
-        blockchain_items = prepend_unique_fn(blockchain_items, extract_chaincode_doc_functions_fn(chaincode_doc[1]), limit=20)
-    elif backend_plan_doc:
-        blockchain_items = prepend_unique_fn(
-            blockchain_items,
-            extract_chaincode_doc_functions_fn(backend_plan_doc[1]),
-            limit=20,
-        )
+        blockchain_items = []
+        blockchain_evidence = []
     roles, role_evidence = extract_roles_fn(doc_texts, page_names, project_root)
     flows, flow_evidence = extract_business_flows_fn(doc_texts, blockchain_items, api_items, project_root)
     if function_doc:
@@ -91,9 +97,10 @@ def build_section_inputs(
 
     objective_summary = [
         f"project title: {manifest['title']}",
-        f"chain platform: {chain_labels.get(chain_platform, chain_platform)}",
         f"discipline: {manifest.get('discipline', 'unknown')}",
     ]
+    if blockchain_enabled:
+        objective_summary.append(f"chain platform: {chain_labels.get(chain_platform, chain_platform)}")
     if function_doc:
         objective_summary = prepend_unique_fn(
             objective_summary,
@@ -130,7 +137,6 @@ def build_section_inputs(
             f"frontend: {source_paths.get('frontend') or 'missing'} ({manifest.get('detected_stack', {}).get('frontend_framework', 'unknown')})",
             f"backend: {source_paths.get('backend') or 'missing'} ({manifest.get('detected_stack', {}).get('backend_framework', 'unknown')})",
             f"database: {source_paths.get('database') or 'missing'} ({manifest.get('detected_stack', {}).get('database_kind', 'unknown')})",
-            f"chain module: {(source_paths.get('contracts') or source_paths.get('chaincode') or 'missing')} ({manifest.get('detected_stack', {}).get('chain_sdk', 'unknown')})",
         ],
         (
             (extract_markdown_section_lines_fn(function_doc[1], "### 3.1 技术路线规划", limit=6) if function_doc else [])
@@ -140,6 +146,12 @@ def build_section_inputs(
         ),
         limit=10,
     )
+    if blockchain_enabled:
+        architecture_summary = prepend_unique_fn(
+            architecture_summary,
+            [f"chain module: {(source_paths.get('contracts') or source_paths.get('chaincode') or 'missing')} ({manifest.get('detected_stack', {}).get('chain_sdk', 'unknown')})"],
+            limit=10,
+        )
     architecture_evidence = frontend_evidence[:3] + backend_evidence[:3] + db_evidence[:2] + blockchain_evidence[:4]
     domain_key = detect_domain_key_fn(manifest["title"], api_items, page_names, flows)
     normalized_roles = normalize_role_labels_fn(roles, role_evidence, domain_key)
@@ -158,20 +170,23 @@ def build_section_inputs(
             limit=16,
         )
 
-    blockchain_summary = list(blockchain_items or [f"no {chain_platform} chain module detected"])
-    if chaincode_doc:
-        blockchain_summary = prepend_unique_fn(
-            blockchain_summary,
-            extract_markdown_section_lines_fn(chaincode_doc[1], "## 2. 链码设计目标", limit=5)
-            + extract_markdown_section_lines_fn(chaincode_doc[1], "### 4.1 关键状态定义", limit=4),
-            limit=14,
-        )
-    elif backend_plan_doc:
-        blockchain_summary = prepend_unique_fn(
-            blockchain_summary,
-            extract_markdown_section_lines_fn(backend_plan_doc[1], "### 4.3 链上存证与链码调用模块", limit=5),
-            limit=14,
-        )
+    if blockchain_enabled:
+        blockchain_summary = list(blockchain_items or [f"no {chain_platform} chain module detected"])
+        if chaincode_doc:
+            blockchain_summary = prepend_unique_fn(
+                blockchain_summary,
+                extract_markdown_section_lines_fn(chaincode_doc[1], "## 2. 链码设计目标", limit=5)
+                + extract_markdown_section_lines_fn(chaincode_doc[1], "### 4.1 关键状态定义", limit=4),
+                limit=14,
+            )
+        elif backend_plan_doc:
+            blockchain_summary = prepend_unique_fn(
+                blockchain_summary,
+                extract_markdown_section_lines_fn(backend_plan_doc[1], "### 4.3 链上存证与链码调用模块", limit=5),
+                limit=14,
+            )
+    else:
+        blockchain_summary = []
 
     return {
         "frontend_dir": frontend_dir,
@@ -180,6 +195,7 @@ def build_section_inputs(
         "contracts_dir": contracts_dir,
         "chaincode_dir": chaincode_dir,
         "doc_texts": doc_texts,
+        "blockchain_enabled": blockchain_enabled,
         "function_doc": function_doc,
         "backend_plan_doc": backend_plan_doc,
         "frontend_plan_doc": frontend_plan_doc,

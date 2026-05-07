@@ -14,6 +14,8 @@
 
 ## 当前记录
 
+- `v0.8.0.md`
+  - generalized ordinary-system mainline、deterministic figure mainline、review-state runtime 与 widened ordinary-system validation 的 minor 版本。
 - `v0.7.2.md`
   - `workspace_checks.py` execution-layer cleanup 与 repo-orientation / blueprint wording convergence 的 patch 版本。
 - `v0.7.1.md`

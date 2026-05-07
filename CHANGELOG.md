@@ -1,9 +1,81 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.7.2`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.8.0`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
 
 ## [Unreleased]
+
+## [0.8.0] - 2026-05-07
+
+### Added
+
+- 新增 generalized ordinary-system fixture families：
+  - `general_system_demo`
+  - `general_library_demo`
+  - `general_repair_demo`
+  - `general_reservation_demo`
+  - `general_dormitory_demo`
+  - `general_dashboard_demo`
+  - `general_approval_demo`
+- 新增 deterministic figure reference libraries：
+  - `docs/drawio_workflow_reference/`
+  - `docs/dbdia_er_workflow_reference/`
+  - `docs/plantuml_workflow_reference/`
+- 新增 figure reference runtime/integration modules：
+  - `tools/core/figures/reference_library.py`
+  - `tools/core/figures/template_inputs.py`
+  - `tools/core/figures/template_instantiation.py`
+- 新增显式人工确认状态真源：
+  - `tools/core/runtime/review_state.py`
+  - `docs/workflow/review_state.json` 运行时路径
+- 新增 widened ordinary-system 诊断入口：
+  - `python3 tools/cli.py selftest --summary`
+- 新增 generalized strategy 补充文档：
+  - `docs/workflow_generalization_strategy/10-14*.md`
+
+### Changed
+
+- generalized mainline 现已从“区块链系统论文优先”推进为“普通系统论文可直接运行”的默认主线：
+  - 默认画像与 config 真源改为中性系统项目
+  - intake/extract 不再强制普通项目带 `contracts/chaincode`
+  - `project_profile / outline / scaffold / literature` 已按 ordinary-system 路径去链偏
+- widened `general_system` 章节合同与模块族已扩成稳定 5 族：
+  - `identity`
+  - `service`
+  - `content`
+  - `query`
+  - `security`
+- deterministic figure mainline 已正式收口为：
+  - `drawio`：功能结构图、系统架构图、流程图
+  - `dbdia-er`：E-R 图
+  - `PlantUML`：时序图
+  - 用例图继续保留为 candidate
+- AI figures 现已明确降级为 explicit optional side lane，而不是正式技术图默认主链。
+- `prepare-figures` 已开始把 stable builtin 图绑定到 `reference_library` 合同，并写回：
+  - `reference_library_id`
+  - `reference_template_input`
+  - `reference_instantiated_source`
+- runtime 现已支持显式 review gate：
+  - `review-state set`
+  - `review-state clear`
+  - `prepare-figures`、`finalize-chapter --status polished`、`release-verify` 等命令会自动挂 review gate
+- `selftest` 现会输出 widened ordinary-system coverage 摘要，并支持快速只读模式。
+- current-facing 文档已统一同步到新的 generalized mainline；历史策略文档已补状态说明，降低被误读为当前正式口径的风险。
+
+### Fixed
+
+- 修复 `tools/core/docx/build.py` 与 `tools/core/docx/blocks.py` 中影响 `release-verify` 回归的漏 import 问题。
+- 修复 ordinary-system coverage summary 在完整 `selftest` artifact 中可能丢失为 `null` 的问题。
+- 修复 `.gitignore` 中误用绝对路径忽略 `docs/figure_tooling_playground/` 的仓库规则问题，改回相对路径。
+
+### Validation
+
+- `python3 tools/cli.py version`
+- `python3 tools/cli.py reference-library --summary`
+- `python3 tools/cli.py selftest --summary`
+- `python3 tools/cli.py selftest`
+- `bash workflow/scripts/check_bundle_sync.sh`
+- `git diff --check`
 
 ## [0.7.2] - 2026-05-05
 

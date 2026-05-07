@@ -1,0 +1,11 @@
+<template>
+  <section>
+    <h2>宿舍服务中心</h2>
+    <ul>
+      <li>房间信息查询</li>
+      <li>住宿申请</li>
+      <li>报修工单</li>
+      <li>投诉反馈</li>
+    </ul>
+  </section>
+</template>

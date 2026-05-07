@@ -1,0 +1,47 @@
+{
+  "diagram_title": "校园二手交易系统总体架构",
+  "user_layer_items": [
+    {
+      "label": "普通用户"
+    },
+    {
+      "label": "管理员"
+    }
+  ],
+  "frontend_layer_items": [
+    {
+      "label": "Web 前端"
+    },
+    {
+      "label": "后台管理端"
+    }
+  ],
+  "backend_layer_items": [
+    {
+      "label": "用户服务"
+    },
+    {
+      "label": "商品服务"
+    },
+    {
+      "label": "订单服务"
+    },
+    {
+      "label": "公告服务"
+    },
+    {
+      "label": "认证服务"
+    }
+  ],
+  "data_support_layer_items": [
+    {
+      "label": "MySQL 数据库"
+    },
+    {
+      "label": "对象存储"
+    },
+    {
+      "label": "日志与监控"
+    }
+  ]
+}

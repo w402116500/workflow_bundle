@@ -48,17 +48,21 @@
 
 - 默认链路只需要 `prepare-figures`，走确定性图件生成。
 - 想先抽教程图规范时，打开 `reference_extraction.enabled` 并填写 `reference_guide_specs`。
-- 想生成 AI 场景图时，打开 `image_generation.enabled` 并填写 `ai_figure_specs`。
+- 想生成 AI 场景图或临时 override 图时，才打开 `image_generation.enabled` 并填写 `ai_figure_specs`。
 - 想强制某张图走本地 UML 或 E-R 源时，填写 `plantuml_figure_specs` 或 `er_figure_specs`。
 
 当前推荐顺序是：
 
+1. `prepare-figures`
+2. `release-preflight`
+3. `release-build`
+4. `release-verify`
+
+只有在本轮显式启用了 AI 旁路时，才追加：
+
 1. `prepare-reference-guides`
 2. `prepare-ai-figures`
-3. `prepare-figures`
-4. `release-preflight`
-5. `release-build`
-6. `release-verify`
+3. 再执行一次 `prepare-figures`
 
 ### 4. 哪些字段不要长期手工维护
 
@@ -69,7 +73,12 @@
 ## 默认策略
 
 - 默认论文图件优先走本地确定性生成，不强制走 AI。
+- 当前默认主链应优先使用：
+  - `drawio`：功能结构图、系统架构图、流程图
+  - `dbdia-er`：E-R 图
+  - `PlantUML`：时序图
 - `prepare-ai-figures` 只负责生成 AI PNG、prompt manifest 和 prepare summary。
+- `prepare-ai-figures` 应视为“显式开启的旁路可选能力”，而不是正式论文技术图的默认主链。
 - 最终哪张图进入论文，以 `prepare-figures` 回写的 `figure_map` 为准。
 - `ER` 图通常继续优先使用 `er_figure_specs + dbdia-er`，而不是 AI 生图。
 

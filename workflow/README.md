@@ -46,9 +46,11 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 7. `python3 workflow_bundle/tools/cli.py prepare-outline --config <workspace-dir>/workflow/configs/workspace.json`
 8. `python3 workflow_bundle/tools/cli.py prepare-writing --config <workspace-dir>/workflow/configs/workspace.json`
 9. `python3 workflow_bundle/tools/cli.py start-chapter --config <workspace-dir>/workflow/configs/workspace.json --chapter 04-系统设计.md`
-10. 如需 AI 场景插图且依赖教程图/样图，先执行 `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace-dir>/workflow/configs/workspace.json`
-11. 再执行 `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
-11. 完成正文后执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
+10. 完成正文后执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
+11. 如果本轮明确要走 AI 旁路插图，再按需执行：
+   - `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace-dir>/workflow/configs/workspace.json`
+   - `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
+   - 然后重新执行一次 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
 12. 如果本轮修改了 workflow 工具、workflow 技能或 workflow 文档，再执行 `python3 workflow_bundle/tools/cli.py selftest`
 
 其中：
@@ -62,13 +64,33 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `prepare-writing` 与 `prepare-chapter` 默认消费该 project profile，而不是旧的固定小节模板
 - `chapter packet` 会内置 `outline_snapshot` 与 `outline_sync`，用于记录写作包生成时所依据的大纲快照
 - `start-chapter` 会在 packet 基础上额外生成 `*.start.md` 开写 brief，便于直接进入单章执行
+- 当前 workflow 已经有显式 `review_state` gate；`resume` / handoff / phase 会先尊重它，再给出下一步命令
+- 当前自动 review 请求点包括：
+  - `scaffold`
+  - `prepare-outline`
+  - `prepare-writing`
+  - `prepare-figures`
+  - `finalize-chapter --status polished`
+  - `release-verify`
+- 当 `figure_review_required` 或 `chapter_review_required` 仍处于 pending 时：
+  - `release-build` 不会继续
+  - `release-verify` 也不会继续
+  需要先执行 `python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json>`
 - 若 `outline_sync.status` 不是 `current`，表示章节写作包与当前论文目录不同步，应先重新执行 `prepare-chapter`
 - `prepare-chapter` 会为每章生成资产合同，显式要求图题、表题、附录项或占位，不允许自然退化为纯文字章节
 - `literature` 会继续生成 `literature_pack/reference_registry`，并额外生成 `docs/writing/research/` 侧车调研包
 - `finalize-chapter` 之后会自动刷新 `docs/writing/citation_audit.md`，把全文引用按首次出现顺序重排，并对重复引用、单句多引用给出告警
 - `prepare-ai-figures` 会读取 `image_generation` 与 `ai_figure_specs`，把 AI 图片显式生成到 `docs/images/generated_ai/`，并刷新 `prompt_manifest` / prepare summary；它不再直接写 `workspace.json.figure_map`
 - `prepare-reference-guides` 会读取 `reference_extraction` 与 `reference_guide_specs`，把教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
-- 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类 AI 技术图，推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
+- 当前正式默认图件主链应优先使用本地确定性工具：
+  - `drawio`：功能结构图、系统架构图、流程图
+  - `dbdia-er`：E-R 图
+  - `PlantUML`：时序图
+- widened `general_system` 当前已经通过 7 类普通系统项目族回归验证；如需判断某个真实新项目是否适合直接走这条 ordinary-system generalized mainline，先读：
+  - `docs/workflow_generalization_strategy/13-ordinary-system-validation-coverage-matrix.md`
+  - `docs/workflow_generalization_strategy/14-ordinary-system-applicability-and-boundaries.md`
+- `prepare-ai-figures` 不再视为正式论文技术图的默认主链，而是一个显式开启的旁路可选能力
+- 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类图，即使保留 AI 路径，也应先优先评估本地参考模板与确定性链；只有在明确需要旁路 override 时，才建议先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，使用 Gemini Generate Content 接口与 `gemini-3.1-flash-image-preview`；如需继续走 OpenAI Image 兼容链，可把 provider 改为 `zetatechs` 或 `zetatechs-openai-image`
 - `prepare-ai-figures` 不应继续只靠原始 `reference_images` 猜图法；如有教程图或样图，优先先抽成 `reference_guides`，再由图号消费 guide，`reference_images` 退化为辅助视觉参考
 - `prepare-ai-figures` 不应继续使用泛化“学术插画”提示词；建议在 `ai_figure_specs` 中显式补齐 `diagram_type`、`style_notes` 与 `reference_guides`，把目标收敛到白底、黑线、二维、论文技术图风格
@@ -114,8 +136,8 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 
 图资源阶段也可以显式执行：
 
-- `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
 - `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
+- 如需显式走 AI 旁路：`python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
 
 Linux 下也可以显式使用：
 
@@ -163,6 +185,8 @@ Linux 下也可以显式使用：
 当前工作流接手入口：
 
 - `python3 workflow_bundle/tools/cli.py resume`
+- `python3 workflow_bundle/tools/cli.py review-state set --config <workspace.json> --type <review_type> --reason "<reason>"`
+- `python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json> --notes "<notes>"`
 - `python3 workflow_bundle/tools/cli.py sync-workflow-assets`
 - `python3 workflow_bundle/tools/cli.py refresh-handoff`
 - `workflow/skills/thesis-workflow-orchestrator/SKILL.md`

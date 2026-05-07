@@ -1,0 +1,7 @@
+{
+  "name": "general-dormitory-demo",
+  "private": true,
+  "scripts": {
+    "dev": "vite"
+  }
+}

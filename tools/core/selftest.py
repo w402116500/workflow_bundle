@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -10,6 +11,7 @@ from core.shared.bundle_version import bundle_version_info
 from core.docx.build import resolve_output_docx_path
 from core.docformat.facade import _load_document_format_profiles
 from core.figures.orchestrator import _build_generic_er_dsl, figure_runtime_blocking_entries
+from core.figures.reference_library import load_reference_library_records, summarize_reference_library
 from core.shared.project_common import MATERIAL_SECTION_ORDER, load_workspace_context, read_json, write_json
 from core.runtime_state import ACTIVE_WORKSPACE_POINTER_PATH
 from core.validation.selftest_assertions import (
@@ -65,6 +67,102 @@ else:
     PRIMARY_WORKFLOW_ROOT = THIS_ROOT / "workflow_bundle" if (THIS_ROOT / "workflow_bundle").exists() else THIS_ROOT
 
 FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "fabric_trace_demo"
+GENERAL_SYSTEM_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_system_demo"
+GENERAL_LIBRARY_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_library_demo"
+GENERAL_REPAIR_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_repair_demo"
+GENERAL_RESERVATION_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_reservation_demo"
+GENERAL_DORMITORY_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_dormitory_demo"
+GENERAL_DASHBOARD_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_dashboard_demo"
+GENERAL_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_approval_demo"
+GENERAL_SYSTEM_MODULE_FAMILIES = ["identity", "service", "content", "query", "security"]
+GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
+    "identity-test-table",
+    "service-test-table",
+    "content-test-table",
+    "query-test-table",
+    "security-test-table",
+    "core-flow-test-table",
+    "nonfunctional-test-table",
+]
+GENERAL_SYSTEM_FIXTURE_COVERAGE = [
+    {
+        "stage_name": "general_system_fixture",
+        "fixture_slug": "general_system_demo",
+        "fixture_title": "Workflow Bundle General System Fixture",
+        "project_family": "asset-management",
+        "coverage_focus": [
+            "core CRUD information-system baseline",
+            "asset records and ownership state",
+            "campus administration style ordinary workflow",
+        ],
+    },
+    {
+        "stage_name": "general_library_fixture",
+        "fixture_slug": "general_library_demo",
+        "fixture_title": "Workflow Bundle General Library Fixture",
+        "project_family": "library-management",
+        "coverage_focus": [
+            "catalog and inventory management",
+            "borrow and return service flow",
+            "query-driven circulation records",
+        ],
+    },
+    {
+        "stage_name": "general_repair_fixture",
+        "fixture_slug": "general_repair_demo",
+        "fixture_title": "Workflow Bundle General Repair Fixture",
+        "project_family": "repair-work-order",
+        "coverage_focus": [
+            "ticket submission and dispatch",
+            "status circulation and processing feedback",
+            "service-operation ordinary workflow",
+        ],
+    },
+    {
+        "stage_name": "general_reservation_fixture",
+        "fixture_slug": "general_reservation_demo",
+        "fixture_title": "Workflow Bundle General Reservation Fixture",
+        "project_family": "reservation-booking",
+        "coverage_focus": [
+            "time-slot booking workflow",
+            "capacity and availability feedback",
+            "reservation-oriented result query",
+        ],
+    },
+    {
+        "stage_name": "general_dormitory_fixture",
+        "fixture_slug": "general_dormitory_demo",
+        "fixture_title": "Workflow Bundle General Dormitory Fixture",
+        "project_family": "dormitory-property",
+        "coverage_focus": [
+            "property and accommodation administration",
+            "logistics-style campus operations",
+            "resident query and feedback loop",
+        ],
+    },
+    {
+        "stage_name": "general_dashboard_fixture",
+        "fixture_slug": "general_dashboard_demo",
+        "fixture_title": "Workflow Bundle General Dashboard Fixture",
+        "project_family": "dashboard-backoffice",
+        "coverage_focus": [
+            "analytics-first backoffice workflow",
+            "dashboard publication and warning rules",
+            "report query and export feedback",
+        ],
+    },
+    {
+        "stage_name": "general_approval_fixture",
+        "fixture_slug": "general_approval_demo",
+        "fixture_title": "Workflow Bundle General Approval Fixture",
+        "project_family": "approval-workflow",
+        "coverage_focus": [
+            "template and approval-node maintenance",
+            "submit, approve, reject, and resubmit flow",
+            "approval-first progress query and result feedback",
+        ],
+    },
+]
 CURRENT_WORKSPACE_EXAMPLE_CONFIG = PRIMARY_WORKFLOW_ROOT / "workflow" / "configs" / "current_workspace.json"
 SELFTEST_DOCX_NAME = "selftest_release.docx"
 CHAPTER5_BRIEF_EXPECTED = [
@@ -301,11 +399,755 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
     )
 
 
+def _run_general_system_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_SYSTEM_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_system_fixture_workspace",
+        pointer_name="active_workspace.general_system_fixture.json",
+        stage_name="general_system_fixture",
+        fixture_title="Workflow Bundle General System Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="asset-management",
+        coverage_focus=[
+            "core CRUD information-system baseline",
+            "asset records and ownership state",
+            "campus administration style ordinary workflow",
+        ],
+    )
+
+
+def _run_general_library_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_LIBRARY_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_library_fixture_workspace",
+        pointer_name="active_workspace.general_library_fixture.json",
+        stage_name="general_library_fixture",
+        fixture_title="Workflow Bundle General Library Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="library-management",
+        coverage_focus=[
+            "catalog and inventory management",
+            "borrow and return service flow",
+            "query-driven circulation records",
+        ],
+    )
+
+
+def _run_general_repair_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_REPAIR_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_repair_fixture_workspace",
+        pointer_name="active_workspace.general_repair_fixture.json",
+        stage_name="general_repair_fixture",
+        fixture_title="Workflow Bundle General Repair Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="repair-work-order",
+        coverage_focus=[
+            "ticket submission and dispatch",
+            "status circulation and processing feedback",
+            "service-operation ordinary workflow",
+        ],
+    )
+
+
+def _run_general_reservation_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_RESERVATION_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_reservation_fixture_workspace",
+        pointer_name="active_workspace.general_reservation_fixture.json",
+        stage_name="general_reservation_fixture",
+        fixture_title="Workflow Bundle General Reservation Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="reservation-booking",
+        coverage_focus=[
+            "time-slot booking workflow",
+            "capacity and availability feedback",
+            "reservation-oriented result query",
+        ],
+    )
+
+
+def _run_general_dormitory_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_DORMITORY_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_dormitory_fixture_workspace",
+        pointer_name="active_workspace.general_dormitory_fixture.json",
+        stage_name="general_dormitory_fixture",
+        fixture_title="Workflow Bundle General Dormitory Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="dormitory-property",
+        coverage_focus=[
+            "property and accommodation administration",
+            "logistics-style campus operations",
+            "resident query and feedback loop",
+        ],
+    )
+
+
+def _run_general_dashboard_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_DASHBOARD_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_dashboard_fixture_workspace",
+        pointer_name="active_workspace.general_dashboard_fixture.json",
+        stage_name="general_dashboard_fixture",
+        fixture_title="Workflow Bundle General Dashboard Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="dashboard-backoffice",
+        coverage_focus=[
+            "analytics-first backoffice workflow",
+            "dashboard publication and warning rules",
+            "report query and export feedback",
+        ],
+    )
+
+
+def _run_general_approval_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_APPROVAL_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_approval_fixture_workspace",
+        pointer_name="active_workspace.general_approval_fixture.json",
+        stage_name="general_approval_fixture",
+        fixture_title="Workflow Bundle General Approval Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="approval-workflow",
+        coverage_focus=[
+            "template and approval-node maintenance",
+            "submit, approve, reject, and resubmit flow",
+            "approval-first progress query and result feedback",
+        ],
+    )
+
+
+def _run_generic_general_system_fixture_stage(
+    *,
+    out_root: Path,
+    project_root: Path,
+    workspace_name: str,
+    pointer_name: str,
+    stage_name: str,
+    fixture_title: str,
+    required_roles: set[str],
+    project_family: str,
+    coverage_focus: list[str],
+) -> dict[str, Any]:
+    logs_dir = out_root / "logs" / stage_name.replace("_", "-")
+    fixture_workspace = out_root / workspace_name
+    isolated_pointer = out_root / pointer_name
+    stage: dict[str, Any] = {
+        "name": stage_name,
+        "project_root": str(project_root),
+        "workspace_root": str(fixture_workspace),
+        "config_path": str(fixture_workspace / "workflow" / "configs" / "workspace.json"),
+        "project_family": project_family,
+        "coverage_focus": coverage_focus,
+        "commands": [],
+        "assertions": [],
+        "status": 0,
+        "error": "",
+    }
+
+    try:
+        with _with_isolated_active_workspace_pointer(isolated_pointer):
+            _require(
+                project_root.exists(),
+                f"{stage_name} project not found: {project_root}",
+            )
+            smoke_cmd = [
+                sys.executable,
+                str(_bundle_cli_path()),
+                "smoke-intake",
+                "--project-root",
+                str(project_root),
+                "--title",
+                fixture_title,
+                "--out",
+                str(fixture_workspace),
+                "--chain",
+                "auto",
+                "--min-refs",
+                "1",
+                "--max-refs",
+                "1",
+                "--skip-research-sidecar",
+            ]
+            smoke_result, _, _ = _run_command(smoke_cmd, "01-smoke-intake-general-system", logs_dir)
+            stage["commands"].append(smoke_result)
+            _require(smoke_result["returncode"] == 0, "smoke-intake failed for general-system fixture")
+
+        config_path = Path(stage["config_path"])
+        _require(config_path.exists(), f"general-system fixture workspace config missing: {config_path}")
+        ctx = load_workspace_context(config_path)
+        manifest = ctx["manifest"]
+        workspace_root = ctx["workspace_root"]
+        material_pack = read_json(workspace_root / "docs" / "materials" / "material_pack.json")
+        code_evidence_pack = read_json(workspace_root / "docs" / "materials" / "code_evidence_pack.json")
+        project_profile = read_json(workspace_root / "docs" / "writing" / "project_profile.json")
+        thesis_outline = read_json(workspace_root / "docs" / "writing" / "thesis_outline.json")
+        literature_plan = (workspace_root / "docs" / "tasks" / "literature_plan.md").read_text(encoding="utf-8")
+
+        _record_assertion(
+            stage,
+            f"{stage_name}_blockchain_capability",
+            manifest.get("project_capabilities", {}).get("blockchain") is False,
+            manifest.get("project_capabilities", {}).get("blockchain"),
+            f"{stage_name} still detected as blockchain-enabled",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_no_chain_missing_inputs",
+            not any("contracts" in item or "chaincode" in item for item in manifest.get("missing_inputs", [])),
+            manifest.get("missing_inputs", []),
+            f"{stage_name} still reports chain-specific missing inputs",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_material_pack_has_no_blockchain_section",
+            "blockchain_design" not in (material_pack.get("sections") or {}),
+            list((material_pack.get("sections") or {}).keys()),
+            f"{stage_name} material_pack still contains blockchain_design section",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_domain_profile",
+            str(project_profile.get("metadata", {}).get("domain_key") or "") == "general_system",
+            project_profile.get("metadata", {}).get("domain_key"),
+            f"{stage_name} project profile did not resolve to general_system",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_role_detection",
+            required_roles.issubset(set(project_profile.get("roles", []) or [])),
+            project_profile.get("roles", []),
+            f"{stage_name} role detection did not keep the required ordinary-system roles",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_code_evidence_domain",
+            str((code_evidence_pack.get("metadata") or {}).get("domain_key") or "") == "general_system",
+            (code_evidence_pack.get("metadata") or {}).get("domain_key"),
+            f"{stage_name} code evidence pack still falls back to a non-general-system domain",
+        )
+        code_module_keys = [str(item.get("key") or "") for item in code_evidence_pack.get("modules", [])]
+        _record_assertion(
+            stage,
+            f"{stage_name}_code_evidence_modules",
+            set(GENERAL_SYSTEM_MODULE_FAMILIES).issubset(set(code_module_keys)),
+            code_module_keys,
+            f"{stage_name} code evidence modules do not align with the neutral-system chapter-5 module contract",
+        )
+        chapter4_sections = [
+            str(item.get("title") or "")
+            for item in (((project_profile.get("chapter_profile") or {}).get("04-系统设计.md") or {}).get("sections") or [])
+        ]
+        _record_assertion(
+            stage,
+            f"{stage_name}_no_blockchain_chapter4_block",
+            not any("区块链" in title or "链码" in title or "合约" in title for title in chapter4_sections),
+            chapter4_sections,
+            f"{stage_name} still emits blockchain chapter-4 blocks",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_outline_metadata_blockchain_false",
+            thesis_outline.get("project_capabilities", {}).get("blockchain") is False,
+            thesis_outline.get("project_capabilities", {}),
+            f"{stage_name} thesis outline metadata still marks blockchain enabled",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_literature_plan_no_blockchain_terms",
+            ("blockchain" not in literature_plan.lower() and "fabric" not in literature_plan.lower() and "fisco" not in literature_plan.lower()),
+            literature_plan,
+            f"{stage_name} literature plan still contains blockchain retrieval defaults",
+        )
+        demo_test_assets = (((material_pack.get("sections") or {}).get("demo_test_evidence") or {}).get("assets") or {}).get("tables") or []
+        demo_test_kinds = [str(item.get("kind") or "") for item in demo_test_assets]
+        _record_assertion(
+            stage,
+            f"{stage_name}_test_table_contracts",
+            set(GENERAL_SYSTEM_TEST_TABLE_FAMILIES).issubset(set(demo_test_kinds)),
+            demo_test_kinds,
+            f"{stage_name} test asset kinds are not aligned with the neutral-system chapter-6 contract",
+        )
+        figure_map = ctx["config"].get("figure_map") or {}
+        expected_reference_contracts = {
+            "4.1": ("drawio", "system_architecture", "stable"),
+            "4.2": ("dbdia-er", "er_diagram", "stable"),
+            "4.3": ("drawio", "flowchart", "stable"),
+            "4.4": ("drawio", "flowchart", "stable"),
+            "4.5": ("drawio", "flowchart", "stable"),
+            "4.6": ("plantuml", "sequence_diagram", "stable"),
+            "5.1": ("drawio", "function_structure", "stable"),
+        }
+        for figure_no, (library_id, diagram_type, template_level) in expected_reference_contracts.items():
+            figure_cfg = figure_map.get(figure_no) or {}
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_library_id::{figure_no}",
+                str(figure_cfg.get("reference_library_id") or "") == library_id,
+                figure_cfg.get("reference_library_id"),
+                f"{stage_name} figure {figure_no} did not bind to the expected reference library",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_diagram_type::{figure_no}",
+                str(figure_cfg.get("reference_diagram_type") or "") == diagram_type,
+                figure_cfg.get("reference_diagram_type"),
+                f"{stage_name} figure {figure_no} did not bind to the expected reference diagram type",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_template_level::{figure_no}",
+                str(figure_cfg.get("reference_template_level") or "") == template_level,
+                figure_cfg.get("reference_template_level"),
+                f"{stage_name} figure {figure_no} did not keep the expected reference template level",
+            )
+            template_input_rel = str(figure_cfg.get("reference_template_input") or "").strip()
+            template_input_path = workspace_root / template_input_rel if template_input_rel else workspace_root / "__missing__"
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_template_input_present::{figure_no}",
+                bool(template_input_rel) and template_input_path.exists(),
+                template_input_rel,
+                f"{stage_name} figure {figure_no} did not emit a reference template input sidecar",
+            )
+            if template_input_rel and template_input_path.exists():
+                template_input = read_json(template_input_path)
+                _record_assertion(
+                    stage,
+                    f"{stage_name}_reference_template_input_type::{figure_no}",
+                    str(template_input.get("diagram_type") or "") == diagram_type,
+                    template_input.get("diagram_type"),
+                    f"{stage_name} figure {figure_no} emitted a mismatched reference template input type",
+                )
+            instantiated_source_rel = str(figure_cfg.get("reference_instantiated_source") or "").strip()
+            instantiated_source_path = workspace_root / instantiated_source_rel if instantiated_source_rel else workspace_root / "__missing__"
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_instantiated_source_present::{figure_no}",
+                bool(instantiated_source_rel) and instantiated_source_path.exists(),
+                instantiated_source_rel,
+                f"{stage_name} figure {figure_no} did not emit an instantiated reference source file",
+            )
+        use_case_cfg = figure_map.get("3.1") or {}
+        _record_assertion(
+            stage,
+            f"{stage_name}_use_case_stays_non_reference_mainline",
+            not str(use_case_cfg.get("reference_library_id") or "").strip(),
+            use_case_cfg,
+            "builtin use-case diagram should remain outside the default reference-library mainline while it is still candidate-only",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_use_case_has_no_reference_template_input",
+            not str(use_case_cfg.get("reference_template_input") or "").strip(),
+            use_case_cfg.get("reference_template_input"),
+            "builtin use-case diagram should not emit a reference template input sidecar while candidate-only",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_use_case_has_no_reference_instantiated_source",
+            not str(use_case_cfg.get("reference_instantiated_source") or "").strip(),
+            use_case_cfg.get("reference_instantiated_source"),
+            "builtin use-case diagram should not emit a reference instantiated source while candidate-only",
+        )
+        review_set_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "review-state",
+            "set",
+            "--config",
+            str(config_path),
+            "--type",
+            "outline_pending_review",
+            "--reason",
+            "selftest outline review gate",
+        ]
+        review_set_result, _, _ = _run_command(review_set_cmd, "05-review-state-set", logs_dir)
+        stage["commands"].append(review_set_result)
+        _require(review_set_result["returncode"] == 0, "review-state set failed for general-system fixture")
+        review_state_after_set = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_review_state_pending",
+            review_state_after_set.get("status") == "pending" and review_state_after_set.get("review_type") == "outline_pending_review",
+            review_state_after_set,
+            f"{stage_name} did not persist outline_pending_review state",
+        )
+        resume_cmd = [sys.executable, str(_bundle_cli_path()), "resume", "--config", str(config_path), "--json"]
+        resume_result, resume_stdout, _ = _run_command(resume_cmd, "06-resume-review-state", logs_dir)
+        stage["commands"].append(resume_result)
+        _require(resume_result["returncode"] == 0, "resume failed after review-state set")
+        resume_payload = json.loads(resume_stdout)
+        _record_assertion(
+            stage,
+            f"{stage_name}_resume_phase_review_gate",
+            str(resume_payload.get("phase", {}).get("name") or "") == "outline-review",
+            resume_payload.get("phase"),
+            "resume phase did not switch to outline-review while review state was pending",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_resume_next_command_review_clear",
+            any("review-state clear" in str(cmd) for cmd in (resume_payload.get("next_commands") or [])),
+            resume_payload.get("next_commands"),
+            "resume did not surface review-state clear as the next action",
+        )
+        review_clear_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "review-state",
+            "clear",
+            "--config",
+            str(config_path),
+            "--notes",
+            "selftest clear",
+        ]
+        review_clear_result, _, _ = _run_command(review_clear_cmd, "07-review-state-clear", logs_dir)
+        stage["commands"].append(review_clear_result)
+        _require(review_clear_result["returncode"] == 0, "review-state clear failed for general-system fixture")
+        review_state_after_clear = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_review_state_cleared",
+            review_state_after_clear.get("status") == "clear" and not review_state_after_clear.get("active"),
+            review_state_after_clear,
+            f"{stage_name} review state did not clear back to non-pending",
+        )
+        prepare_outline_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "prepare-outline",
+            "--config",
+            str(config_path),
+        ]
+        prepare_outline_result, _, _ = _run_command(prepare_outline_cmd, "08-prepare-outline-auto-review", logs_dir)
+        stage["commands"].append(prepare_outline_result)
+        _require(prepare_outline_result["returncode"] == 0, "prepare-outline failed while checking automatic review-state request")
+        review_state_after_outline = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_prepare_outline_auto_review",
+            review_state_after_outline.get("status") == "pending" and review_state_after_outline.get("review_type") == "outline_pending_review",
+            review_state_after_outline,
+            "prepare-outline did not automatically request outline_pending_review",
+        )
+        outline_clear_result, _, _ = _run_command(review_clear_cmd, "09-review-state-clear-after-outline", logs_dir)
+        stage["commands"].append(outline_clear_result)
+        _require(outline_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-outline review request")
+        prepare_writing_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "prepare-writing",
+            "--config",
+            str(config_path),
+        ]
+        prepare_writing_result, _, _ = _run_command(prepare_writing_cmd, "10-prepare-writing-auto-review", logs_dir)
+        stage["commands"].append(prepare_writing_result)
+        _require(prepare_writing_result["returncode"] == 0, "prepare-writing failed while checking automatic review-state request")
+        review_state_after_prepare_writing = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_prepare_writing_auto_review",
+            review_state_after_prepare_writing.get("status") == "pending" and review_state_after_prepare_writing.get("review_type") == "outline_pending_review",
+            review_state_after_prepare_writing,
+            "prepare-writing did not automatically request outline_pending_review",
+        )
+        writing_clear_result, _, _ = _run_command(review_clear_cmd, "11-review-state-clear-after-writing", logs_dir)
+        stage["commands"].append(writing_clear_result)
+        _require(writing_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-writing review request")
+        prepare_figures_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "prepare-figures",
+            "--config",
+            str(config_path),
+        ]
+        prepare_figures_result, _, _ = _run_command(prepare_figures_cmd, "12-prepare-figures-auto-review", logs_dir)
+        stage["commands"].append(prepare_figures_result)
+        _require(prepare_figures_result["returncode"] == 0, "prepare-figures failed while checking automatic review-state request")
+        review_state_after_prepare_figures = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_prepare_figures_auto_review",
+            review_state_after_prepare_figures.get("status") == "pending" and review_state_after_prepare_figures.get("review_type") == "figure_review_required",
+            review_state_after_prepare_figures,
+            "prepare-figures did not automatically request figure_review_required",
+        )
+        figures_clear_result, _, _ = _run_command(review_clear_cmd, "13-review-state-clear-after-figures", logs_dir)
+        stage["commands"].append(figures_clear_result)
+        _require(figures_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-figures review request")
+        start_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "start-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+        ]
+        start_result, _, _ = _run_command(start_cmd, "14-start-chapter-prereq", logs_dir)
+        stage["commands"].append(start_result)
+        _require(start_result["returncode"] == 0, "start-chapter failed while preparing chapter review auto-hook check")
+        draft_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "finalize-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+            "--status",
+            "drafted",
+        ]
+        draft_result, _, _ = _run_command(draft_cmd, "15-finalize-chapter-drafted-prereq", logs_dir)
+        stage["commands"].append(draft_result)
+        _require(draft_result["returncode"] == 0, "finalize-chapter --status drafted failed while preparing chapter review auto-hook check")
+        polish_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "finalize-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+            "--status",
+            "polished",
+        ]
+        polish_result, _, _ = _run_command(polish_cmd, "16-finalize-chapter-polished-auto-review", logs_dir)
+        stage["commands"].append(polish_result)
+        _require(polish_result["returncode"] == 0, "finalize-chapter --status polished failed while checking automatic chapter review request")
+        review_state_after_polish = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_finalize_chapter_polished_auto_review",
+            review_state_after_polish.get("status") == "pending" and review_state_after_polish.get("review_type") == "chapter_review_required",
+            review_state_after_polish,
+            "finalize-chapter --status polished did not automatically request chapter_review_required",
+        )
+        reviewed_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "finalize-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+            "--status",
+            "reviewed",
+        ]
+        reviewed_result, _, _ = _run_command(reviewed_cmd, "17-finalize-chapter-reviewed-auto-clear", logs_dir)
+        stage["commands"].append(reviewed_result)
+        _require(reviewed_result["returncode"] == 0, "finalize-chapter --status reviewed failed while checking chapter review auto-clear")
+        review_state_after_reviewed = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_finalize_chapter_reviewed_auto_clear",
+            review_state_after_reviewed.get("status") == "clear" and not review_state_after_reviewed.get("active"),
+            review_state_after_reviewed,
+            "finalize-chapter --status reviewed did not clear the matching chapter review gate",
+        )
+        prepare_figures_blocking_result, _, _ = _run_command(prepare_figures_cmd, "18-prepare-figures-auto-review-blocking-release", logs_dir)
+        stage["commands"].append(prepare_figures_blocking_result)
+        _require(prepare_figures_blocking_result["returncode"] == 0, "prepare-figures failed while preparing release review priority checks")
+        release_build_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "release-build",
+            "--config",
+            str(config_path),
+        ]
+        release_build_result, _, release_build_stderr = _run_command(release_build_cmd, "19-release-build-blocked-by-figure-review", logs_dir)
+        stage["commands"].append(release_build_result)
+        _record_assertion(
+            stage,
+            f"{stage_name}_release_build_blocked_by_figure_review",
+            release_build_result["returncode"] != 0 and "figure review gate" in release_build_stderr,
+            {
+                "returncode": release_build_result["returncode"],
+                "stderr": release_build_stderr,
+            },
+            "release-build should stop while figure_review_required is still pending",
+        )
+        figures_clear_result, _, _ = _run_command(review_clear_cmd, "20-review-state-clear-before-release-verify", logs_dir)
+        stage["commands"].append(figures_clear_result)
+        _require(figures_clear_result["returncode"] == 0, "review-state clear failed before release-verify priority check")
+        prepare_figures_again_result, _, _ = _run_command(prepare_figures_cmd, "21-prepare-figures-auto-review-before-release-verify", logs_dir)
+        stage["commands"].append(prepare_figures_again_result)
+        _require(prepare_figures_again_result["returncode"] == 0, "prepare-figures failed before release-verify priority check")
+        release_verify_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "release-verify",
+            "--config",
+            str(config_path),
+        ]
+        release_verify_blocked_result, _, release_verify_blocked_stderr = _run_command(
+            release_verify_cmd,
+            "22-release-verify-blocked-by-figure-review",
+            logs_dir,
+        )
+        stage["commands"].append(release_verify_blocked_result)
+        _record_assertion(
+            stage,
+            f"{stage_name}_release_verify_blocked_by_figure_review",
+            release_verify_blocked_result["returncode"] != 0 and "pending review gate" in release_verify_blocked_stderr,
+            {
+                "returncode": release_verify_blocked_result["returncode"],
+                "stderr": release_verify_blocked_stderr,
+            },
+            "release-verify should stop while figure_review_required is still pending",
+        )
+        figures_clear_again_result, _, _ = _run_command(review_clear_cmd, "23-review-state-clear-before-final-delivery", logs_dir)
+        stage["commands"].append(figures_clear_again_result)
+        _require(figures_clear_again_result["returncode"] == 0, "review-state clear failed before final delivery review check")
+        release_verify_result, _, _ = _run_command(release_verify_cmd, "24-release-verify-final-delivery-review", logs_dir)
+        stage["commands"].append(release_verify_result)
+        _require(release_verify_result["returncode"] == 0, "release-verify failed while checking final delivery review request")
+        review_state_after_release_verify = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_release_verify_final_delivery_review",
+            review_state_after_release_verify.get("status") == "pending"
+            and review_state_after_release_verify.get("review_type") == "final_delivery_pending_review",
+            review_state_after_release_verify,
+            "release-verify did not request final_delivery_pending_review after earlier review gates were cleared",
+        )
+        final_clear_result, _, _ = _run_command(review_clear_cmd, "25-review-state-clear-after-release-verify", logs_dir)
+        stage["commands"].append(final_clear_result)
+        _require(final_clear_result["returncode"] == 0, "review-state clear failed after final delivery review request")
+    except SelftestFailure as exc:
+        stage["status"] = 1
+        stage["error"] = str(exc)
+
+    return stage
+
+
+def _ordinary_system_coverage_summary(result: dict[str, Any]) -> dict[str, Any]:
+    stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    stage_status = {
+        stage_name: int((result.get(stage_name) or {}).get("status") or 0)
+        for stage_name in stage_names
+    }
+    all_passed = all(status == 0 for status in stage_status.values())
+    covered_families = [entry["project_family"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    return {
+        "status": 0 if all_passed else 1,
+        "validated_fixture_count": len(GENERAL_SYSTEM_FIXTURE_COVERAGE),
+        "covered_project_families": covered_families,
+        "stable_module_families": list(GENERAL_SYSTEM_MODULE_FAMILIES),
+        "stable_test_table_contract": list(GENERAL_SYSTEM_TEST_TABLE_FAMILIES),
+        "fixture_stages": GENERAL_SYSTEM_FIXTURE_COVERAGE,
+        "stage_status": stage_status,
+        "pending_edge_families": [
+            "analytics-heavy information system beyond dashboard publishing",
+            "multi-step approval system with role escalation and cross-department routing",
+            "non-campus public-service systems with weaker teacher-student role symmetry",
+        ],
+    }
+
+
+def ordinary_system_coverage_contract_summary() -> dict[str, Any]:
+    covered_families = [entry["project_family"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    return {
+        "validated_fixture_count": len(GENERAL_SYSTEM_FIXTURE_COVERAGE),
+        "covered_project_families": covered_families,
+        "stable_module_families": list(GENERAL_SYSTEM_MODULE_FAMILIES),
+        "stable_test_table_contract": list(GENERAL_SYSTEM_TEST_TABLE_FAMILIES),
+        "fixture_stages": GENERAL_SYSTEM_FIXTURE_COVERAGE,
+        "pending_edge_families": [
+            "analytics-heavy information system beyond dashboard publishing",
+            "multi-step approval system with role escalation and cross-department routing",
+            "non-campus public-service systems with weaker teacher-student role symmetry",
+        ],
+    }
+
+
+def _write_selftest_summary_checkpoint(result: dict[str, Any]) -> None:
+    stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    if any(stage_name in result for stage_name in stage_names):
+        result["ordinary_system_coverage_summary"] = _ordinary_system_coverage_summary(result)
+    write_json(Path(result["summary_json"]), result)
+
+
+def _finalize_selftest_summary(result: dict[str, Any]) -> None:
+    stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    if any(stage_name in result for stage_name in stage_names):
+        result["ordinary_system_coverage_summary"] = _ordinary_system_coverage_summary(result)
+
+
+def _run_reference_library_stage(out_root: Path) -> dict[str, Any]:
+    stage: dict[str, Any] = {
+        "name": "reference_library",
+        "assertions": [],
+        "status": 0,
+        "error": "",
+    }
+    try:
+        records = load_reference_library_records()
+        summary = summarize_reference_library()
+        _record_assertion(
+            stage,
+            "reference_library_record_count",
+            len(records) == 8,
+            len(records),
+            "reference library record count regressed",
+        )
+        _record_assertion(
+            stage,
+            "reference_library_workflow_ready_count",
+            summary.get("workflow_ready_count") == 8,
+            summary.get("workflow_ready_count"),
+            "reference library workflow-ready count regressed",
+        )
+        _record_assertion(
+            stage,
+            "reference_library_distribution",
+            summary.get("libraries") == {"drawio": 6, "dbdia-er": 1, "plantuml": 1},
+            summary.get("libraries"),
+            "reference library distribution regressed",
+        )
+        for record in records:
+            _record_assertion(
+                stage,
+                f"reference_library_primary_export_present::{record.diagram_slug}",
+                bool(record.primary_export),
+                record.primary_export,
+                f"reference library primary export missing for {record.diagram_slug}",
+            )
+            _record_assertion(
+                stage,
+                f"reference_library_sample_input_present::{record.diagram_slug}",
+                isinstance(record.sample_input, dict) and len(record.sample_input) > 0,
+                record.sample_input,
+                f"reference library sample_input missing for {record.diagram_slug}",
+            )
+            _record_assertion(
+                stage,
+                f"reference_library_template_level_present::{record.diagram_slug}",
+                bool(record.template_level),
+                record.template_level,
+                f"reference library template_level missing for {record.diagram_slug}",
+            )
+    except SelftestFailure:
+        raise
+    except Exception as exc:
+        raise SelftestFailure(str(exc)) from exc
+    return stage
+
+
 def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
     return _run_workspace_stage_impl(
         config_path,
         out_root,
-        cli_path=cli_path,
+        cli_path=_bundle_cli_path(),
         python_executable=sys.executable,
         selftest_docx_name=SELFTEST_DOCX_NAME,
         run_command_fn=_run_command,
@@ -327,7 +1169,7 @@ def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
 
 
 def run_selftest(workspace_config: Path | None = None, out_root: Path | None = None) -> dict[str, Any]:
-    return _run_selftest_suite_impl(
+    result = _run_selftest_suite_impl(
         workspace_config=workspace_config,
         out_root=out_root,
         primary_workflow_root=PRIMARY_WORKFLOW_ROOT,
@@ -337,7 +1179,60 @@ def run_selftest(workspace_config: Path | None = None, out_root: Path | None = N
         restore_active_workspace_pointer_fn=_restore_active_workspace_pointer,
         write_json=write_json,
         scan_generic_scope_markers_fn=_scan_generic_scope_markers,
+        run_reference_library_stage_fn=_run_reference_library_stage,
         run_fixture_stage_fn=_run_fixture_stage,
         run_workspace_stage_fn=_run_workspace_stage,
+        finalize_summary_fn=_finalize_selftest_summary,
         failure_cls=SelftestFailure,
     )
+    general_system_fixture_stage = _run_general_system_fixture_stage(Path(result["out_root"]))
+    result["general_system_fixture"] = general_system_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_system_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_system_fixture_stage["error"] or "general-system fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_library_fixture_stage = _run_general_library_fixture_stage(Path(result["out_root"]))
+    result["general_library_fixture"] = general_library_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_library_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_library_fixture_stage["error"] or "general-library fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_repair_fixture_stage = _run_general_repair_fixture_stage(Path(result["out_root"]))
+    result["general_repair_fixture"] = general_repair_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_repair_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_repair_fixture_stage["error"] or "general-repair fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_reservation_fixture_stage = _run_general_reservation_fixture_stage(Path(result["out_root"]))
+    result["general_reservation_fixture"] = general_reservation_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_reservation_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_reservation_fixture_stage["error"] or "general-reservation fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_dormitory_fixture_stage = _run_general_dormitory_fixture_stage(Path(result["out_root"]))
+    result["general_dormitory_fixture"] = general_dormitory_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_dormitory_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_dormitory_fixture_stage["error"] or "general-dormitory fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_dashboard_fixture_stage = _run_general_dashboard_fixture_stage(Path(result["out_root"]))
+    result["general_dashboard_fixture"] = general_dashboard_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_dashboard_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_dashboard_fixture_stage["error"] or "general-dashboard fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_approval_fixture_stage = _run_general_approval_fixture_stage(Path(result["out_root"]))
+    result["general_approval_fixture"] = general_approval_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_approval_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_approval_fixture_stage["error"] or "general-approval fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    _write_selftest_summary_checkpoint(result)
+    return result

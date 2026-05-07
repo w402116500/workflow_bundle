@@ -127,7 +127,13 @@ def validate_pack_sections(sections: dict[str, dict[str, Any]]) -> dict[str, Any
 
 def build_material_pack(metadata: dict[str, Any], sections: dict[str, dict[str, Any]]) -> dict[str, Any]:
     normalized_sections: dict[str, dict[str, Any]] = {}
-    for section_name in MATERIAL_SECTION_ORDER:
+    blockchain_enabled = bool((metadata.get("project_capabilities") or {}).get("blockchain"))
+    ordered_section_names = [
+        section_name
+        for section_name in MATERIAL_SECTION_ORDER
+        if blockchain_enabled or section_name != "blockchain_design"
+    ]
+    for section_name in ordered_section_names:
         raw_section = sections.get(section_name, {})
         normalized_sections[section_name] = build_section(
             raw_section.get("summary", []),
@@ -192,6 +198,12 @@ def _render_asset_bucket_md(bucket: str, assets: list[dict[str, Any]]) -> list[s
 
 
 def render_material_pack_md(pack: dict[str, Any]) -> str:
+    blockchain_enabled = bool((pack.get("metadata", {}).get("project_capabilities") or {}).get("blockchain"))
+    ordered_section_names = [
+        section_name
+        for section_name in MATERIAL_SECTION_ORDER
+        if blockchain_enabled or section_name != "blockchain_design"
+    ]
     lines = [
         "# Material Pack",
         "",
@@ -210,7 +222,7 @@ def render_material_pack_md(pack: dict[str, Any]) -> str:
         lines.extend(["", "## Validation Issues", ""])
         lines.extend([f"- {issue}" for issue in pack["validation"]["issues"]])
     lines.append("")
-    for section_name in MATERIAL_SECTION_ORDER:
+    for section_name in ordered_section_names:
         section = pack["sections"].get(section_name) or build_section([], [], None)
         lines.append(f"## {section_name}")
         lines.append("")

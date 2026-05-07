@@ -1,0 +1,7 @@
+{
+  "name": "general-dashboard-demo",
+  "private": true,
+  "scripts": {
+    "dev": "vite"
+  }
+}

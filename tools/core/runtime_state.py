@@ -60,6 +60,12 @@ from core.runtime.execution_log import append_workspace_execution_log as _append
 from core.runtime.resume_lines import build_resume_lines as _build_resume_lines_impl
 from core.runtime.handoff_refresh import refresh_workspace_handoff as _refresh_workspace_handoff_impl
 from core.runtime.workspace_snapshot import build_workspace_snapshot as _build_workspace_snapshot_impl
+from core.runtime.review_state import (
+    clear_review_state as _clear_review_state_impl,
+    load_review_state as _load_review_state_impl,
+    request_review_state as _request_review_state_impl,
+    review_state_matches as _review_state_matches_impl,
+)
 
 
 THIS_ROOT = Path(__file__).resolve().parents[2]
@@ -399,7 +405,100 @@ def _release_action(config_path: Path, config: dict[str, Any], workspace_root: P
     )
 
 
+def _load_review_state(review_state_path: Path) -> dict[str, Any]:
+    return _load_review_state_impl(review_state_path, read_optional_json=_read_optional_json)
+
+
+def request_review_state(
+    config_path: Path | None,
+    *,
+    review_type: str,
+    reason: str,
+    requested_by_command: str,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    resolved_config = resolve_default_config_path(config_path)
+    ctx = load_workspace_context(resolved_config)
+    state_paths = workflow_state_paths(ctx["config"], ctx["workspace_root"])
+    return _request_review_state_impl(
+        state_paths["review_state_json"],
+        review_type=review_type,
+        reason=reason,
+        requested_by_command=requested_by_command,
+        now_iso_fn=_now_iso,
+        write_json=write_json,
+        context=context,
+    )
+
+
+def clear_review_state(config_path: Path | None, *, review_notes: str = "") -> dict[str, Any]:
+    resolved_config = resolve_default_config_path(config_path)
+    ctx = load_workspace_context(resolved_config)
+    state_paths = workflow_state_paths(ctx["config"], ctx["workspace_root"])
+    return _clear_review_state_impl(
+        state_paths["review_state_json"],
+        now_iso_fn=_now_iso,
+        write_json=write_json,
+        review_notes=review_notes,
+    )
+
+
+def read_review_state(config_path: Path | None = None) -> dict[str, Any]:
+    resolved_config = resolve_default_config_path(config_path)
+    ctx = load_workspace_context(resolved_config)
+    state_paths = workflow_state_paths(ctx["config"], ctx["workspace_root"])
+    return _load_review_state(state_paths["review_state_json"])
+
+
+def maybe_request_review_state(
+    config_path: Path | None,
+    *,
+    review_type: str,
+    reason: str,
+    requested_by_command: str,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    current = read_review_state(config_path)
+    if current.get("status") == "pending":
+        return {
+            "changed": False,
+            "review_state": current,
+        }
+    requested = request_review_state(
+        config_path,
+        review_type=review_type,
+        reason=reason,
+        requested_by_command=requested_by_command,
+        context=context,
+    )
+    return {
+        "changed": True,
+        "review_state": requested,
+    }
+
+
+def clear_matching_review_state(
+    config_path: Path | None,
+    *,
+    review_type: str,
+    context_filters: dict[str, Any] | None = None,
+    review_notes: str = "",
+) -> dict[str, Any]:
+    current = read_review_state(config_path)
+    if not _review_state_matches_impl(current, review_type=review_type, context_filters=context_filters):
+        return {
+            "changed": False,
+            "review_state": current,
+        }
+    cleared = clear_review_state(config_path, review_notes=review_notes)
+    return {
+        "changed": True,
+        "review_state": cleared,
+    }
+
+
 def _classify_phase(ctx: dict[str, Any], preflight: dict[str, Any], queue: dict[str, Any], writing_paths: dict[str, Path], material_paths: dict[str, Path]) -> dict[str, Any]:
+    review_state = _load_review_state(workflow_state_paths(ctx["config"], ctx["workspace_root"])["review_state_json"])
     return _classify_phase_impl(
         ctx,
         preflight,
@@ -410,6 +509,7 @@ def _classify_phase(ctx: dict[str, Any], preflight: dict[str, Any], queue: dict[
         release_action_fn=_release_action,
         read_optional_json=_read_optional_json,
         summary_paths_fn=_summary_paths,
+        review_state=review_state,
     )
 
 
@@ -435,6 +535,7 @@ def build_workspace_snapshot(
         workflow_signature_status_fn=workflow_signature_status,
         workspace_mutation_safety_fn=workspace_mutation_safety,
         get_workspace_lock_status_fn=get_workspace_lock_status,
+        load_review_state_fn=_load_review_state,
         read_optional_json=_read_optional_json,
         classify_phase_fn=_classify_phase,
         chapter_status_summary_fn=_chapter_status_summary,

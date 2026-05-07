@@ -13,7 +13,8 @@ def build_sections(
     build_section_fn,
     merge_section_assets_fn,
 ) -> dict[str, dict[str, Any]]:
-    return {
+    blockchain_enabled = bool(section_inputs.get("blockchain_enabled"))
+    sections = {
         "project_objective": build_section_fn(
             section_inputs["objective_summary"],
             section_inputs["architecture_evidence"][:4],
@@ -60,17 +61,6 @@ def build_sections(
             ),
             fallback_summary="no database table detected",
         ),
-        "blockchain_design": build_section_fn(
-            section_inputs["blockchain_summary"],
-            section_inputs["blockchain_evidence"],
-            merge_section_assets_fn(
-                asset_pipeline["blockchain_assets"],
-                asset_pipeline["code_assets"],
-                asset_pipeline["visual_assets"]["blockchain_design"],
-                asset_pipeline["chapter4_design_assets"]["blockchain_design"],
-            ),
-            fallback_summary=f"no {chain_platform} chain module detected",
-        ),
         "deployment_runtime": build_section_fn(
             section_inputs["deployment_summary"] or ["no deployment/runtime evidence detected"],
             section_inputs["deployment_evidence"],
@@ -92,6 +82,19 @@ def build_sections(
             fallback_summary="no missing input recorded",
         ),
     }
+    if blockchain_enabled:
+        sections["blockchain_design"] = build_section_fn(
+            section_inputs["blockchain_summary"],
+            section_inputs["blockchain_evidence"],
+            merge_section_assets_fn(
+                asset_pipeline["blockchain_assets"],
+                asset_pipeline["code_assets"],
+                asset_pipeline["visual_assets"]["blockchain_design"],
+                asset_pipeline["chapter4_design_assets"]["blockchain_design"],
+            ),
+            fallback_summary=f"no {chain_platform} chain module detected",
+        )
+    return sections
 
 
 def emit_material_pack(
@@ -117,6 +120,7 @@ def emit_material_pack(
             "title": manifest["title"],
             "project_root": str(project_root),
             "chain_platform": chain_platform,
+            "project_capabilities": manifest.get("project_capabilities", {}),
             "detection_confidence": manifest.get("detection_confidence", "unknown"),
             "priority_documents": [make_relative_fn(path, project_root) for path, _ in doc_texts[:8]],
         },

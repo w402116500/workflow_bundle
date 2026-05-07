@@ -1,0 +1,38 @@
+{
+  "start_label": "开始",
+  "main_steps": [
+    {
+      "label": "浏览商品"
+    },
+    {
+      "label": "填写订单信息"
+    },
+    {
+      "label": "完成支付"
+    },
+    {
+      "label": "更新订单状态"
+    }
+  ],
+  "decision_nodes": [
+    {
+      "label": "商品是否可购买",
+      "yes_label": "是",
+      "no_label": "否"
+    },
+    {
+      "label": "下单是否成功",
+      "yes_label": "是",
+      "no_label": "否"
+    }
+  ],
+  "exception_steps": [
+    {
+      "label": "提示商品不可购买"
+    },
+    {
+      "label": "提示下单失败"
+    }
+  ],
+  "end_label": "交易结束"
+}

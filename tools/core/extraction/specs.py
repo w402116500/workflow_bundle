@@ -6,6 +6,11 @@ ROLE_PATTERNS = [
     "医生",
     "管理员",
     "用户",
+    "教师",
+    "学生",
+    "操作员",
+    "审核员",
+    "审计员",
     "茶农",
     "加工厂",
     "质检机构",
@@ -22,6 +27,11 @@ ROLE_PATTERNS = [
     "regulator",
     "hospital",
     "admin",
+    "teacher",
+    "student",
+    "operator",
+    "reviewer",
+    "auditor",
 ]
 
 ROLE_ALIAS_GROUPS = [
@@ -29,6 +39,11 @@ ROLE_ALIAS_GROUPS = [
     ("医生", ["医生", "doctor"]),
     ("管理员", ["管理员", "admin"]),
     ("用户", ["用户", "user"]),
+    ("教师", ["教师", "teacher"]),
+    ("学生", ["学生", "student"]),
+    ("操作员", ["操作员", "operator"]),
+    ("审核员", ["审核员", "reviewer"]),
+    ("审计员", ["审计员", "auditor"]),
     ("医院", ["医院", "hospital"]),
     ("茶农", ["茶农", "tea_farmer", "farmer"]),
     ("加工厂", ["加工厂", "processor"]),
@@ -42,6 +57,7 @@ ROLE_ALIAS_GROUPS = [
 
 ROLE_DOMAIN_ORDERS = {
     "health_record": ["患者", "医生", "管理员"],
+    "general_system": ["管理员", "教师", "学生", "用户", "操作员", "审核员", "审计员"],
     "traceability": ["管理员", "茶农", "加工厂", "质检机构", "物流商", "经销商", "消费者", "监管方"],
 }
 

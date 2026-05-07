@@ -1,0 +1,17 @@
+{
+  "status": "ok",
+  "checked": 1,
+  "failures": [],
+  "results": [
+    {
+      "diagram_id": "er_diagram",
+      "primary_export": "campus_market_er.png",
+      "exists": true,
+      "size": [
+        1665,
+        2428
+      ],
+      "nonwhite_pixels": 140543
+    }
+  ]
+}

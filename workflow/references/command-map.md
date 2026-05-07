@@ -14,6 +14,7 @@
   - 如需显式生成本地 `dbdia` E-R 图：先在 workspace config 中补 `er_figure_specs`，再执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
   - 进入发布链路：`python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>` -> `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>` -> `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
 - 回归当前 bundle：`python3 workflow_bundle/tools/cli.py selftest`
+- 查看 widened ordinary-system coverage 摘要：`python3 workflow_bundle/tools/cli.py selftest --summary`
 - 回归 bundle + 真实 workspace：`python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
 - 查询当前 bundle 版本：`python3 workflow_bundle/tools/cli.py version`
 - 设置当前活动工作区
@@ -22,6 +23,10 @@
   - `python3 workflow_bundle/tools/cli.py resolve-active-workspace`
 - 冷启动接手
   - `python3 workflow_bundle/tools/cli.py resume --config <workspace.json>`
+- 显式挂起人工确认 gate
+  - `python3 workflow_bundle/tools/cli.py review-state set --config <workspace.json> --type <review_type> --reason "<reason>"`
+- 清除当前人工确认 gate
+  - `python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json> --notes "<notes>"`
 - 同步工作流资产
   - `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
 - 刷新 handoff
@@ -43,8 +48,10 @@
   - `bash workflow_bundle/workflow/scripts/compare_versions.sh`
 - 工作流回归
   - `python3 workflow_bundle/tools/cli.py selftest`
+  - `python3 workflow_bundle/tools/cli.py selftest --summary`
   - `bash workflow_bundle/workflow/scripts/selftest.sh`
   - `selftest` 现在在隔离的 active-workspace 指针下运行，不再把全局 `workflow/configs/active_workspace.json` 留在 `/tmp` fixture workspace
+  - `selftest --summary` 为只读 coverage 诊断入口，用于快速查看 widened ordinary-system 合同覆盖范围，不运行完整 fixture/release 回归
 - 构建发布稿
   - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
   - `bash workflow_bundle/workflow/scripts/build_release.sh`
@@ -63,6 +70,8 @@
 - `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py refresh-handoff --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py resume --config <workspace.json>`
+- `python3 workflow_bundle/tools/cli.py review-state set --config <workspace.json> --type <review_type> --reason "<reason>"`
+- `python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json> --notes "<notes>"`
 - `python3 workflow_bundle/tools/cli.py lock-status --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py clear-lock --config <workspace.json> --force`
 - `python3 workflow_bundle/tools/cli.py intake --project-root <path> --title <title> --out <workspace-dir>`
@@ -85,6 +94,7 @@
 - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py selftest`
+- `python3 workflow_bundle/tools/cli.py selftest --summary`
 - `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py postprocess --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py write-build-summary --config <workspace.json> --docx <docx-path>`
@@ -121,6 +131,7 @@
 - `refresh-handoff` 只刷新 handoff 快照，不会把 `workflow_signature_status: drifted` 自动改回 `current`。
 - `build_release.sh`、`verify_release.sh`、`check_workspace.sh`、`selftest.sh` 仍可继续使用，但它们现在都是 CLI 官方入口的兼容包装层。
 - `figure_map` 是输出登记表；如需显式启用本地 E-R 图，使用 `er_figure_specs` 而不是手工长期编辑 `figure_map`
+- `review-state clear` 现在是正式 release gate 操作之一；当 `release-build` / `release-verify` 因 `figure_review_required` 或 `chapter_review_required` 被阻断时，应先清掉对应 gate 再继续
 - `dbdia-er` 依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次干净运行需要本机可用 `java/javac` 与 `node/npm`
 - Mermaid 文档输入已停用；`prepare-figures` 不再消费项目文档中的 Mermaid fence。旧工作区中的 Mermaid fence 只会触发迁移 warning，不再参与出图。
 - `document_format` 是当前 workspace 的正式版式入口；如需学校模板式排版或文字代码块导出，应在 workspace config 中声明，而不是手工改 DOCX

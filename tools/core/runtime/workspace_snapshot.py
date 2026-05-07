@@ -16,6 +16,7 @@ def build_workspace_snapshot(
     workflow_signature_status_fn,
     workspace_mutation_safety_fn,
     get_workspace_lock_status_fn,
+    load_review_state_fn,
     read_optional_json,
     classify_phase_fn,
     chapter_status_summary_fn,
@@ -39,6 +40,7 @@ def build_workspace_snapshot(
     signature = workflow_signature_status_fn(resolved_config)
     mutation_safety = workspace_mutation_safety_fn(resolved_config)
     lock_status = get_workspace_lock_status_fn(resolved_config)
+    review_state = load_review_state_fn(state_paths["review_state_json"])
     from core.workspace_checks import run_workspace_check
 
     preflight = run_workspace_check(resolved_config)
@@ -108,6 +110,7 @@ def build_workspace_snapshot(
         },
         "mutation_safety": mutation_safety,
         "lock": lock_status,
+        "review_state": review_state,
         "phase": {
             "name": phase["phase"],
             "reason": phase["reason"],
@@ -126,6 +129,7 @@ def build_workspace_snapshot(
             "materials": str(material_paths["material_pack_json"]),
             "chapter_queue": str(writing_paths["chapter_queue_json"]),
             "citation_audit": str(writing_paths["citation_audit_md"]),
+            "review_state": str(state_paths["review_state_json"]),
             "workflow_assets_state": str(state_paths["workflow_assets_state_json"]),
             "handoff_json": str(state_paths["handoff_json"]),
             "handoff_md": str(state_paths["handoff_md"]),

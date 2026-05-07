@@ -35,6 +35,7 @@
     "handoff_json": "docs/workflow/handoff.json",
     "handoff_md": "docs/workflow/handoff.md",
     "execution_log_md": "docs/workflow/execution_log.md",
+    "review_state_json": "docs/workflow/review_state.json",
     "workspace_lock_json": "docs/workflow/workspace.lock.json",
     "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json"
   },
@@ -61,7 +62,7 @@
     "paper_reader_skill_path": "workflow/skills/paper-reader/SKILL.md"
   },
   "scaffold": {
-    "chapter_template_profile": "blockchain-fullstack"
+    "chapter_template_profile": "general-system"
   },
   "build": {
     "input_dir": "polished_v3",
@@ -133,7 +134,7 @@
 - 小节结构不再写死在工具代码中，而是由 `docs/writing/project_profile.json` 按项目画像动态生成。
 - `docs/materials/material_pack.json` 不只承载 `summary/evidence`，还承载结构化 `assets`，用于图表、结构化索引和测试证据抽取。
 - `docs/materials/code_evidence_pack.json` / `code_evidence_pack.md` 是第 5 章的代码证据索引，配套真实代码片段与白底黑字代码截图目录。
-- `image_generation` 用于声明 AI 生图提供方和默认模型参数；当前工作流默认走 `zetatechs-gemini` provider，通过 Gemini Generate Content 生图；仍兼容 `zetatechs` / `zetatechs-openai-image` 的 OpenAI Image 路径。API key 建议只通过环境变量传入，不写进 workspace config。
+- `image_generation` 用于声明 AI 生图提供方和默认模型参数；当前工作流默认走 `zetatechs-gemini` provider，通过 Gemini Generate Content 生图；仍兼容 `zetatechs` / `zetatechs-openai-image` 的 OpenAI Image 路径。API key 建议只通过环境变量传入，不写进 workspace config。该能力默认应视为“旁路可选能力”，不是正式论文技术图的默认主链。
 - `reference_extraction` 用于声明“参考图规范抽取”阶段的 provider、模型与产物输出目录。该阶段负责先把教程 Markdown / 样图抽成 guide JSON/Markdown，再供 `prepare-ai-figures` 消费。当前 v1 仅支持 `zetatechs-gemini`。
 - `reference_guide_specs` 用于按 guide 名声明哪些教程材料要先抽取成通用图法规范。
   常用字段包括：
@@ -150,7 +151,7 @@
   - `note`
   guide 产物默认落到 `docs/images/reference_guides/`，每个 guide 会输出一份 `.json` 和一份 `.md`。
   如需让 guide 具备可重复生成性，建议先把参考图片和说明文档冻结到 workspace 内，例如 `docs/images/reference_guides_src/<diagram-family>/`，再从该目录抽取 guide；不要直接引用 `tmp_*` 临时目录或运行期 `docs/images/generated_ai/` 产物。
-- `ai_figure_specs` 用于按图号声明哪些插图走 AI 生成，以及这些图的意图、章节归属和是否覆盖内置生成图。
+- `ai_figure_specs` 用于按图号声明哪些插图走 AI 生成，以及这些图的意图、章节归属和是否覆盖内置生成图。该字段默认应只在需要 AI 旁路 override 或场景插图时显式启用，不建议把它当成正式技术图的默认主配置。
   常用字段包括：
   - `caption`
   - `chapter`
@@ -169,7 +170,11 @@
   - `architecture`
   `style_notes` 用于补充对参考图风格、布局方式、线框样式、图标使用边界等具体要求。
   `reference_guides` 用于声明当前图号要消费哪些已抽取好的 guide；如果声明了 guide 但 guide JSON 不存在或相对当前 guide spec 已过期，`prepare-ai-figures` 会直接失败。
-  当前推荐优先对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类 AI 技术图启用 `reference_guides`；`er` 图通常继续走 `er_figure_specs + dbdia-er` 的确定性链路。
+  对正式论文技术图，当前默认主链应优先使用本地确定性工具：
+  - `drawio`：功能结构图、系统架构图、流程图
+  - `dbdia-er`：E-R 图
+  - `PlantUML`：时序图
+  若某个图号仍要走 AI 旁路，才建议对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类图启用 `reference_guides`；`er` 图通常继续走 `er_figure_specs + dbdia-er` 的确定性链路。
   AI 图默认应只生成图主体本身，不在 PNG 内嵌图号、图题、章节名、页眉页脚或 `Fig.` / `Figure`。论文题注由正文和导出流程统一插入。
   `prepare-ai-figures` 只负责生成 AI PNG、prompt manifest 与 prepare summary；最终 `figure_map` 一律由后续 `prepare-figures` 统一解析并回写。
   `enabled=false` 可用于按图号关闭 AI 覆盖并回退到 `prepare-figures` 的确定性生成结果，适合额度不足、质量不稳或该图不适合 AI 生成的场景。
@@ -207,6 +212,15 @@
   - `text_style = plain-paper | mono-block`
   `image` 保持旧行为，把代码块转成 PNG 再插入 DOCX；`text` 直接以文字代码块写入 DOCX，适合需要可复制源码的论文版本。
 - `workflow_state` 段用于声明工作流状态文件位置，包括冷启动 handoff 和 workspace 执行日志。
+- `workflow_state.review_state_json` 是显式人工确认 gate 的正式真源。当前正式 runtime 会在以下命令后自动请求 review：
+  - `scaffold`
+  - `prepare-outline`
+  - `prepare-writing`
+  - `prepare-figures`
+  - `finalize-chapter --status polished`
+  - `release-verify`
+  人工确认完成后可通过 `python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json>` 清除对应 gate。
+- `review_state` 也会影响正式流程控制：当 `figure_review_required` 或 `chapter_review_required` 仍处于 pending 时，`release-build` / `release-verify` 不会继续推进到最终交付阶段。
 - `workflow_state.workspace_lock_json` 用于串行化同一 workspace 的变更型命令，避免多会话并发改写。
 - `project_profile.md` 是给执行者阅读的可视化版本，`project_profile.json` 是 `prepare-writing` 与 `prepare-chapter` 的结构输入。
 - `project_profile.json` 会声明每章的 `required_assets / required_table_types / required_appendix_items / placeholder_policy`。
@@ -226,9 +240,9 @@
   "project_id": "example",
   "title": "论文题目",
   "discipline": "计算机类",
-  "project_type": "blockchain-fullstack",
+  "project_type": "general-system",
   "project_root": "/abs/path/to/project",
-  "chain_platform": "fisco",
+  "chain_platform": "fabric",
   "detection_confidence": "high",
   "source_paths": {
     "frontend": "",
@@ -241,6 +255,9 @@
     "requirements": [],
     "design": [],
     "references": []
+  },
+  "project_capabilities": {
+    "blockchain": false
   },
   "detected_stack": {
     "frontend_framework": "vue",

@@ -449,6 +449,8 @@ def _build_generic_er_dsl(table_details: list[dict[str, Any]], fallback_table_na
 
 
 def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], workspace_root: Path, figure_spec_cls):
+    from core.figures.reference_library import load_reference_library_records
+
     project_root = Path(manifest.get("project_root") or workspace_root).resolve()
     source_paths = manifest.get("source_paths", {}) or {}
     database_file = _resolve_project_member(project_root, source_paths.get("database"))
@@ -466,6 +468,12 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
         if material_pack_path.exists():
             source_paths_for_hash = (material_pack_path,)
 
+    reference_record = None
+    for record in load_reference_library_records(diagram_type="er_diagram", workflow_ready_only=True):
+        if record.recommended_for_workflow and record.template_level == "stable":
+            reference_record = record
+            break
+
     return figure_spec_cls(
         "4.2",
         "图4.2 数据库E-R图",
@@ -473,4 +481,6 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
         dsl,
         renderer="dbdia-er",
         source_paths=source_paths_for_hash,
+        diagram_type="er_diagram",
+        reference_record=reference_record,
     )

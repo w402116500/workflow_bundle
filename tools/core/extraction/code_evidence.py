@@ -106,7 +106,7 @@ def _detect_domain_key(title: str) -> str:
         return "traceability"
     if health_score > 0:
         return "health_record"
-    return "generic_blockchain"
+    return "general_system"
 
 
 def _module_specs(domain_key: str) -> list[dict[str, Any]]:
@@ -200,26 +200,42 @@ def _module_specs(domain_key: str) -> list[dict[str, Any]]:
         {
             "key": "identity",
             "label": "用户与身份管理",
-            "backend_keywords": ["auth", "login", "register", "user", "jwt"],
-            "frontend_keywords": ["login", "register", "profile", "auth", "user"],
-            "backend_preferred_paths": ["auth", "user", "permission", "router"],
-            "frontend_preferred_paths": ["login", "register", "profile", "router"],
+            "backend_keywords": ["auth", "login", "register", "user", "account", "role", "permission", "teacher", "student", "admin", "jwt"],
+            "frontend_keywords": ["login", "register", "profile", "auth", "user", "account", "teacher", "student", "admin"],
+                "backend_preferred_paths": ["auth", "user", "account", "permission", "role", "router", "controller"],
+                "frontend_preferred_paths": ["login", "register", "profile", "router", "user", "account"],
         },
         {
-            "key": "core",
-            "label": "核心业务管理",
-            "backend_keywords": ["record", "data", "batch", "business", "create", "query"],
-            "frontend_keywords": ["record", "data", "batch", "business", "query"],
-            "backend_preferred_paths": ["record", "batch", "business", "core"],
-            "frontend_preferred_paths": ["record", "batch", "data", "business"],
+            "key": "service",
+            "label": "核心业务处理",
+            "backend_keywords": ["service", "business", "process", "create", "submit", "order", "borrow", "repair", "apply", "status", "approve", "update"],
+            "frontend_keywords": ["service", "business", "process", "order", "borrow", "repair", "apply", "status", "submit", "approve", "detail", "list"],
+            "backend_preferred_paths": ["service", "order", "borrow", "repair", "workflow", "business", "controller"],
+            "frontend_preferred_paths": ["order", "borrow", "repair", "business", "apply", "list"],
+        },
+        {
+            "key": "content",
+            "label": "信息发布与主数据管理",
+            "backend_keywords": ["data", "master", "asset", "book", "product", "inventory", "notice", "announce", "content", "catalog", "category", "publish"],
+            "frontend_keywords": ["asset", "book", "product", "inventory", "notice", "announce", "content", "catalog", "category", "publish", "list"],
+            "backend_preferred_paths": ["asset", "book", "product", "inventory", "notice", "catalog", "category"],
+            "frontend_preferred_paths": ["asset", "book", "product", "inventory", "notice", "content", "category"],
+        },
+        {
+            "key": "query",
+            "label": "查询统计与结果反馈",
+            "backend_keywords": ["query", "search", "detail", "view", "result", "dashboard", "report", "stats", "feedback"],
+            "frontend_keywords": ["query", "search", "detail", "result", "dashboard", "report", "stats", "feedback", "view", "list"],
+            "backend_preferred_paths": ["query", "search", "dashboard", "report", "stats", "feedback"],
+            "frontend_preferred_paths": ["query", "search", "dashboard", "report", "stats", "feedback"],
         },
         {
             "key": "security",
-            "label": "权限控制与审计",
-            "backend_keywords": ["access", "permission", "audit", "trace", "log"],
-            "frontend_keywords": ["permission", "audit", "trace", "logs", "dashboard"],
-            "backend_preferred_paths": ["access", "permission", "audit", "trace"],
-            "frontend_preferred_paths": ["permission", "audit", "logs", "dashboard"],
+            "label": "权限控制与审计保障",
+            "backend_keywords": ["access", "permission", "audit", "trace", "log", "feedback", "notice", "message", "monitor", "alert"],
+            "frontend_keywords": ["permission", "audit", "trace", "logs", "dashboard", "feedback", "notice", "message", "monitor"],
+            "backend_preferred_paths": ["access", "permission", "audit", "trace", "log", "monitor"],
+            "frontend_preferred_paths": ["permission", "audit", "logs", "dashboard", "monitor", "notice"],
         },
     ]
 

@@ -11,12 +11,22 @@ from typing import Any
 
 from core.figures.ai_image_generation import ai_override_blocking_entries, resolved_ai_figure_entries
 from core.figures import integration as _orchestration_mod
-from core.figures.payloads import _build_architecture_payload, _build_use_case_payload, _root_system_label, _shorten_label
+from core.figures.payloads import (
+    _build_architecture_payload,
+    _build_sequence_payload,
+    _build_use_case_payload,
+    _root_system_label,
+    _sequence_payload_to_plantuml,
+    _shorten_label,
+)
 from core.figures.pillow import _render_architecture_png, _render_use_case_diagram_png
 from core.figures.renderers import (
     _extract_chapter5_modules,
     _preferred_dbdia_font_name,
     build_batch_init_flow_dot,
+    build_general_system_access_flow_dot,
+    build_general_system_core_flow_dot,
+    build_general_system_feedback_flow_dot,
     build_record_flow_dot,
     build_trace_query_dot,
     dbdia_runtime_issue_messages,
@@ -41,6 +51,9 @@ from core.figures.specs import (
     _normalize_dbdia_render_options,
 )
 from core.figures.page_screenshots import stage_chapter5_test_screenshots
+from core.figures.reference_library import FigureReferenceRecord, load_reference_library_records
+from core.figures.template_instantiation import instantiate_reference_source, reference_instantiated_source_path
+from core.figures.template_inputs import build_reference_template_input, reference_template_input_path
 from core.shared.project_common import load_workspace_context, make_relative, material_output_paths, read_json, write_json, writing_output_paths
 
 
@@ -83,6 +96,8 @@ class FigureSpec:
     source_paths: tuple[Path, ...] = ()
     override_builtin: bool = True
     render_options: dict[str, Any] = field(default_factory=dict)
+    diagram_type: str = ""
+    reference_record: FigureReferenceRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -122,8 +137,22 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
     chapter5_path = workspace_root / config.get("build", {}).get("input_dir", "polished_v3") / "05-系统实现.md"
     project_profile_path = writing_output_paths(config, workspace_root)["project_profile_json"]
     project_profile = _load_project_profile(config, workspace_root)
+    profile_metadata = (project_profile.get("metadata") or {}) if isinstance(project_profile, dict) else {}
+    domain_key = str(profile_metadata.get("domain_key") or "").strip().lower() or "general_system"
     use_case_payload = _build_use_case_payload(config, manifest, workspace_root, project_profile)
     architecture_payload = _build_architecture_payload(config, manifest, workspace_root, project_profile)
+    sequence_payload = _build_sequence_payload(config, manifest, workspace_root, project_profile)
+    reference_index: dict[str, FigureReferenceRecord] = {}
+    for record in load_reference_library_records(workflow_ready_only=True):
+        if not record.recommended_for_workflow:
+            continue
+        if record.template_level != "stable":
+            continue
+        if record.diagram_type not in reference_index:
+            reference_index[record.diagram_type] = record
+
+    def _reference_record(diagram_type: str) -> FigureReferenceRecord | None:
+        return reference_index.get(diagram_type)
 
     specs: list[FigureSpec] = []
     if use_case_payload:
@@ -135,6 +164,7 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
                 json.dumps(use_case_payload, ensure_ascii=False, sort_keys=True),
                 renderer="use_case",
                 source_paths=(project_profile_path,) if project_profile_path.exists() else (),
+                diagram_type="use_case",
             )
         )
     specs.append(
@@ -145,36 +175,47 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
             json.dumps(architecture_payload, ensure_ascii=False, sort_keys=True),
             renderer="pillow-architecture",
             source_paths=(project_profile_path,) if project_profile_path.exists() else (),
+            diagram_type="system_architecture",
+            reference_record=_reference_record("system_architecture"),
         )
     )
     generic_er_spec = _build_generic_er_spec(config, manifest, workspace_root, FigureSpec)
     if generic_er_spec is not None:
         specs.append(generic_er_spec)
-    specs.append(
-        FigureSpec(
-            "4.3",
-            "图4.3 核心业务流程图一",
-            "generated/fig4-3-batch-flow.png",
-            build_batch_init_flow_dot(),
-            renderer="graphviz-dot",
+    if domain_key == "traceability":
+        flow_specs = [
+            ("4.3", "图4.3 核心业务流程图一", "generated/fig4-3-batch-flow.png", build_batch_init_flow_dot()),
+            ("4.4", "图4.4 核心业务流程图二", "generated/fig4-4-record-flow.png", build_record_flow_dot()),
+            ("4.5", "图4.5 核心业务流程图三", "generated/fig4-5-trace-flow.png", build_trace_query_dot()),
+        ]
+    else:
+        flow_specs = [
+            ("4.3", "图4.3 核心业务流程图一", "generated/fig4-3-core-flow.png", build_general_system_core_flow_dot()),
+            ("4.4", "图4.4 核心业务流程图二", "generated/fig4-4-access-flow.png", build_general_system_access_flow_dot()),
+            ("4.5", "图4.5 核心业务流程图三", "generated/fig4-5-feedback-flow.png", build_general_system_feedback_flow_dot()),
+        ]
+    for figure_no, caption, output_name, code in flow_specs:
+        specs.append(
+            FigureSpec(
+                figure_no,
+                caption,
+                output_name,
+                code,
+                renderer="graphviz-dot",
+                diagram_type="flowchart",
+                reference_record=_reference_record("flowchart"),
+            )
         )
-    )
     specs.append(
         FigureSpec(
-            "4.4",
-            "图4.4 核心业务流程图二",
-            "generated/fig4-4-record-flow.png",
-            build_record_flow_dot(),
-            renderer="graphviz-dot",
-        )
-    )
-    specs.append(
-        FigureSpec(
-            "4.5",
-            "图4.5 核心业务流程图三",
-            "generated/fig4-5-trace-flow.png",
-            build_trace_query_dot(),
-            renderer="graphviz-dot",
+            "4.6",
+            "图4.6 关键交互时序图",
+            "generated/fig4-6-sequence-diagram.png",
+            _sequence_payload_to_plantuml(sequence_payload),
+            renderer="plantuml",
+            source_paths=(project_profile_path,) if project_profile_path.exists() else (),
+            diagram_type="sequence_diagram",
+            reference_record=_reference_record("sequence_diagram"),
         )
     )
     specs.append(
@@ -185,6 +226,8 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
             "",
             renderer="pillow",
             source_paths=(chapter5_path,),
+            diagram_type="function_structure",
+            reference_record=_reference_record("function_structure"),
         )
     )
     merged = _merge_explicit_specs(specs, explicit_static_specs)
@@ -406,12 +449,38 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
                 shutil.copyfile(spec.source_paths[0], output_path)
             else:
                 raise RuntimeError(f"unsupported figure renderer: {spec.renderer}")
+        reference_template_input = build_reference_template_input(spec, config, manifest, workspace_root)
+        reference_template_input_relpath = ""
+        reference_instantiated_source_relpath = ""
+        if reference_template_input is not None:
+            sidecar_path = reference_template_input_path(spec, workspace_root)
+            sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+            write_json(sidecar_path, reference_template_input)
+            reference_template_input_relpath = make_relative(sidecar_path, workspace_root)
+            instantiated_source_path = instantiate_reference_source(spec, reference_template_input, workspace_root)
+            if instantiated_source_path is None:
+                candidate_path = reference_instantiated_source_path(spec, workspace_root)
+                if candidate_path is not None and candidate_path.exists():
+                    reference_instantiated_source_relpath = make_relative(candidate_path, workspace_root)
+            else:
+                reference_instantiated_source_relpath = make_relative(instantiated_source_path, workspace_root)
         figure_map[spec.figure_no] = {
             "caption": spec.caption,
             "path": relative_output_path,
             "renderer": spec.renderer,
             "spec_hash": spec_hash,
+            "diagram_type": spec.diagram_type,
         }
+        if spec.reference_record is not None:
+            figure_map[spec.figure_no]["reference_library_id"] = spec.reference_record.library_id
+            figure_map[spec.figure_no]["reference_diagram_id"] = spec.reference_record.diagram_id
+            figure_map[spec.figure_no]["reference_diagram_type"] = spec.reference_record.diagram_type
+            figure_map[spec.figure_no]["reference_template_level"] = spec.reference_record.template_level
+            figure_map[spec.figure_no]["reference_layout_family"] = spec.reference_record.layout_family
+        if reference_template_input_relpath:
+            figure_map[spec.figure_no]["reference_template_input"] = reference_template_input_relpath
+        if reference_instantiated_source_relpath:
+            figure_map[spec.figure_no]["reference_instantiated_source"] = reference_instantiated_source_relpath
         generated.append(
             {
                 "figure_no": spec.figure_no,

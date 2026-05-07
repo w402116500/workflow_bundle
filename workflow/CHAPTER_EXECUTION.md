@@ -32,15 +32,20 @@
    - 依据本地 `academic-paper-crafter` 规则做 polish，并覆盖写回同一文件
     - `python3 workflow_bundle/tools/cli.py finalize-chapter --config <workspace.json> --chapter <chapter-file> --status polished`
       - 同步刷新 `citation_audit.md`，自动按首次出现顺序重排全文引用编号，并检查重复引用与单句多引用
+      - 当前 runtime 会自动请求 `chapter_review_required`
    - 人工确认通过后：
      - `python3 workflow_bundle/tools/cli.py finalize-chapter --config <workspace.json> --chapter <chapter-file> --status reviewed`
+      - 当前 runtime 会自动清理该章节对应的 `chapter_review_required`
 9. 全文章节完成后执行：
    - `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
    - 生成第 4/5 章所需结构图、流程图和功能结构图
+   - 当前 runtime 会自动请求 `figure_review_required`
 10. 再进入发布：
    - `python3 workflow_bundle/tools/cli.py release-build --config <workspace-dir>/workflow/configs/workspace.json`
    - `bash workflow_bundle/workflow/scripts/postprocess_release.sh <workspace-dir>/workflow/configs/workspace.json`
    - `python3 workflow_bundle/tools/cli.py release-verify --config <workspace-dir>/workflow/configs/workspace.json`
+   - 如果 `figure_review_required` 或 `chapter_review_required` 仍为 pending，`release-build` / `release-verify` 会先阻断，要求先执行 `review-state clear`
+   - 只有更高优先级 review gate 已清理后，`release-verify` 才会自动请求 `final_delivery_pending_review`
    - 如需兼容旧脚本，`build_release.sh` 与 `verify_release.sh` 仍可使用，但它们只是 CLI 发布链的薄封装
    - Windows `postprocess_release.sh` 会把终稿写到 `final/`，并生成 `final_summary.json`
 11. 如果本轮修改的是 workflow 工具、workflow 技能或 workflow 文档，而不是正文章节：
@@ -85,6 +90,7 @@
 - `finalize-chapter --status reviewed` 只能从 `polished` 进入
 - 同一 workspace 上的 `prepare-writing` / `prepare-chapter` / `finalize-chapter` 按章节串行执行，不要并发改同一个 `chapter_queue.json`
 - 同一 workspace 的变更型命令会写入 `docs/workflow/workspace.lock.json`；检测到活动锁时不要并发继续写作
+- `review_state.json` 是人工确认 gate 的正式真源；新对话应优先尊重 `resume` / handoff 给出的 pending review，而不是只看章节状态猜测是否能继续
 - `08-致谢.md` 不走自动写章，人工补写后才允许标 `reviewed`
 - `REFERENCES.md` 不能当普通章节执行或 finalize
 - workflow 侧变更合入前，至少执行一次 `selftest`

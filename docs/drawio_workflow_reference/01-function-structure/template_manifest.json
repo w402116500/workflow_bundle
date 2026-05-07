@@ -1,0 +1,72 @@
+{
+  "diagram_id": "function_structure",
+  "diagram_type": "function_structure",
+  "title": "功能结构图",
+  "template_level": "stable",
+  "recommended_for_workflow": true,
+  "layout_family": "top_title_two_group_tree",
+  "fixed_layout_rules": [
+    "顶层系统标题框保持居中",
+    "主体采用横向树状展开",
+    "二级分组保持左右两组",
+    "三级功能框保持统一宽度和高度",
+    "三级功能框顶边和底边齐平",
+    "默认使用黑白风格和黑色直线"
+  ],
+  "parameter_fields": [
+    {
+      "name": "system_title",
+      "required": true,
+      "kind": "text",
+      "description": "顶层系统名称"
+    },
+    {
+      "name": "left_group_title",
+      "required": true,
+      "kind": "text",
+      "description": "左侧二级分组标题"
+    },
+    {
+      "name": "right_group_title",
+      "required": true,
+      "kind": "text",
+      "description": "右侧二级分组标题"
+    }
+  ],
+  "repeatable_blocks": [
+    {
+      "name": "left_group_modules",
+      "description": "左侧三级功能模块列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 8
+    },
+    {
+      "name": "right_group_modules",
+      "description": "右侧三级功能模块列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 8
+    }
+  ],
+  "non_parameterized_elements": [
+    "标题框位置",
+    "主干线走向",
+    "三级框统一尺寸规则",
+    "黑白样式",
+    "连接线线型"
+  ],
+  "manual_adjustment_risk": "low",
+  "default_generation_order": [
+    "system_title",
+    "left_group_title",
+    "right_group_title",
+    "left_group_modules",
+    "right_group_modules"
+  ],
+  "notes": "这是当前最适合先做参数化模板的 drawio 图型之一。"
+}

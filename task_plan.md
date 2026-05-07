@@ -1,31 +1,89 @@
-# Task Plan: workflow_bundle workflow issue remediation
+# Task Plan: workflow_bundle workflow generalization implementation
 
 ## Goal
-Stabilize the `workflow_bundle` repository-level workflow by inventorying current workflow issues, fixing high-confidence defects, validating the official entrypoints, and leaving a clear maintenance plan on disk.
+Implement the generalized `workflow_bundle` roadmap in code: remove blockchain-biased defaults, make intake/extract and chapter skeletons work for ordinary computer-system projects, wire stable deterministic figure libraries into the formal path, and keep AI figure generation as an explicit optional side lane.
 
 ## Current Phase
-Phase 25
+Generalized mainline complete; current-facing docs synchronized
 
 ## Current Follow-up
-- [x] Extract `writing.py` literature/reference cluster into `core.authoring.literature`
-- [x] Extract `writing.py` chapter-asset contract cluster into `core.authoring.assets`
-- [x] Extract `writing.py` Chapter 5 code-contract cluster into `core.authoring.code_contracts`
-- [x] Extract `writing.py` packet builder render/prompt/envelope cluster into `core.authoring.packet_builder`
-- [x] Extract `writing.py` chapter prepare/start orchestration into `core.authoring.chapter_orchestrator`
-- [x] Extract `writing.py` chapter finalization orchestration into `core.authoring.chapter_finalizer`
-- [x] Extract `writing.py` prepare-writing queue/bootstrap orchestration into `core.authoring.writing_preparer`
-- [x] Extract `writing.py` outline/profile preparation chain into `core.authoring.outline_preparer`
-- [x] Extract `writing.py` shared outline-sync helper layer into `core.authoring.outline_sync`
-- [x] Extract `writing.py` chapter packet orchestration body into `core.authoring.chapter_packet_orchestrator`
-- [x] Extract `extract.py` top-level pipeline into `core.extraction.section_inputs` / `asset_pipeline` / `pack_emission`
-- [x] Revalidate `extract.py` after the three-layer pipeline extraction
-- [x] Extract `writing.py` citation-normalization command orchestration into `core.authoring.citation_orchestrator`
-- [x] Refresh `docs/repo_orientation/` current-state references so helper-retirement and priority docs match the live `tools/core` layout
-- [x] Lightly refresh the structure blueprint wording so historical migration labels are clearly separated from current live file layout
-- [x] Extract `workspace_checks.py` report-input gathering / execution layer into `core.runtime.workspace_checks_execution`
-- [x] Revalidate `workspace_checks.py` after the execution-layer split
+- [x] Confirm generalized figure planning/docs are aligned with the live deterministic mainline and AI side-lane policy
+- [x] Confirm reference-library reader and selftest baseline are available before code implementation
+- [x] Remove the strongest blockchain-first defaults from manifest/workspace generation and intake inference
+- [x] Revalidate CLI/version/reference-library/selftest after Batch 1
+- [x] Validate a normal web-system path can be represented without chain-first assumptions
+- [x] Continue Batch 3 domain/module/chapter-contract generalization beyond the third neutral-system slice
+- [x] Validate the widened ordinary-system module/chapter contract against a second non-blockchain fixture family
+- [x] Validate the widened ordinary-system module/chapter contract against a third non-blockchain fixture family
+- [x] Validate the widened ordinary-system module/chapter contract against a fourth non-blockchain fixture family
+- [x] Validate the widened ordinary-system module/chapter contract against a fifth non-blockchain fixture family
+- [x] Validate the widened ordinary-system module/chapter contract against a sixth non-blockchain fixture family
+- [x] Validate the widened ordinary-system module/chapter contract against a seventh non-blockchain fixture family
+- [x] Publish an ordinary-system coverage matrix and machine-readable selftest coverage summary for the widened `general_system` contract
+- [x] Surface the ordinary-system coverage summary in the workflow-facing `tools/cli.py selftest` output
+- [x] Add a lightweight `selftest --summary` diagnostic path for the widened ordinary-system coverage contract
+- [x] Publish a workflow-facing applicability/boundary note for the widened `general_system` contract
+- [x] Continue Batch 4 reference-library-backed figure mainline integration beyond the stable-template input sidecar slice
+- [x] Land Batch 5 explicit review-state runtime slice and validate it end to end
+- [x] Start Batch 6 generalized-mainline wrap-up and broader regression protection
 
 ## Phases
+
+### Generalization Batch 0: Baseline & Guards
+- [x] Read current implementation docs and confirm the generalized execution order
+- [x] Verify `tools/cli.py version` and `tools/cli.py reference-library --summary`
+- [x] Verify `tools/cli.py selftest` on the current baseline
+- **Status:** complete
+
+### Generalization Batch 1: Default Profile & Config Truth
+- [x] Replace blockchain-default manifest/workspace profile values with neutral system-project defaults
+- [x] Reduce chain-platform centrality in generated keywords / scaffold defaults / intake reporting
+- [x] Keep blockchain capabilities supported, but no longer treated as the default thesis project shape
+- **Status:** complete
+
+### Generalization Batch 2: Intake & Extract Schema
+- [x] Remove blockchain-specific missing-input assumptions from intake/extract
+- [x] Reframe extraction toward neutral frontend/backend/database/test/deployment evidence packs
+- [x] Validate a normal web-system path can be represented without chain-first assumptions
+- **Status:** complete
+
+### Generalization Batch 3: Project Profile / Module Detection / Chapter Contracts
+- [x] Generalize project-profile derivation and module detection
+- [x] Rework the first Chapter 2-6 neutral-system contract slice around ordinary system modules/capabilities
+- [x] Ensure the first outline/scaffold/profile path no longer defaults to blockchain-oriented structure
+- [x] Align scaffold literature-plan generation and ordinary-system Chapter 6 extracted test assets with the neutral-system contracts
+- [x] Align ordinary-system role detection and code-evidence domain/module fallback with the neutral-system chapter profile
+- [x] Continue refining module detection and chapter contracts for wider ordinary-system coverage
+- **Status:** complete
+
+### Generalization Batch 4: Deterministic Figure Mainline Integration
+- [x] Remove traceability-flavored builtin flowchart filenames from ordinary-system `prepare-figures`
+- [x] Integrate stable `drawio` figure references for function structure / architecture / flowchart
+- [x] Integrate stable `dbdia-er` and `PlantUML` references for ER / sequence
+- [x] Emit stable reference-template input sidecars from `prepare-figures`
+- [x] Implement the first stable reference-library source instantiation slice for builtin `drawio` / `dbdia-er` figures
+- [x] Continue reference-library source instantiation toward full stable mainline coverage, including wiring `PlantUML` sequence into the default builtin path
+- [x] Keep use-case candidate templates explicitly out of the default mainline until a later promotion decision
+- [x] Keep AI figures as explicit optional side lane only
+- **Status:** complete
+
+### Generalization Batch 5: Manual Approval State Formalization
+- [x] Add a dedicated `review_state.json` workflow-state source of truth
+- [x] Surface pending review state in runtime snapshot / resume / handoff
+- [x] Gate phase guidance on explicit pending review state
+- [x] Expand the first auto-request hooks into `scaffold` / `prepare-outline` / `prepare-writing` / `release-verify`
+- [x] Expand auto-request hooks into `prepare-figures` and `finalize-chapter --status polished`
+- [x] Close the review-state lifecycle with:
+  - `finalize-chapter --status reviewed` auto-clearing the matching chapter review gate
+  - `release-build` / `release-verify` preserving pending figure/chapter review gates instead of silently overriding them
+  - `release-verify` only requesting `final_delivery_pending_review` after earlier review gates are cleared
+- **Status:** complete
+
+### Generalization Batch 6: Fixture & Selftest Wrap-up
+- [x] Add non-blockchain generalized fixture coverage
+- [x] Extend selftest to protect the generalized mainline
+- [x] Close implementation with updated docs and validation evidence
+- **Status:** complete
 
 ### Phase 1: Requirements & Discovery
 - [x] Understand user intent

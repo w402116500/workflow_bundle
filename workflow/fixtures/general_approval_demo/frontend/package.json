@@ -1,0 +1,7 @@
+{
+  "name": "general-approval-demo",
+  "private": true,
+  "scripts": {
+    "dev": "vite"
+  }
+}

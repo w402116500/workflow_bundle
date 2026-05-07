@@ -215,7 +215,7 @@ def _infer_domain_key(
         return "health_record"
     if any(token in text for token in trace_tokens):
         return "traceability"
-    return "generic_blockchain"
+    return "general_system"
 
 
 def _build_use_case_payload(
@@ -237,6 +237,188 @@ def _build_use_case_payload(
     if domain_key == "health_record":
         return _health_record_use_case_payload(system_name)
     return _generic_use_case_payload(system_name, core_modules, roles)
+
+
+def _sequence_payload_to_plantuml(payload: dict[str, Any]) -> str:
+    lines = ["@startuml"]
+    title = str(payload.get("diagram_title") or "").strip()
+    if title:
+        lines.append(f"title {title}")
+    participants = payload.get("participants") or []
+    messages = payload.get("messages") or []
+    alias_map: dict[str, str] = {}
+    for idx, participant in enumerate(participants, start=1):
+        label = str((participant or {}).get("label") or "").strip()
+        if not label:
+            continue
+        alias = f"P{idx}"
+        alias_map[label] = alias
+        lines.append(f'participant "{label}" as {alias}')
+    for message in messages:
+        label = str((message or {}).get("label") or "").strip()
+        from_label = str((message or {}).get("from") or "").strip()
+        to_label = str((message or {}).get("to") or "").strip()
+        index = str((message or {}).get("index") or "").strip()
+        if from_label not in alias_map or to_label not in alias_map:
+            continue
+        prefix = f"{index}. " if index else ""
+        lines.append(f"{alias_map[from_label]} -> {alias_map[to_label]} : {prefix}{label}")
+    lines.append("@enduml")
+    return "\n".join(lines)
+
+
+def _health_record_sequence_payload(chain_platform: str) -> dict[str, Any]:
+    chain_label = "可信存证层" if chain_platform == "fisco" else "联盟链服务"
+    return {
+        "diagram_title": "档案上传确认时序图",
+        "participants": [
+            {"label": "患者"},
+            {"label": "前端页面"},
+            {"label": "档案控制器"},
+            {"label": "档案服务"},
+            {"label": "数据库"},
+            {"label": chain_label},
+        ],
+        "messages": [
+            {"index": 1, "from": "患者", "to": "前端页面", "label": "提交档案信息"},
+            {"index": 2, "from": "前端页面", "to": "档案控制器", "label": "发送档案提交请求"},
+            {"index": 3, "from": "档案控制器", "to": "档案服务", "label": "校验身份与请求参数"},
+            {"index": 4, "from": "档案服务", "to": "数据库", "label": "写入档案记录"},
+            {"index": 5, "from": "档案服务", "to": chain_label, "label": "提交关键摘要存证"},
+            {"index": 6, "from": "档案服务", "to": "档案控制器", "label": "返回存证结果"},
+            {"index": 7, "from": "档案控制器", "to": "前端页面", "label": "返回提交结果"},
+        ],
+    }
+
+
+def _traceability_sequence_payload(chain_platform: str) -> dict[str, Any]:
+    chain_label = "联盟链网络" if chain_platform == "fabric" else "链上存证服务"
+    return {
+        "diagram_title": "批次创建登记时序图",
+        "participants": [
+            {"label": "操作员"},
+            {"label": "前端页面"},
+            {"label": "批次控制器"},
+            {"label": "批次服务"},
+            {"label": "数据库"},
+            {"label": chain_label},
+        ],
+        "messages": [
+            {"index": 1, "from": "操作员", "to": "前端页面", "label": "提交批次建档信息"},
+            {"index": 2, "from": "前端页面", "to": "批次控制器", "label": "发送建档请求"},
+            {"index": 3, "from": "批次控制器", "to": "批次服务", "label": "校验批次与主体信息"},
+            {"index": 4, "from": "批次服务", "to": "数据库", "label": "写入批次主档"},
+            {"index": 5, "from": "批次服务", "to": chain_label, "label": "登记链上状态"},
+            {"index": 6, "from": "批次服务", "to": "批次控制器", "label": "返回建档结果"},
+            {"index": 7, "from": "批次控制器", "to": "前端页面", "label": "返回处理结果"},
+        ],
+    }
+
+
+def _prefer_sequence_actor(roles: list[str]) -> str:
+    preferred = ["学生", "教师", "用户", "患者", "消费者", "操作员", "管理员"]
+    for label in preferred:
+        if label in roles:
+            return label
+    return roles[0] if roles else "用户"
+
+
+def _prefer_sequence_module(modules: list[dict[str, Any]]) -> dict[str, Any]:
+    preferred_keys = ["core", "record", "batch", "trace", "access", "audit", "message", "security", "identity"]
+    keyed = {str(item.get("key") or "").strip().lower(): item for item in modules}
+    for key in preferred_keys:
+        if key in keyed:
+            return keyed[key]
+    return modules[0] if modules else {}
+
+
+def _generic_sequence_payload(
+    roles: list[str],
+    modules: list[dict[str, Any]],
+    *,
+    blockchain_enabled: bool,
+    chain_platform: str,
+) -> dict[str, Any]:
+    actor = _prefer_sequence_actor(roles)
+    module = _prefer_sequence_module(modules)
+    module_label = str(module.get("label") or "核心业务").strip()
+    module_label = re.sub(r"模块$", "", module_label).strip() or "核心业务"
+    subfunctions = [
+        str(item.get("label") or "").strip()
+        for item in (module.get("subfunctions") or [])
+        if str(item.get("label") or "").strip()
+    ]
+    action_label = subfunctions[0] if subfunctions else f"{module_label}处理"
+    controller_label = f"{module_label}控制器"
+    service_label = f"{module_label}服务"
+
+    participants = [
+        {"label": actor},
+        {"label": "前端页面"},
+        {"label": controller_label},
+        {"label": service_label},
+        {"label": "数据库"},
+    ]
+    messages = [
+        {"index": 1, "from": actor, "to": "前端页面", "label": action_label},
+        {"index": 2, "from": "前端页面", "to": controller_label, "label": "发送业务请求"},
+        {"index": 3, "from": controller_label, "to": service_label, "label": "校验请求并编排处理"},
+        {"index": 4, "from": service_label, "to": "数据库", "label": "查询关联业务数据"},
+        {"index": 5, "from": service_label, "to": "数据库", "label": "写入处理结果"},
+    ]
+    if blockchain_enabled:
+        chain_label = "区块链平台" if chain_platform == "auto" else chain_platform.upper()
+        participants.append({"label": chain_label})
+        messages.append(
+            {
+                "index": 6,
+                "from": service_label,
+                "to": chain_label,
+                "label": "提交关键状态存证",
+            }
+        )
+        messages.extend(
+            [
+                {"index": 7, "from": service_label, "to": controller_label, "label": "返回处理结果"},
+                {"index": 8, "from": controller_label, "to": "前端页面", "label": "返回响应数据"},
+            ]
+        )
+    else:
+        messages.extend(
+            [
+                {"index": 6, "from": service_label, "to": controller_label, "label": "返回处理结果"},
+                {"index": 7, "from": controller_label, "to": "前端页面", "label": "返回响应数据"},
+            ]
+        )
+
+    return {
+        "diagram_title": f"{module_label}时序图",
+        "participants": participants,
+        "messages": messages,
+    }
+
+
+def _build_sequence_payload(
+    config: dict[str, Any],
+    manifest: dict[str, Any],
+    workspace_root: Path,
+    project_profile: dict[str, Any],
+) -> dict[str, Any]:
+    roles = [str(item).strip() for item in project_profile.get("roles", []) if str(item).strip()]
+    core_modules = list(project_profile.get("core_modules", []) or [])
+    domain_key = _infer_domain_key(config, manifest, workspace_root, project_profile, roles)
+    chain_platform = str(config.get("metadata", {}).get("chain_platform") or manifest.get("chain_platform") or "auto").strip().lower()
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    if domain_key == "health_record":
+        return _health_record_sequence_payload(chain_platform)
+    if domain_key == "traceability":
+        return _traceability_sequence_payload(chain_platform)
+    return _generic_sequence_payload(
+        roles,
+        core_modules,
+        blockchain_enabled=blockchain_enabled,
+        chain_platform=chain_platform,
+    )
 
 
 def _health_record_architecture_payload(system_name: str, chain_platform: str) -> dict[str, Any]:

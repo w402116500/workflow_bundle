@@ -22,6 +22,8 @@ def build_resume_lines(
         f"workspace_mutation_safety: {handoff['mutation_safety']['status']}",
         f"workspace_mutation_reason_codes: {','.join(handoff['mutation_safety']['reason_codes']) or 'none'}",
         f"lock_status: {handoff['lock']['state']}",
+        f"review_state_status: {handoff['review_state']['status']}",
+        f"review_state_type: {handoff['review_state']['review_type'] or 'none'}",
         f"handoff_json: {handoff['source_of_truth']['handoff_json']}",
         f"handoff_md: {handoff['source_of_truth']['handoff_md']}",
         "",
@@ -49,4 +51,14 @@ def build_resume_lines(
         lines.append("  - none")
     if handoff["lock"]["state"] != "unlocked":
         lines.extend(["", "lock_detail:", f"  - holder: {handoff['lock']['holder'] or 'unknown'}", f"  - command: {handoff['lock']['command'] or 'unknown'}"])
+    if handoff["review_state"]["status"] == "pending":
+        lines.extend(
+            [
+                "",
+                "pending_review:",
+                f"  - type: {handoff['review_state']['review_type']}",
+                f"  - reason: {handoff['review_state']['reason'] or 'none'}",
+                f"  - requested_by: {handoff['review_state']['requested_by_command'] or 'unknown'}",
+            ]
+        )
     return lines, handoff

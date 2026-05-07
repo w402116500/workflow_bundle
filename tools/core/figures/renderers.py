@@ -254,6 +254,61 @@ def build_trace_query_dot() -> str:
     return _build_flowchart_dot("核心业务流程图三", nodes, edges)
 
 
+def build_general_system_core_flow_dot() -> str:
+    nodes = [
+        ("A", "用户登录并进入业务页面", "box"),
+        ("B", "录入或创建核心业务数据", "box"),
+        ("C", "校验字段与业务约束", "diamond"),
+        ("D", "提示修正后重新提交", "box"),
+        ("E", "保存主业务数据", "box"),
+        ("F", "返回处理结果", "box"),
+    ]
+    edges = [
+        ("A", "B", ""),
+        ("B", "C", ""),
+        ("C", "D", "否"),
+        ("C", "E", "是"),
+        ("E", "F", ""),
+    ]
+    return _build_flowchart_dot("核心业务流程图一", nodes, edges)
+
+
+def build_general_system_access_flow_dot() -> str:
+    nodes = [
+        ("A", "用户发起业务操作", "box"),
+        ("B", "校验登录状态与角色权限", "box"),
+        ("C", "是否具备访问权限", "diamond"),
+        ("D", "返回越权提示并记录日志", "box"),
+        ("E", "执行业务处理或状态更新", "box"),
+        ("F", "回写操作结果", "box"),
+    ]
+    edges = [
+        ("A", "B", ""),
+        ("B", "C", ""),
+        ("C", "D", "否"),
+        ("C", "E", "是"),
+        ("E", "F", ""),
+    ]
+    return _build_flowchart_dot("核心业务流程图二", nodes, edges)
+
+
+def build_general_system_feedback_flow_dot() -> str:
+    nodes = [
+        ("A", "用户发起查询或结果查看", "box"),
+        ("B", "聚合主数据与处理状态", "box"),
+        ("C", "生成结果反馈信息", "box"),
+        ("D", "写入审计日志", "box"),
+        ("E", "返回页面展示结果", "box"),
+    ]
+    edges = [
+        ("A", "B", ""),
+        ("B", "C", ""),
+        ("C", "D", ""),
+        ("D", "E", ""),
+    ]
+    return _build_flowchart_dot("核心业务流程图三", nodes, edges)
+
+
 def render_graphviz_dot_png(spec, output_path: Path, workspace_root: Path, graphviz_render_script: Path, graphviz_vendor_root: Path, svg_render_width_px: int) -> None:
     ensure_graphviz_wasm_runtime(graphviz_render_script, graphviz_vendor_root)
     output_path.parent.mkdir(parents=True, exist_ok=True)
