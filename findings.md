@@ -66,6 +66,16 @@
   - `prepare-figures` now blocks if those AI-mainline figure numbers have not first been prepared by:
     - `ai_figure_specs`
     - `prepare-ai-figures`
+- The AI mainline has now been validated against a live image provider, not only dry-run or seeded fixture assets:
+  - provider: `zetatechs-gemini`
+  - model: `gemini-3.1-flash-image-preview`
+  - all six AI-mainline figures generated as PNG
+  - final `figure_map` registered them as `ai-image`
+  - release DOCX build/verify consumed 8 total figures successfully
+- A concrete configuration ergonomics bug was found and fixed during that live validation:
+  - minimal AI specs such as `{"enabled": true, "override_builtin": true}` previously masked the default built-in caption/intent/reference-image metadata
+  - the normalization path now merges built-in AI defaults first, then applies user overrides
+  - selftest now protects this minimal-spec dry-run behavior
 - The only real blocker encountered during the full cutover was drawio instantiated-source rendering:
   - `fillColor=none` in instantiated drawio shapes broke direct Pillow rasterization until paint normalization was added
   - once fixed, both real GitHub ordinary-system workspaces regenerated 8 builtin figures and passed `release-verify`

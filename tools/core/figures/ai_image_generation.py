@@ -241,7 +241,9 @@ def _enabled_ai_specs(config: dict[str, Any], workspace_root: Path) -> dict[str,
     for figure_no, raw_spec in (config.get("ai_figure_specs") or {}).items():
         if not isinstance(raw_spec, dict):
             continue
-        spec = _normalize_ai_spec(str(figure_no), raw_spec, defaults)
+        merged_spec = dict(auto_defaults.get(str(figure_no), {}))
+        merged_spec.update(raw_spec)
+        spec = _normalize_ai_spec(str(figure_no), merged_spec, defaults)
         if spec["enabled"]:
             normalized[spec["figure_no"]] = spec
     for figure_no, raw_spec in auto_defaults.items():

@@ -56,6 +56,16 @@
   now all explicitly distinguish:
   - historical strategy / diagnosis / selection-process docs
   - current runtime truth and current-facing operational docs
+- Full AI figure-chain validation has now passed on an isolated ordinary-system workspace:
+  - `prepare-ai-figures --dry-run` prepared prompt manifest entries for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` without writing `figure_map`
+  - missing AI PNGs correctly blocked `prepare-figures`
+  - live `zetatechs-gemini` generation with `gemini-3.1-flash-image-preview` produced all six AI-mainline PNGs
+  - `prepare-figures` registered the six AI figures as `ai-image` and retained deterministic `dbdia-er` for `4.2` plus deterministic `PlantUML` for `4.6`
+  - `release-preflight -> release-build -> release-verify` passed on the generated figure set, with 8 expected figure captions found
+- The full AI figure-chain validation exposed and closed one real default-merge regression:
+  - workspace configs that only supplied minimal `ai_figure_specs.<fig>` overrides, such as `enabled` and `override_builtin`, did not inherit default caption/intent/reference-image metadata
+  - `tools/core/figures/ai_image_generation.py` now merges built-in AI-mainline defaults before normalizing user overrides
+  - `tools/core/validation/selftest_stage_ai_figures.py` now covers this minimal-spec dry-run path
 - A second real GitHub ordinary-system acceptance has now passed end to end:
   - source repo: `xiejiahao-715/LibraryManagementSystem`
   - family: `library-management`

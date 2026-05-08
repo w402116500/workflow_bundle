@@ -327,6 +327,66 @@ def run_ai_figure_guide_override_checks(
         stage["assertions"].append(assertion)
         require_fn(assertion["ok"], "fixture AI reference-guide prompt manifest regression failed")
 
+    minimal_ai_config = read_json(config_path)
+    minimal_ai_config["ai_figure_specs"] = {"3.1": {"enabled": True, "override_builtin": True}}
+    write_json(config_path, minimal_ai_config)
+    minimal_ai_prepare_cmd = [
+        python_executable,
+        str(cli_path),
+        "prepare-ai-figures",
+        "--config",
+        str(config_path),
+        "--fig",
+        "3.1",
+        "--dry-run",
+    ]
+    minimal_ai_prepare_result, _, _ = run_command_fn(
+        minimal_ai_prepare_cmd,
+        "12b-prepare-ai-figures-dry-run-minimal-default-spec",
+        logs_dir,
+    )
+    stage["commands"].append(minimal_ai_prepare_result)
+    require_fn(minimal_ai_prepare_result["returncode"] == 0, "fixture prepare-ai-figures failed for minimal default AI spec")
+    minimal_manifest = read_json(ai_prompt_manifest_path)
+    minimal_manifest_entry = ((minimal_manifest.get("figures") or {}).get("3.1") or {})
+    for label, ok, actual in (
+        (
+            "fixture_ai_minimal_default_caption",
+            str(minimal_manifest_entry.get("caption") or "") == "图3.1 系统用例图",
+            minimal_manifest_entry.get("caption"),
+        ),
+        (
+            "fixture_ai_minimal_default_reference_image",
+            bool(minimal_manifest_entry.get("reference_images") or []),
+            minimal_manifest_entry.get("reference_images") or [],
+        ),
+    ):
+        assertion = {"label": label, "ok": ok, "actual": actual}
+        stage["assertions"].append(assertion)
+        require_fn(assertion["ok"], "minimal AI default spec regression failed")
+
+    fixture_ai_config = read_json(config_path)
+    fixture_ai_config["ai_figure_specs"] = {
+        "5.1": {
+            "caption": "图5.1 系统功能结构图",
+            "chapter": "05-系统实现.md",
+            "intent": "展示系统名称、一级功能模块及代表性子功能之间的树状结构关系，整体保持论文技术图风格。",
+            "diagram_type": "function_structure",
+            "style_notes": "参考图仅用于继承树状布局、模块分组与白底黑线风格；重新清理图内文字，不保留任何旧标题、边缘装饰或英文字样。",
+            "enabled": True,
+            "override_builtin": True,
+            "reference_guides": [manual_guide_name],
+            "reference_images": [
+                {
+                    "path": str(mapped_figure5_path.relative_to(fixture_workspace)),
+                    "role": "layout-reference",
+                    "note": "仅参考当前 5.1 的树状层级、模块分组和线框布局，不要求复刻原图像素。",
+                }
+            ],
+        }
+    }
+    write_json(config_path, fixture_ai_config)
+
     post_ai_prepare_config = read_json(config_path)
     post_ai_prepare_figure_cfg = (post_ai_prepare_config.get("figure_map") or {}).get("5.1", {})
     assertion = {

@@ -9,6 +9,32 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-08 (AI figure mainline full-chain validation)
+
+- Purpose: 对当前正式生图链路做端到端验证，覆盖 AI prompt manifest、真实模型生图、`prepare-figures` 登记、发布前检查、DOCX 构建与发布校验。
+- Changes:
+  - `tools/core/figures/ai_image_generation.py`
+    - `ai_figure_specs` 的用户局部配置现在先合并内置 AI 主链默认值，再执行归一化
+    - 这允许 workspace 只写 `enabled=true` / `override_builtin=true` 等最小覆盖项，同时继续继承默认 caption、intent、diagram_type 和参考图
+  - `tools/core/validation/selftest_stage_ai_figures.py`
+    - 新增最小 AI spec 的 `prepare-ai-figures --dry-run` 回归
+    - 断言默认 caption 与默认参考图会进入 prompt manifest
+- Validation:
+  - `prepare-ai-figures --dry-run` 覆盖 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - 缺少 AI PNG 时 `prepare-figures` 明确阻断，不回退旧图
+  - live `zetatechs-gemini` + `gemini-3.1-flash-image-preview` 生成六张 AI PNG
+  - `prepare-figures` 生成 8 张正式图记录：
+    - `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` -> `ai-image`
+    - `4.2` -> deterministic `dbdia-er`
+    - `4.6` -> deterministic `PlantUML`
+  - `release-preflight`
+  - `release-build`
+  - `release-verify`
+  - `python3 tools/cli.py selftest --summary`
+  - `python3 tools/cli.py selftest`
+  - `python3 -m py_compile tools/core/figures/ai_image_generation.py tools/core/validation/selftest_stage_ai_figures.py`
+  - `git diff --check`
+
 ## 2026-05-07 (current-facing docs final consistency close-out)
 
 - Purpose: 收掉 generalized mainline 实施完成后遗留在 `task_plan.md` 中的两处状态漂移，并对 current-facing 文档做一次最终一致性 sweep，确认正式运行口径已经同步。
