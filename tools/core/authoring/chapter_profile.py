@@ -177,11 +177,11 @@ def _collect_text(material_pack: dict[str, Any], manifest: dict[str, Any]) -> st
 
 def derive_domain_profile(manifest: dict[str, Any], material_pack: dict[str, Any]) -> dict[str, str]:
     text = _collect_text(material_pack, manifest)
-    trace_tokens = ["traceability", "trace", "batch", "supply chain", "logistics", "溯源", "批次", "物流", "供应链", "茶叶", "二维码"]
+    trace_tokens = ["traceability", "trace", "supply chain", "logistics", "溯源", "物流", "供应链", "茶叶", "二维码"]
     health_tokens = ["health", "ehr", "medical", "健康档案", "病历", "医疗", "诊疗", "患者", "医生"]
     trace_score = sum(1 for token in trace_tokens if token in text)
     health_score = sum(1 for token in health_tokens if token in text)
-    if trace_score > 0 and trace_score >= health_score:
+    if trace_score >= 2 and trace_score >= health_score:
         return {"key": "traceability", "label": "产品溯源"}
     if health_score > 0:
         return {"key": "health_record", "label": "健康档案"}

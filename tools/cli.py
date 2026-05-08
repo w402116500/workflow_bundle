@@ -877,6 +877,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"polished_dir: {result['polished_dir']}")
         print(f"literature_plan: {result['literature_plan']}")
         print(f"initialized_chapters: {len(result.get('initialized_chapters', []))}")
+        print(f"refreshed_chapters: {len(result.get('refreshed_chapters', []))}")
         print(f"skipped_existing_chapters: {len(result.get('skipped_existing_chapters', []))}")
         return 0
 
@@ -1248,8 +1249,6 @@ def main(argv: list[str] | None = None) -> int:
             ["prepare-writing", "--config", str(config_path)],
             ["set-active-workspace", "--config", str(config_path)],
             ["resume", "--config", str(config_path)],
-            ["prepare-figures", "--config", str(config_path)],
-            ["check-workspace", "--config", str(config_path)],
         ]
         if args.skip_research_sidecar:
             smoke_steps[3].append("--skip-research-sidecar")

@@ -212,7 +212,7 @@ def build_workspace_config(project_root: Path, title: str, workspace_root: Path,
             "keywords_en": DEFAULT_KEYWORDS_EN_GENERIC,
         },
         "image_generation": {
-            "enabled": False,
+            "enabled": True,
             "provider": "zetatechs-gemini",
             "base_url": "https://api.zetatechs.com",
             "api_key_env": "NEWAPI_API_KEY",

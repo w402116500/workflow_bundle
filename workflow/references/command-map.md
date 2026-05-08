@@ -89,6 +89,7 @@
   - 推荐优先用于 `use_case`、`architecture`、`function_structure`；`ER` 图通常继续走本地 `dbdia-er`
 - `python3 workflow_bundle/tools/cli.py normalize-citations --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json> [--fig <图号>] [--force] [--dry-run]`
+  - 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，这是正式主链前置步骤，不再只是可选旁路
 - `python3 workflow_bundle/tools/cli.py check-workspace --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
@@ -96,6 +97,7 @@
 - `python3 workflow_bundle/tools/cli.py selftest`
 - `python3 workflow_bundle/tools/cli.py selftest --summary`
 - `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
+  - 现在会强制检查 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 是否已经通过 `prepare-ai-figures` 准备好 AI PNG
 - `python3 workflow_bundle/tools/cli.py postprocess --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py write-build-summary --config <workspace.json> --docx <docx-path>`
 - `python3 workflow_bundle/tools/cli.py write-release-summary --config <workspace.json> --docx <docx-path>`
@@ -132,6 +134,8 @@
 - `build_release.sh`、`verify_release.sh`、`check_workspace.sh`、`selftest.sh` 仍可继续使用，但它们现在都是 CLI 官方入口的兼容包装层。
 - `figure_map` 是输出登记表；如需显式启用本地 E-R 图，使用 `er_figure_specs` 而不是手工长期编辑 `figure_map`
 - `review-state clear` 现在是正式 release gate 操作之一；当 `release-build` / `release-verify` 因 `figure_review_required` 或 `chapter_review_required` 被阻断时，应先清掉对应 gate 再继续
+- drawio 家族图号 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已退出本地确定性执行链，正式发布前必须先通过 `prepare-ai-figures` 准备 AI PNG，再由 `prepare-figures` 登记为 `renderer=ai-image`
+- 仓库内 `drawio_workflow_reference` 仅作为 AI prompt / reference image / reference guide 的约束输入，不再触发 `drawio-desktop` runtime bootstrap 或原生导出
 - `dbdia-er` 依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次干净运行需要本机可用 `java/javac` 与 `node/npm`
 - Mermaid 文档输入已停用；`prepare-figures` 不再消费项目文档中的 Mermaid fence。旧工作区中的 Mermaid fence 只会触发迁移 warning，不再参与出图。
 - `document_format` 是当前 workspace 的正式版式入口；如需学校模板式排版或文字代码块导出，应在 workspace config 中声明，而不是手工改 DOCX

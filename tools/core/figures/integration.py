@@ -25,7 +25,7 @@ def resolved_entry_from_spec(
     output_dir = workspace_root / config.get("build", {}).get("diagram_dir", "docs/images")
     output_path = output_dir / spec.output_name
     ready = output_path.exists() and has_required_sidecars(spec, workspace_root)
-    if spec.renderer not in {"dbdia-er", "graphviz-dot", "plantuml"} and output_path.exists():
+    if spec.renderer not in {"dbdia-er", "graphviz-dot", "plantuml", "reference-source"} and output_path.exists():
         ready = True
     return resolved_entry_cls(
         figure_no=spec.figure_no,
@@ -65,17 +65,6 @@ def figure_spec_hash(
     config: dict[str, Any],
     manifest: dict[str, Any],
     workspace_root: Path,
-    *,
-    function_structure_renderer_version: str,
-    dbdia_er_renderer_version: str,
-    use_case_renderer_version: str,
-    architecture_renderer_version: str,
-    plantuml_renderer_version: str,
-    heading_l2_re,
-    heading_l3_re,
-    shorten_label,
-    preferred_dbdia_font_name,
-    extract_chapter5_modules,
 ) -> str:
     payload: dict[str, Any] = {
         "figure_no": spec.figure_no,
@@ -94,30 +83,17 @@ def figure_spec_hash(
             "layout_family": reference_record.layout_family,
             "primary_export": reference_record.primary_export,
         }
-    if spec.renderer == "pillow":
-        chapter5_path = workspace_root / config.get("build", {}).get("input_dir", "polished_v3") / "05-系统实现.md"
-        project_title = config.get("metadata", {}).get("title") or manifest.get("title", "系统功能结构图")
-        payload["renderer_version"] = function_structure_renderer_version
-        payload["project_title"] = project_title
-        payload["modules"] = extract_chapter5_modules(chapter5_path, heading_l2_re, heading_l3_re, shorten_label) if chapter5_path.exists() else []
-    elif spec.renderer == "dbdia-er":
-        payload["renderer_version"] = dbdia_er_renderer_version
-        payload["project_title"] = config.get("metadata", {}).get("title") or manifest.get("title", "系统图")
-        payload["font_name"] = preferred_dbdia_font_name()
+    if spec.renderer == "reference-source":
+        payload["renderer_version"] = "v1-reference-instantiated-source-mainline"
+        payload["reference_source_format"] = str(getattr(getattr(spec, "reference_record", None), "source_format", "") or "")
+        payload["reference_source_library"] = str(getattr(getattr(spec, "reference_record", None), "library_id", "") or "")
+        payload["reference_source_diagram_id"] = str(getattr(getattr(spec, "reference_record", None), "diagram_id", "") or "")
+        payload["reference_source_diagram_type"] = str(getattr(getattr(spec, "reference_record", None), "diagram_type", "") or "")
+        payload["reference_source_template_level"] = str(getattr(getattr(spec, "reference_record", None), "template_level", "") or "")
+        payload["reference_source_layout_family"] = str(getattr(getattr(spec, "reference_record", None), "layout_family", "") or "")
         payload["code"] = spec.code
         payload["render_options"] = spec.render_options
-    elif spec.renderer == "use_case":
-        payload["renderer_version"] = use_case_renderer_version
-        payload["use_case_payload"] = json.loads(spec.code) if spec.code else {}
-    elif spec.renderer == "pillow-architecture":
-        payload["renderer_version"] = architecture_renderer_version
-        payload["architecture_payload"] = json.loads(spec.code) if spec.code else {}
-    elif spec.renderer == "plantuml":
-        payload["renderer_version"] = plantuml_renderer_version
-        payload["plantuml_code"] = spec.code
-    elif spec.renderer == "graphviz-dot":
-        payload["renderer_version"] = "v1-local-graphviz-dot-flowchart"
-        payload["dot_code"] = spec.code
+        payload["source_paths"] = [str(path.resolve()) for path in getattr(spec, "source_paths", ()) if path.exists()]
     elif spec.renderer == "static-image":
         source_path = spec.source_paths[0] if spec.source_paths else None
         payload["renderer_version"] = "v1-static-image-source-driven"
@@ -132,7 +108,7 @@ def figure_spec_hash(
 def can_adopt_existing_output(spec, output_path: Path) -> bool:
     if not output_path.exists():
         return False
-    if spec.renderer in {"pillow", "use_case", "pillow-architecture", "dbdia-er", "graphviz-dot", "plantuml"}:
+    if spec.renderer in {"reference-source"}:
         return False
     if not spec.source_paths:
         return True

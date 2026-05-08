@@ -28,7 +28,8 @@ def mermaid_deprecation_warning_entries(
                         "path": str(path),
                         "message": (
                             f"Mermaid input is deprecated and no longer consumed by figure generation: {path}. "
-                            "Use built-in deterministic figures or explicit static-image / plantuml / er_figure_specs instead."
+                            "Use prepare-ai-figures for drawio-family mainline figures, or explicit static-image / "
+                            "plantuml / er_figure_specs where appropriate."
                         ),
                     }
                 )

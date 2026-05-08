@@ -276,6 +276,8 @@ def run_ai_figure_guide_override_checks(
 
     fixture_ai_config = read_json(config_path)
     fixture_ai_config["ai_figure_specs"]["5.1"]["reference_guides"] = [manual_guide_name]
+    figure_map_before_ai_prepare = fixture_ai_config.get("figure_map") or {}
+    figure5_before_ai_prepare = dict(figure_map_before_ai_prepare.get("5.1") or {})
     write_json(config_path, fixture_ai_config)
 
     ai_prepare_cmd = [
@@ -329,11 +331,16 @@ def run_ai_figure_guide_override_checks(
     post_ai_prepare_figure_cfg = (post_ai_prepare_config.get("figure_map") or {}).get("5.1", {})
     assertion = {
         "label": "fixture_ai_prepare_does_not_write_figure_map",
-        "ok": str(post_ai_prepare_figure_cfg.get("renderer") or "") != "ai-image",
-        "actual": str(post_ai_prepare_figure_cfg.get("renderer") or ""),
+        "ok": post_ai_prepare_figure_cfg == figure5_before_ai_prepare,
+        "actual": post_ai_prepare_figure_cfg,
     }
     stage["assertions"].append(assertion)
     require_fn(assertion["ok"], "prepare-ai-figures should not be the final figure_map writer")
+
+    current_ai_config = read_json(config_path)
+    ai_output_rel, ai_output_path = ai_figure_output_paths_fn(current_ai_config, fixture_workspace, "5.1")
+    if ai_output_path.exists():
+        ai_output_path.unlink()
 
     ai_preflight_cmd = [python_executable, str(cli_path), "release-preflight", "--config", str(config_path)]
     ai_preflight_result, ai_preflight_stdout, _ = run_command_fn(
@@ -359,8 +366,6 @@ def run_ai_figure_guide_override_checks(
         stage["assertions"].append(assertion)
         require_fn(assertion["ok"], "fixture AI override blocking regression did not trigger as expected")
 
-    current_ai_config = read_json(config_path)
-    ai_output_rel, ai_output_path = ai_figure_output_paths_fn(current_ai_config, fixture_workspace, "5.1")
     ai_output_path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (640, 360), (255, 255, 255)).save(ai_output_path)
 

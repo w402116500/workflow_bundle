@@ -134,9 +134,9 @@ def run_figure_runtime_prepare_checks(
             )
 
         runnable_fixture_config = read_json(config_path)
-        if "dbdia-er" in blocked_renderers:
+        if "reference-source" in blocked_renderers:
             runnable_fixture_config["er_figure_specs"]["4.2"]["enabled"] = False
-        if "plantuml" in blocked_renderers:
+        if "reference-source" in blocked_renderers:
             runnable_fixture_config["plantuml_figure_specs"]["3.2"]["enabled"] = False
         write_json(config_path, runnable_fixture_config)
 
@@ -166,30 +166,32 @@ def run_figure_runtime_prepare_checks(
     generated_src_dir = fixture_workspace / "docs" / "images" / "generated_src"
     generated_dir = fixture_workspace / "docs" / "images"
     static_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.1", {})
+    static_spec = ((refreshed_fixture_config.get("static_figure_specs") or {}).get("4.1") or {})
+    expected_static_renderer = "ai-image" if bool(static_spec.get("override_builtin")) else "static-image"
     static_output_path = fixture_workspace / str(static_cfg.get("path") or "")
     record_assertion_fn(
         stage,
         "fixture_static_renderer",
-        str(static_cfg.get("renderer") or "") == "static-image",
+        str(static_cfg.get("renderer") or "") == expected_static_renderer,
         str(static_cfg.get("renderer") or ""),
-        "fixture static figure spec did not resolve with static-image renderer",
+        f"fixture static figure spec did not resolve with {expected_static_renderer} renderer",
     )
     record_assertion_fn(
         stage,
         "fixture_static_output_exists",
         static_output_path.exists(),
         str(static_output_path),
-        "fixture static figure spec did not resolve with static-image renderer",
+        f"fixture static figure spec did not resolve with {expected_static_renderer} renderer",
     )
 
-    if "dbdia-er" not in blocked_renderers:
+    if "reference-source" not in blocked_renderers:
         figure_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.2", {})
         record_assertion_fn(
             stage,
             "fixture_generic_er_renderer",
-            str(figure_cfg.get("renderer") or "") == "dbdia-er",
+            str(figure_cfg.get("renderer") or "") == "reference-source",
             str(figure_cfg.get("renderer") or ""),
-            "fixture generic er spec did not render with dbdia-er",
+            "fixture generic er renderer did not match the unified reference-source path",
         )
 
         generated_er_path = fixture_workspace / str(figure_cfg.get("path") or "")
@@ -226,18 +228,18 @@ def run_figure_runtime_prepare_checks(
             "fixture_generic_er_rerender_status",
             "4.2 [rendered]" in rerender_er_stdout,
             rerender_er_stdout,
-            "fixture dbdia-er stale output regression did not force rerender as expected",
+            "fixture er stale output regression did not force rerender as expected",
         )
         record_assertion_fn(
             stage,
             "fixture_generic_er_rerender_not_placeholder",
             rerendered_size != stale_placeholder_size,
             rerendered_size,
-            "fixture dbdia-er stale output regression did not force rerender as expected",
+            "fixture er stale output regression did not force rerender as expected",
         )
 
         stem = Path(default_er_output_name_fn("4.2")).stem
-        for filename in (f"{stem}.dbdia", f"{stem}.dot", f"{stem}.svg"):
+        for filename in (f"{stem}.reference-instantiated.dbdia", f"{stem}.dot", f"{stem}.svg"):
             path = generated_src_dir / filename
             record_path_exists_assertion_fn(
                 stage,
@@ -270,14 +272,14 @@ def run_figure_runtime_prepare_checks(
         )
 
     refreshed_fixture_config = read_json(config_path)
-    if "plantuml" not in blocked_renderers:
+    if "reference-source" not in blocked_renderers:
         plantuml_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("3.2", {})
         record_assertion_fn(
             stage,
             "fixture_plantuml_renderer",
-            str(plantuml_cfg.get("renderer") or "") == "plantuml",
+            str(plantuml_cfg.get("renderer") or "") == "reference-source",
             str(plantuml_cfg.get("renderer") or ""),
-            "fixture plantuml figure did not render with plantuml renderer",
+            "fixture plantuml figure did not render with reference-source renderer",
         )
 
         generated_plantuml_path = fixture_workspace / str(plantuml_cfg.get("path") or "")
@@ -291,7 +293,7 @@ def run_figure_runtime_prepare_checks(
         plantuml_stem = Path(
             str((fixture_config.get("plantuml_figure_specs") or {}).get("3.2", {}).get("output_name") or default_plantuml_output_name_fn("3.2"))
         ).stem
-        for filename in (f"{plantuml_stem}.puml", f"{plantuml_stem}.svg"):
+        for filename in (f"{plantuml_stem}.reference-instantiated.puml", f"{plantuml_stem}.reference-instantiated.svg"):
             path = generated_src_dir / filename
             record_path_exists_assertion_fn(
                 stage,

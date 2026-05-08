@@ -26,9 +26,261 @@
 - Notes:
   - 这次 sweep 只覆盖 current-facing 文档，不重写 `docs/releases/` 等历史快照资产。
   - close-out 结果是：当前运行口径、figure mainline、AI side-lane policy、review-state runtime、ordinary-system coverage/applicability 文档已经对齐。
-- Validation:
+  - Validation:
   - `rg` targeted sweep over current-facing docs
   - `git diff --check`
+
+## 2026-05-08 (deterministic figure mainline old-renderer retirement)
+
+- Purpose: 不再只把 `reference_library / template_input / instantiated_source` 当 sidecar 或合同层，而是把默认 builtin 生图主链真正切成“实例化真源 -> 正式 PNG”，彻底退出旧的 direct business renderer 默认路径。
+- Changes:
+  - `tools/core/figures/template_inputs.py`
+    - 新增 `use_case` 的 `template_input` 构造
+  - `tools/core/figures/template_instantiation.py`
+    - 新增 `use_case -> .drawio` 的实例化能力
+  - `tools/core/figures/renderers.py`
+    - 新增统一 `render_reference_source_png(...)`
+    - 新增：
+      - `render_drawio_source_png(...)`
+      - `render_dbdia_source_png(...)`
+      - `render_plantuml_source_png(...)`
+    - 新增轻量 `drawio -> svg -> png` 本地渲染路径
+    - `reference-source` sidecar 要求现在显式包含 instantiated source 本体
+  - `tools/core/figures/integration.py`
+    - 新增 `reference-source` 的 hash/runtime 语义
+  - `tools/core/figures/orchestrator.py`
+    - builtin `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 4.6 / 5.1` 默认 renderer 改成 `reference-source`
+    - `prepare-figures` 执行顺序改成：
+      - 先生成 `reference_template_input`
+      - 再生成 `reference_instantiated_source`
+      - 再从 instantiated source 渲染最终 `png`
+    - `use_case` 不再默认停留在 direct `use_case` PNG path；现在也进入 source-driven candidate mainline
+  - `tools/core/selftest.py`
+    - `3.1` 也纳入 reference-library/reference-source 合同断言
+- Notes:
+  - 这一步的目标不是删除所有旧 helper，而是让它们退出“默认正式主链”。
+  - 真正的默认 deterministic mainline 现在应理解为：
+    - `drawio` instantiated source -> `png`
+    - `dbdia-er` instantiated source -> `png`
+    - `PlantUML` instantiated source -> `png`
+  - 旧的 `pillow / pillow-architecture / graphviz-dot / direct use_case` 不再应被视为正式 builtin 主链。
+- Close-out:
+  - `4.2` 也已切入 `reference-source`，不再保留旧 builtin `dbdia-er` renderer 标签作为默认主链执行标记
+  - drawio instantiated-source 的默认执行路径已改成直接本地 rasterization，不再依赖旧的 `svg -> cairosvg` fallback 行为
+  - 显式 `er_figure_specs` / `plantuml_figure_specs` 也已统一并入 `reference-source` 执行主链，不再保留 direct `dbdia-er` / direct `plantuml` 生图分支
+  - active deterministic execution surface 现在只保留：
+    - `reference-source`
+    - `static-image`
+  - 两个真实 GitHub 普通系统项目 (`dormitory`, `library`) 已在切换后重新通过：
+    - `prepare-figures`
+    - `release-preflight`
+    - `release-build`
+    - `release-verify`
+  - full repo regression after the physical cleanup is green:
+    - `python3 tools/cli.py selftest --out-root /tmp/workflow_bundle_selftest_reference_source_physical_cleanup3`
+
+## 2026-05-08 (drawio active-template dynamic sizing slice)
+
+- Purpose: 收掉“默认 `drawio` 主链虽然已经切到 reference-template/native-export，但内部尺寸和槽位仍然锁死”的问题，避免模块数、服务数或层级数一旦超过参考样例就被截断或比例明显失衡。
+- Changes:
+  - `tools/core/figures/template_inputs.py`
+    - `system_architecture` 不再预先截断：
+      - `user_layer_items`
+      - `frontend_layer_items`
+      - `backend_layer_items`
+      - `data_support_layer_items`
+    - `function_structure` 左右模块组保持完整 repeatable-block 输入
+  - `tools/core/figures/template_instantiation.py`
+    - 新增 active-template 动态布局辅助：
+      - `_stack_box_height(...)`
+      - `_function_structure_layout(...)`
+      - `_system_architecture_layout(...)`
+    - `reference template` 应用路径不再只改文字：
+      - `function_structure`
+      - `system_architecture`
+      现在会同步调整：
+      - `mxGraphModel.pageWidth/pageHeight`
+      - 组中心 / 模块中心 / 图层分布区
+      - 总线跨度 / 分支线终点
+    - 当 repeatable block 数量超过参考模板原始槽位时：
+      - 直接克隆额外 `mxCell`
+      - 追加对应连线单元
+      - 不再默默截断
+  - `tools/core/selftest.py`
+    - 修正 figure contract 断言缩进，使 `4.6/5.1` 等图件断言真正按每个图号生效
+    - 补充：
+      - `4.6` 中文字体栈保护
+      - `5.1` 旧隐藏槽位标签清空保护
+      - `4.1/5.1` template-input repeatable-block 容量不丢失保护
+- Notes:
+  - 这一步修的是 active reference-template mainline，不是 fallback 生成器。
+  - 当前已经能确认：
+    - 超量 `function_structure` 会扩展到 `a9/a10/u8/u9`
+    - 超量 `system_architecture` 会扩展到 `role_dyn_* / front_dyn_* / svc_dyn_* / data_dyn_*`
+  - 因此剩余问题已从“硬截断/硬锁死”收缩为“内容密度和文案长度带来的视觉比例优化”。
+
+## 2026-05-08 (drawio retirement and AI figure mainline cutover)
+
+- Purpose: 响应真实项目验收中对 drawio 家族稳定性与视觉一致性的否决，正式退出 drawio 家族的默认确定性生图主链，改为用提示词 + 参考图驱动的 AI 主链，并把这一决策收口到 runtime、workspace 文档和 planning/log。
+- Changes:
+  - `tools/core/figures/orchestrator.py`
+    - 新增 `AI_REQUIRED_FIGURE_NUMBERS`：
+      - `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+    - `prepare-figures` 现在会在正式登记 `figure_map` 前强制检查上述图号是否已通过：
+      - `ai_figure_specs`
+      - `prepare-ai-figures`
+      准备完成
+    - 缺失时不再静默回退 drawio/native-export/reference-source，而是直接阻断并给出缺失图号与原因
+    - builtin `drawio` 规格不再作为默认 `FigureSpec` 主链参与这六张图的 PNG 生成
+  - `tools/core/figures/ai_image_generation.py`
+    - 新增 drawio 家族 AI 主链默认 spec：
+      - `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+    - 这些默认 spec 现在自动补齐：
+      - `enabled=true`
+      - `override_builtin=true`
+      - 默认 `intent`
+      - 默认 `diagram_type`
+      - 默认 `style_notes`
+      - 默认 `reference_images`
+    - 默认参考图直接指向 bundle 内的：
+      - `毕设参考图/images/image_3.png`
+      - `image_4.png`
+      - `image_8.png`
+      - `image_9.png`
+    - 结果是：新 workspace 即使没有手写这六个 `ai_figure_specs`，只要 `image_generation.enabled=true`，也能按正式 AI 主链解析默认提示词与参考图
+  - workflow docs / planning / findings / progress
+    - 当前正式口径改为：
+      - AI mainline：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+      - deterministic `dbdia-er`：`4.2`
+      - deterministic `PlantUML`：`4.6`
+    - AI 不再描述为 drawio 家族的“可选旁路”
+- Notes:
+  - 这次 cutover 的目标不是彻底删除 repo 内所有 drawio 参考资产或历史 helper，而是让 drawio 家族退出“默认正式发布链”。
+  - 参考库、guide、prompt 和 reference image 仍然保留，因为它们现在转而服务 AI 主链的提示词约束和视觉冻结输入。
+  - `4.2` 与 `4.6` 仍保留确定性链，原因是：
+    - E-R 图当前更适合 DSL 约束
+    - 时序图当前更适合 `PlantUML` 约束
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/orchestrator.py tools/core/figures/ai_image_generation.py`
+  - `python3 tools/cli.py prepare-figures --config <workspace.json>`
+    - 现在会在缺失 AI 主链图时明确失败，并提示先执行 `prepare-ai-figures`
+  - `python3 tools/cli.py selftest`
+    - summary: `/tmp/workflow_bundle_selftest_vtjtguse/selftest_summary.json`
+    - `fixture_status=0`
+    - `ordinary_system_coverage_status=0`
+- Selftest sync:
+  - ordinary-system fixture selftests seed offline AI placeholders before `prepare-figures` and then assert drawio-family figures resolve as `renderer=ai-image`
+  - retained deterministic assertions for `4.2 / 4.6` run after `prepare-figures`, when `figure_map` is available
+  - bundle fixture static-spec checks now expect `ai-image` when the spec is override-backed by the AI mainline
+  - `prepare-ai-figures` is still checked as a non-final `figure_map` writer by comparing before/after state rather than assuming the figure has no existing AI entry
+
+## 2026-05-08 (drawio executable chain cleanup after AI mainline cutover)
+
+- Purpose: 在 drawio 家族已经正式切到 AI mainline 后，继续清掉仍可能让执行者误以为可以走 drawio native-export 的运行时残留与当前文档说明。
+- Changes:
+  - `tools/core/figures/renderers.py`
+    - 删除 `drawio-desktop` 下载、自举、`.deb` 预置、native SVG/PNG export helper
+    - 删除旧本地 drawio cells rasterization helper
+    - `.drawio` `reference-source` 渲染现在直接报策略错误，要求改走：
+      - `ai_figure_specs + prepare-ai-figures`
+      - 或显式 `static_figure_specs`
+  - `tools/core/figures/integration.py`
+    - 删除 drawio runtime blocker wrapper
+  - `tools/core/figures/orchestrator.py`
+    - 不再注册 drawio runtime blocker
+    - 遇到显式 `.drawio` `reference-source` 时只提示该执行链已退役
+  - `.gitignore`
+    - 新增 `vendor/drawio_desktop/`
+  - current-facing docs
+    - 移除 `WORKFLOW_DRAWIO_DESKTOP_DEB` / `vendor/drawio_desktop/runtime` bootstrap 指令
+    - 图件回归说明改为保护 AI mainline、`dbdia-er` 和 `PlantUML`
+- Notes:
+  - `docs/drawio_workflow_reference/` 保留，因为它现在是 AI prompt / reference image / reference guide 输入，不再是本地 renderer runtime。
+- Validation:
+  - `python3 -m py_compile tools/core/figures/template_instantiation.py tools/core/figures/renderers.py tools/core/figures/integration.py tools/core/figures/orchestrator.py tools/core/runtime/workspace_checks_orchestrator.py`
+  - `python3 tools/cli.py selftest --summary`
+  - `python3 tools/cli.py selftest`
+    - summary: `/tmp/workflow_bundle_selftest_m1whk1pn/selftest_summary.json`
+    - status: `0`
+    - ordinary-system validated fixture count: `7`
+  - `git diff --check`
+  - missing-AI release-preflight regression now deletes the prepared AI PNG first, then verifies the blocker and the recovery path
+
+## 2026-05-08 (function-structure branch geometry alignment)
+
+- Purpose: 继续收掉 `5.1` 功能结构图里“线段看着不对”的问题，特别是左右横向分支总线过短、标题主连线与主总线不够同心的问题。
+- Root cause:
+  - active `function_structure` 布局虽然已经支持动态容量，但在可见模块数低于原模板容量时，仍直接按可见中心点收缩左右分支总线
+  - 这样会让：
+    - `e_admin_branch`
+    - `e_user_branch`
+    明显短于参考模板家族
+  - 同时标题到总线的连接线虽然逻辑正确，但视觉中心感会偏弱
+- Changes:
+  - `tools/core/figures/template_instantiation.py`
+    - `function_structure` 布局新增模板容量基准：
+      - 左侧 `8`
+      - 右侧 `7`
+    - 左右分支跨度不再只随当前可见模块数内缩，而是保留 reference family 的基础分支宽度
+    - 标题框位置改为围绕实际 branch center 定位
+    - 重新显式设置：
+      - `e_title_vertical`
+      - `e_title_to_branch`
+      - `e_title_branch`
+      让标题主连线与总线保持同一中心
+  - `tools/core/selftest.py`
+    - 新增 `5.1` 几何断言：
+      - 标题垂线与 title-to-branch 竖线必须同 X
+      - `e_title_branch / e_admin_branch / e_user_branch` 必须保持正常左右跨度顺序
+- Validation:
+  - 强制删除 `5.1` 的 `figure_map` 缓存并重跑：
+    - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+  - 新实例化几何已更新为：
+    - `e_admin_branch: 132 -> 762`
+    - `e_user_branch: 1012 -> 1552`
+    - `e_title_to_branch.x == e_title_vertical.x == 864`
+
+## 2026-05-08 (qwen-image-2.0 AI side-lane probe with reference PNG)
+
+- Purpose: 在用户明确判断 deterministic 生图链“太差也不稳定”之后，先恢复 AI 生图旁路的可用性，并用 `qwen-image-2.0` 做一次“提示词 + 参考图”的真实技术图测试。
+- Changes:
+  - `tools/core/figures/ai_image_generation.py`
+    - OpenAI-image-compatible provider 现在支持两条路径：
+      - `/v1/images/generations`：仅 prompt
+      - `/v1/images/edits`：prompt + `reference_images`
+    - 移除“`reference_images` 只能配 Gemini provider”的硬限制
+    - 新增 multipart `image[]` 提交逻辑，用于把冻结参考图送入 OpenAI-image-compatible 编辑接口
+- Probe setup:
+  - real workspace:
+    - `/tmp/workflow_bundle_acceptance_supermarket_workspace`
+  - provider:
+    - `zetatechs-openai-image`
+  - model:
+    - `qwen-image-2.0`
+  - figure:
+    - `5.1`
+  - input mode:
+    - prompt override
+    - frozen reference PNG:
+      - `docs/images/reference_guides_src/function_structure/campus_market_function_structure_exported.png`
+- Validation:
+  - command:
+    - `python3 tools/cli.py prepare-ai-figures --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json --fig 5.1 --force`
+  - result:
+    - `docs/images/generated_ai/fig5-1-ai.png`
+    - `docs/images/generated_ai/prompt_manifest.json`
+    - `word_output/ai_figure_prepare_summary.json`
+  - model/provider path:
+    - `qwen-image-2.0`
+    - `zetatechs-openai-image`
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/template_inputs.py tools/core/figures/template_instantiation.py tools/core/selftest.py`
+  - oversubscription probe on instantiated reference drawio:
+    - `function_structure` expands beyond original `8 + 7` module slots
+    - `system_architecture` expands beyond original layer item counts
+  - real workspace rerender:
+    - `python3 tools/cli.py prepare-figures --config <supermarket workspace>`
+    - `python3 tools/cli.py release-verify --config <supermarket workspace>`
 
 ## 2026-05-07 (selective historical strategy-doc cleanup)
 
@@ -139,6 +391,116 @@
   - 后续真实项目接入时，不应只看 fixture 数量，而应先看它属于 direct-fit 还是 near-boundary family。
 - Validation:
   - `git diff --check`
+
+## 2026-05-08 (second real GitHub ordinary-system acceptance and ordinary-system drift fixes)
+
+- Purpose: 在第一个宿舍管理真实项目 acceptance 已经通过的基础上，再用第二个不同项目族的真实 GitHub 普通系统项目复验 generalized mainline，确认不是单项目偶然通过，并收掉第二次 acceptance 暴露出的普通系统漂移问题。
+- Real project:
+  - source repo: `xiejiahao-715/LibraryManagementSystem`
+  - family: `library-management`
+  - workspace: `/tmp/workflow_bundle_acceptance_library_workspace`
+- Acceptance chain passed:
+  - `intake`
+  - `extract-code`
+  - `extract`
+  - `scaffold`
+  - `literature --skip-research-sidecar`
+  - `prepare-outline`
+  - `prepare-writing`
+  - one chapter lifecycle:
+    - `start-chapter`
+    - `finalize-chapter --status drafted`
+    - `finalize-chapter --status polished`
+    - `finalize-chapter --status reviewed`
+  - `prepare-figures`
+  - `release-preflight`
+  - `release-build`
+  - `release-verify`
+- Changes:
+  - tightened ordinary-system vs traceability domain heuristics:
+    - `tools/core/extraction/assets.py`
+    - `tools/core/extraction/code_evidence.py`
+    - `tools/core/authoring/chapter_profile.py`
+
+## 2026-05-08 (ordinary-system flowchart template differentiation)
+
+- Purpose: 在 `drawio` 原生导出链已经切正之后，继续收口普通系统 `4.3 / 4.4 / 4.5` 三张流程图“看起来还是同一张图换文字”的问题，让 Chapter 4 三张流程图在 reference template 家族内形成不同语义骨架。
+- Changes:
+  - `tools/core/figures/template_inputs.py`
+    - `flowchart` 的 `template_input` 现在输出：
+      - `variant`
+      - `slot_labels`
+    - `variant` 明确区分：
+      - `core`
+      - `access`
+      - `feedback`
+    - `slot_labels` 允许按图号语义收不同槽位，而不是强制套一个 generic order-flow payload。
+  - `tools/core/figures/template_instantiation.py`
+    - `_apply_flowchart_template(...)` 现在真正读取 `variant / slot_labels`
+    - `4.3`：
+      - 保留 reference 的双判断 core-flow 结构
+    - `4.4`：
+      - 调整成“权限门禁 + 处理结果”双判断流
+      - 第一判断的否分支直接进入失败/越权分支
+    - `4.5`：
+      - 调整成“查询/反馈”单判断流
+      - 隐藏 reference 模板里的第一菱形与其分支边
+    - `_hide_cell(...)` 现在会同步清空 `value`
+      - 避免 native drawio export 仍漏出被隐藏模板节点的旧文字
+- Notes:
+  - 这一步不是再修 native export，而是修 reference template 的语义落槽策略。
+  - 现在 `4.4` 和 `4.5` 的主要残差已经变成“真实项目业务语义与校园二手交易订单流程不相同”，而不是“模板仍在漏用旧槽位/旧文字”。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/template_inputs.py tools/core/figures/template_instantiation.py`
+  - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+  - refreshed comparison assets under:
+    - `/tmp/workflow_bundle_acceptance_supermarket_workspace/docs/images/reference_comparison/`
+
+## 2026-05-08 (ordinary-system use-case complex-template promotion)
+
+- Purpose: 不再让普通系统 `3.1` 默认停留在 `use_case_user_basic` 的单 actor 五椭圆薄模板，而是按真实角色语义切到更接近 reference 资产库的复杂候选模板。
+- Changes:
+  - `tools/core/figures/orchestrator.py`
+    - `3.1` 的默认 use-case reference 选型现在按 actor 语义切换：
+      - 管理员场景优先 `use_case_admin_complex`
+      - 非管理员场景优先 `use_case_user_complex`
+  - `tools/core/figures/template_inputs.py`
+    - `_build_use_case_input(...)` 不再丢掉复杂 payload 的辅助用例和关系
+    - 新增普通系统辅助用例补全逻辑，能够产出：
+      - auxiliary use cases
+      - `include/extend` relation descriptors
+  - `tools/core/figures/template_instantiation.py`
+    - 复杂用例模板现在真正把：
+      - 主用例椭圆
+      - 辅助用例椭圆
+      - dashed relation edges
+      映射到 reference template 的真实节点/边 id
+- Notes:
+  - 这一步修的是 candidate use-case template underfitting，不是 drawio native export。
+  - 当前 `3.1` 的 remaining difference 已主要变成“项目业务内容不同”，而不是“模板仍停留在 basic 五椭圆布局”。
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/figures/template_inputs.py tools/core/figures/template_instantiation.py tools/core/figures/orchestrator.py`
+  - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+  - refreshed comparison asset:
+    - `/tmp/workflow_bundle_acceptance_supermarket_workspace/docs/images/reference_comparison/3.1-complex-admin-reference-vs-generated.png`
+  - added safe scaffold stub refresh behavior:
+    - if a chapter file is still an untouched scaffold-generated stub and its queue status is still `pending` or `prepared`, rerunning `scaffold` may regenerate it from the current contract
+    - landed in:
+      - `tools/core/scaffold.py`
+      - `tools/cli.py` (`refreshed_chapters` output)
+      - `tools/core/selftest.py` (refreshable-stub regression hook)
+- Notes:
+  - This second acceptance proved the generalized ordinary-system mainline is no longer only “fixture-safe” or “single-project safe”.
+  - The external literature sidecar is still the main practical caveat; the deterministic acceptance path remains `literature --skip-research-sidecar`.
+- Validation:
+  - `env PYTHONPATH=tools python3 -m py_compile tools/core/extraction/assets.py tools/core/extraction/code_evidence.py tools/core/authoring/chapter_profile.py tools/core/scaffold.py tools/core/selftest.py tools/cli.py`
+  - `python3 tools/cli.py selftest --summary`
+  - real-project acceptance workspace:
+    - `/tmp/workflow_bundle_acceptance_library_workspace`
+  - final acceptance artifacts:
+    - `/tmp/workflow_bundle_acceptance_library_workspace/word_output/spring-boot-vue.docx`
+    - `/tmp/workflow_bundle_acceptance_library_workspace/word_output/release_summary.json`
+    - `/tmp/workflow_bundle_acceptance_library_workspace/word_output/release_runs/release_summary_20260508T100520_0800.json`
 
 ## 2026-05-07 (generalization batch 5 explicit review-state runtime slice)
 
@@ -4180,3 +4542,142 @@
     - `fixture_status=0`
   - `bash workflow/scripts/check_bundle_sync.sh`
   - `git diff --check`
+
+
+## 2026-05-08 (reference-source visual fidelity normalization on third real acceptance)
+
+- Purpose: 在默认 deterministic mainline 已切到 `reference-source` 之后，继续验证它的视觉保真度，而不是只验证 `prepare-figures -> release-verify` 是否通过。
+- Trigger:
+  - 第三个真实 GitHub 普通系统项目（supermarket-billing）虽然已经端到端通过，但用户指出生成图和参考图差异仍然过大。
+- Changes:
+  - `tools/core/figures/template_instantiation.py`
+    - 继续沿用真实参考 `.drawio` 模板骨架实例化，避免回退到简化代码骨架
+  - `tools/core/figures/renderers.py`
+    - drawio edge label 落点从“点位索引中点”改成“最长边段中点”
+    - 菱形节点锚点改成真正落在菱形边界上
+    - 箭头尺寸进一步收紧，减少本地渲染器的夸张箭头感
+    - 所有 `reference-source` PNG 现在在本地生成后都会：
+      - 裁掉白边
+      - 若 reference library 中存在原生参考 PNG，则再对齐到参考 PNG 的实际画布尺寸
+  - `tools/core/figures/orchestrator.py`
+    - `render_reference_source_png(...)` 现在传入 `reference_record`，供渲染层读取参考 PNG 尺寸
+- Notes:
+  - 这一步没有把 drawio 本地渲染器伪装成“已经与 drawio 原生导出完全等价”。
+  - 它解决的是当前最显著的视觉偏差：
+    - 画布比例不对
+    - 白边过大
+    - 标签/箭头落点粗糙
+  - 结果是第三个真实项目上：
+    - `3.1 / 4.1 / 4.3 / 5.1` 的输出尺寸已与参考 PNG 对齐
+    - 整体风格和版式显著更接近 archived reference diagrams
+    - 但 flowchart 的本地 edge routing 仍未达到 drawio native export 的逐像素等价
+- Validation:
+  - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py selftest --summary`
+  - generated vs reference PNG dimension checks on:
+    - `3.1`
+    - `4.1`
+    - `4.3`
+    - `5.1`
+
+## 2026-05-08 (drawio native export cutover on deterministic mainline)
+
+- Purpose: 不再让 `drawio` 类 deterministic 图停留在“reference template + 本地 Python 模拟渲染”的中间态，而是切到真正和参考库契约一致的原生导出链。
+- Trigger:
+  - 用户明确指出当前生成图虽然已经参考了 `docs/drawio_workflow_reference/`，但视觉上和参考图差距仍然过大。
+  - 根因确认后发现：`drawio` 图仍在走本地模拟渲染，而不是 `jgraph/drawio` 原生导出。
+- Changes:
+  - `tools/core/figures/renderers.py`
+    - 新增 `drawio-desktop` vendored runtime bootstrap
+    - 新增 `drawio` native runtime issue detection
+    - `render_drawio_source_png(...)` 改成：
+      - `.reference-instantiated.drawio`
+      - `drawio-desktop --export --format svg`
+      - `drawio-desktop --export --format png`
+      - 最终 `png`
+    - drawio 导出后仍保留画布对齐到 reference PNG 尺寸的收口逻辑
+  - `tools/core/figures/orchestrator.py`
+    - drawio `reference-source` 路径新增 vendored runtime 根目录
+    - `figure_runtime_blocking_entries(...)` 现在会对 `drawio` 给出正式 runtime blockers
+  - `tools/core/figures/integration.py`
+    - 新增 `drawio_runtime_issue_messages_wrapped(...)`
+  - `workflow/README.md`
+    - 正式写明 `drawio` deterministic 图默认走 vendored `drawio-desktop` 原生导出
+  - `workflow/references/command-map.md`
+    - 补充 `drawio-desktop` vendored runtime 说明
+  - `workflow/09-testing-and-regression.md`
+    - 把 `vendor/drawio_desktop/runtime/` 纳入 figure runtime clean-run 回归清单
+- Notes:
+  - 这一步并没有改动 `dbdia-er` 与 `PlantUML` 的正式确定性链。
+  - 当前 `drawio` runtime 允许三种来源：
+    - `WORKFLOW_DRAWIO_DESKTOP_BIN`
+    - 系统现成 `drawio` / `drawio-desktop`
+    - 从官方 `.deb` 资产自举到 `vendor/drawio_desktop/`
+  - 在当前代理条件下，repo-local `.deb` 自举速度偏慢；但这已经属于 runtime 获取问题，不是出图链 correctness 问题。
+- Validation:
+  - Native CLI probe:
+    - `/tmp/drawio_native_probe/pkg/opt/drawio/drawio --help`
+    - `.drawio -> png` 直接导出成功
+  - Real acceptance workspace:
+    - `/tmp/workflow_bundle_acceptance_supermarket_workspace`
+      - 强制重绘 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+      - `prepare-figures` 通过
+      - `release-verify` 通过
+    - `/tmp/workflow_bundle_acceptance_library_workspace`
+      - `prepare-figures` 通过
+      - `release-verify` 通过
+  - 关键 drawio 图最终尺寸已保持与 reference library 一致，例如：
+
+## 2026-05-08 (drawio vendored bootstrap local-deb close-out)
+
+- Purpose: 在默认 drawio deterministic 主链已经切到 `drawio-desktop` 原生导出之后，继续把 repo-local vendored bootstrap 也真正收口，避免 GitHub release 资产在代理/TLS 条件下不稳定时又退回旧渲染链。
+- Changes:
+  - `tools/core/figures/renderers.py`
+    - 新增 `WORKFLOW_DRAWIO_DESKTOP_DEB`
+    - `ensure_drawio_desktop_runtime(...)` 现在支持优先从本地 `.deb` 预置恢复 `vendor/drawio_desktop/runtime/`
+    - `drawio_runtime_issue_messages(...)` 同步接受本地 `.deb` 预置作为正式 bootstrap 路径
+  - `workflow/references/command-map.md`
+    - 补充 `WORKFLOW_DRAWIO_DESKTOP_DEB` 说明
+  - `workflow/09-testing-and-regression.md`
+    - 补充本地 `.deb` 预置 bootstrap 回归步骤与断言
+- Notes:
+  - 当前代理下，直接访问 GitHub release 资产仍可能出现 TLS EOF。
+  - 新的正式运维路径是：
+    - 优先现成 `drawio`
+    - 或现成 vendored runtime
+    - 或 `WORKFLOW_DRAWIO_DESKTOP_DEB=/path/to/drawio-amd64-<version>.deb`
+    - 而不是退回旧的本地模拟渲染。
+- Validation:
+  - 清空 `vendor/drawio_desktop/runtime/`
+  - `WORKFLOW_DRAWIO_DESKTOP_BIN` unset
+  - `WORKFLOW_DRAWIO_DESKTOP_DEB=/tmp/drawio_native_probe/drawio-amd64-29.7.9.deb`
+  - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+    - 成功恢复 `vendor/drawio_desktop/runtime/opt/drawio/drawio`
+  - `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+    - 通过
+    - `fig3-1-use-case-diagram.png -> 647 x 610`
+    - `fig4-1-architecture.png -> 1322 x 802`
+    - `fig4-3-core-flow.png -> 942 x 524`
+    - `fig5-1-function-structure.png -> 1471 x 653`
+
+## 2026-05-08 (plantuml sequence png chinese font repair)
+
+- Purpose: 修复第三个真实 ordinary-system acceptance workspace 中 `4.6` 时序图 PNG 中文乱码，而不改动 `.puml` 生成策略或退回旧渲染链。
+- Root cause:
+  - `.reference-instantiated.puml` 正常
+  - `PlantUML` 导出的 `.svg` 也正常
+  - 乱码只出现在 `SVG -> PNG` 光栅化阶段
+  - CairoSVG 继承通用 `sans-serif` 后选择了非 CJK fallback，最终把中文渲成 tofu blocks
+- Changes:
+  - `tools/core/figures/renderers.py`
+    - 新增 `_preferred_plantuml_font_name()`
+    - 新增 `_patch_plantuml_svg_fonts(...)`
+    - `render_plantuml_source_png(...)` 在 `svg2png(...)` 之前先给 PlantUML emitted SVG 注入本机可用的 CJK 字体栈
+- Notes:
+  - 当前宿主优先命中 `WenQuanYi Zen Hei`
+  - 这一步没有修改 `PlantUML` 时序图 payload，也没有修改 figure contract
+- Validation:
+  - 强制删除并重绘 `/tmp/workflow_bundle_acceptance_supermarket_workspace/docs/images/generated/fig4-6-sequence-diagram.png`
+  - 修复后 PNG 中文恢复正常
+  - `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json` 通过

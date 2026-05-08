@@ -56,18 +56,17 @@
 
 1. 明确 AI 插图约束。
 
-- 先默认：正式论文技术图优先走本地确定性主链，而不是先假设 AI 是默认方案。
-  - `drawio`：功能结构图、系统架构图、流程图
-  - `dbdia-er`：E-R 图
-  - `PlantUML`：时序图
-- 只有场景示意图、业务流程概念图、论文插画类资源，或少数必须显式 override 的图号，才适合使用 `prepare-ai-figures`。
-- 若要替换 `prepare-figures` 的内置图号，必须在 `ai_figure_specs` 中为对应图号显式设置 `override_builtin=true`，并在发布前先运行一次 `prepare-ai-figures`。
+- 当前正式图件策略已经调整：
+  - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - `dbdia-er`：`4.2`
+  - `PlantUML`：`4.6`
+- 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，`prepare-ai-figures` 不再只是可选旁路，而是发布前必须先执行的前置步骤。
+- 这些图号必须在 `ai_figure_specs` 中显式设置 `enabled=true`、`override_builtin=true`，并在发布前先运行一次 `prepare-ai-figures`。
 - 当前 workflow 默认走 `zetatechs-gemini` provider；若执行环境需要回退到 OpenAI Image 兼容链，应显式把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`。
 - 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
 - 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；当前只有 `zetatechs-gemini` provider 会真正把参考图作为多模态输入发送。
 - AI 图本体只能保留图主体，不能在 PNG 内重复写图号、图题、章节名、页眉页脚、`Fig.` / `Figure` 或边缘装饰标签；题注由正文和 DOCX 排版层负责。
-- 若某张 AI 图因额度不足、质量不稳定或不适合论文风格而失败，不要硬撑整批命令；可把该图号的 `ai_figure_specs.<fig>.enabled` 改为 `false`，再执行 `prepare-figures`，让这一张图单独回退到确定性生成。
-- 总原则：AI 图是显式开启的旁路可选能力，不是正式论文技术图的默认主链。
+- `4.2` 与 `4.6` 仍优先走确定性链路，不在这次 AI 主链切换范围内。
 
 ## 3. 提示前你最好准备好的信息
 

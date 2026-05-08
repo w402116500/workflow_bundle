@@ -42,7 +42,7 @@
   - `core-flow-test-table`
   - `nonfunctional-test-table`
 - 图件默认主链：
-  - `drawio`：功能结构图、系统架构图、流程图
+  - AI mainline：用例图、系统架构图、流程图、功能结构图
   - `dbdia-er`：E-R 图
   - `PlantUML`：时序图
 

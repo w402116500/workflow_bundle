@@ -75,19 +75,22 @@
 
 - `prepare-ai-figures --dry-run` 可以正确读取 `image_generation` 与 `ai_figure_specs`，并生成 `ai_figure_prepare_summary.json`
 - `prepare-ai-figures` 不应直接改写 `figure_map`；准备好 AI PNG 后，必须再执行一次 `prepare-figures` 才能把最终条目登记到 `figure_map`
+- 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，若未先准备 AI PNG，则 `prepare-figures` 必须直接失败，不允许回退到旧 drawio 确定性链
 - 若某个内置图号在 `ai_figure_specs` 中声明了 `override_builtin=true`，但对应本地 PNG 尚未准备完成，`release-preflight` 必须直接失败，而不是静默回退到旧图
 - 当覆盖图已经准备完成时，后续 `prepare-figures` 必须保留 `figure_map` 中的 AI 条目，而不是重新覆盖为内置渲染结果
 - 抽查 AI PNG 时，图内不应出现图号、图题、章节标题、页眉页脚、`Fig.` / `Figure`、边缘竖排标签或其他非图主体装饰文字
-- 若某张图因为额度不足或质量不合格改回确定性生成，应验证该图号在 `figure_map` 中已切回 `renderer=graphviz-dot`、`dbdia-er`、`plantuml`、`pillow-architecture`、`use_case` 或其他非 `ai-image` 渲染器，同时其他 AI 图号保持不变
+- 若某张图因为额度不足或质量不合格需要退出 AI 主链，应先明确修改正式策略或关闭该图号的 AI 主链要求；当前 drawio 家族不应静默切回旧 `drawio` / `graphviz-dot` / `use_case` 确定性执行链
 
 ### 2.4 确定性图件与 E-R 回归
 
-当本轮改动涉及 `prepare-figures`、`figure_map.renderer`、`er_figure_specs` 或 vendored 图形运行时时执行。
+当本轮改动涉及 `prepare-figures`、`figure_map.renderer`、`ai_figure_specs`、`er_figure_specs` 或 vendored 图形运行时时执行。
 
 固定命令：
 
 - `rm -rf workflow_bundle/vendor/dbdia/build`
 - `rm -rf workflow_bundle/vendor/graphviz_wasm/node_modules`
+- `rm -rf workflow_bundle/vendor/plantuml`
+- `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json> --fig <3.1|4.1|4.3|4.4|4.5|5.1>`
 - `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
@@ -95,9 +98,13 @@
 固定断言：
 
 - `prepare-figures` 能在干净运行时自动恢复 `vendor/dbdia/build/` 与 `vendor/graphviz_wasm/node_modules/`
+- `prepare-figures` 不应恢复 `vendor/drawio_desktop/runtime/`，也不应调用 `drawio-desktop`
+- `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 缺少已准备 AI PNG 时，`prepare-figures` 必须明确失败并提示先执行 `prepare-ai-figures`
 - 若某个 vendored 图形运行时缺失，`check-workspace` / `release-preflight` 必须先给出明确的 runtime blocker，而不是让 `selftest` 以泛化的“prepare-figures failed”结束
-- 对显式声明为 `graphviz-dot` 或 `dbdia-er` 的图号，`figure_map.<fig>.renderer` 必须回写为对应渲染器
+- 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，`figure_map.<fig>.renderer` 必须回写为 `ai-image`
+- 对显式声明为 `dbdia-er` 或 `PlantUML` reference-source 的图号，`figure_map.<fig>.renderer` 必须回写为 `reference-source`
 - 对已启用的 `er_figure_specs.<fig>`，对应的 `docs/images/generated_src/<stem>.dbdia/.dot/.svg` 必须存在
+- 对已启用的 `plantuml_figure_specs.<fig>`，对应的 `docs/images/generated_src/<stem>.reference-instantiated.puml/.svg` 必须存在
 - 删除某个确定性图号的旧 `figure_map` 条目后，`check-workspace` 仍应能基于当前 spec 解析最终图路径，而不是误报 `no mapped figure asset is present`
 - 发布链不能把显式声明的确定性图件静默回退为其他旧输入链路或手绘 fallback 结果
 - 若本轮仅整理 E-R 正式链路，`selftest` 不应再因为未执行与本轮无关的旧样例准备步骤而失败

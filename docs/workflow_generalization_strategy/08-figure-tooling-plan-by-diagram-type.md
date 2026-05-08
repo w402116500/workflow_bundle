@@ -3,11 +3,11 @@
 > 状态说明
 >
 > 这份文档保留的是图工具选型与主链形成过程。
-> 当前已经落地的正式 deterministic mainline 是：
-> `drawio`（功能结构图/系统架构图/流程图）、
+> 截至 2026-05-08，当前已经落地的正式主链是：
+> AI mainline（`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`）、
 > `dbdia-er`（E-R 图）、
-> `PlantUML`（时序图），
-> 用例图仍是 candidate。
+> `PlantUML`（时序图）。
+> drawio 参考资产保留为 AI prompt / reference image / reference guide 输入，不再作为默认执行链。
 > 若需看当前正式接线路径，请优先读
 > `docs/workflow_generalization_strategy/11-figure-reference-library-integration.md`
 > 和 `workflow/README.md`。
@@ -341,14 +341,14 @@ E-R 图是当前最不应该继续犹豫的图类，因为它天然就应该：
    - `drawio_workflow_reference`
    - `dbdia_er_workflow_reference`
    - `plantuml_workflow_reference`
-4. **最后再讨论是否继续保留少量 AI 图**
+4. **最后把 drawio 家族转为受控 AI 主链**
 
 ## 14. 当前结论
 
 一句话总结：
 
 > 后续通用 workflow 的图件方案，不应该再围绕“一个工具包打天下”设计，  
-> 而应该按当前已经验证过的图类型分配主工具：  
-> `drawio` 负责功能结构图、系统架构图、流程图，`dbdia-er` 负责 E-R 图，`PlantUML` 负责时序图，证据图保留原始产物，AI 只做少量受控补充。
+> 而应该按当前已经验证过的图类型分配主链：
+> drawio 家族图由受控 AI mainline 生成，`dbdia-er` 负责 E-R 图，`PlantUML` 负责时序图，证据图保留原始产物。
 
-这比继续扩大 AI override 的范围，更符合论文工作流的稳定性要求。
+这比继续维护不稳定的 drawio 本地自动渲染链，更符合当前论文工作流的验收要求。

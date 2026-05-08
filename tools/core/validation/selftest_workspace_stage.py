@@ -135,13 +135,14 @@ def run_workspace_stage(
         generated_dir = ctx["workspace_root"] / "docs" / "images"
         for figure_no, static_spec in enabled_static_specs.items():
             figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
+            expected_renderer = "ai-image" if bool(static_spec.get("override_builtin")) else "static-image"
             assertion = {
                 "label": f"workspace_static_renderer:{figure_no}",
-                "ok": str(figure_cfg.get("renderer") or "") == "static-image",
+                "ok": str(figure_cfg.get("renderer") or "") == expected_renderer,
                 "actual": str(figure_cfg.get("renderer") or ""),
             }
             stage["assertions"].append(assertion)
-            require_fn(assertion["ok"], f"workspace static figure {figure_no} renderer mismatch: expected static-image")
+            require_fn(assertion["ok"], f"workspace static figure {figure_no} renderer mismatch: expected {expected_renderer}")
 
             output_name = str(static_spec.get("output_name") or "").strip() or default_static_output_name_fn(figure_no)
             path = generated_dir / output_name
@@ -157,15 +158,15 @@ def run_workspace_stage(
             figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
             assertion = {
                 "label": f"workspace_er_renderer:{figure_no}",
-                "ok": str(figure_cfg.get("renderer") or "") == "dbdia-er",
+                "ok": str(figure_cfg.get("renderer") or "") == "reference-source",
                 "actual": str(figure_cfg.get("renderer") or ""),
             }
             stage["assertions"].append(assertion)
-            require_fn(assertion["ok"], f"workspace er figure {figure_no} renderer mismatch: expected dbdia-er")
+            require_fn(assertion["ok"], f"workspace er figure {figure_no} renderer mismatch: expected reference-source")
 
             output_name = str(er_spec.get("output_name") or "").strip() or default_er_output_name_fn(figure_no)
             stem = Path(output_name).stem
-            for filename in (f"{stem}.dbdia", f"{stem}.dot", f"{stem}.svg"):
+            for filename in (f"{stem}.reference-instantiated.dbdia", f"{stem}.dot", f"{stem}.svg"):
                 path = generated_src_dir / filename
                 assertion = {
                     "label": f"workspace_er_sidecar:{figure_no}:{filename}",
@@ -179,15 +180,15 @@ def run_workspace_stage(
             figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
             assertion = {
                 "label": f"workspace_plantuml_renderer:{figure_no}",
-                "ok": str(figure_cfg.get("renderer") or "") == "plantuml",
+                "ok": str(figure_cfg.get("renderer") or "") == "reference-source",
                 "actual": str(figure_cfg.get("renderer") or ""),
             }
             stage["assertions"].append(assertion)
-            require_fn(assertion["ok"], f"workspace plantuml figure {figure_no} renderer mismatch: expected plantuml")
+            require_fn(assertion["ok"], f"workspace plantuml figure {figure_no} renderer mismatch: expected reference-source")
 
             output_name = str(plantuml_spec.get("output_name") or "").strip() or default_plantuml_output_name_fn(figure_no)
             stem = Path(output_name).stem
-            for filename in (f"{stem}.puml", f"{stem}.svg"):
+            for filename in (f"{stem}.reference-instantiated.puml", f"{stem}.reference-instantiated.svg"):
                 path = generated_src_dir / filename
                 assertion = {
                     "label": f"workspace_plantuml_sidecar:{figure_no}:{filename}",

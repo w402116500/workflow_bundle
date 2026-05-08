@@ -162,14 +162,14 @@ flowchart LR
 
 ## 对 AI 图链路的关系
 
-AI 图仍然保留，但定位是：
+截至 2026-05-08，drawio 家族图件已经改为正式 AI mainline：
 
-- 旁路可选能力
-- 非正式技术图或少量显式 override
+- `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 先由 `prepare-ai-figures` 生成 AI PNG
+- `prepare-figures` 再统一登记 `figure_map`，对应 renderer 为 `ai-image`
+- `drawio_workflow_reference` 继续作为 prompt / reference image / reference guide 输入，不再作为本地渲染执行链
 
-正式技术图主链应优先走：
+仍保留确定性主链的图是：
 
-- `drawio`
 - `dbdia-er`
 - `PlantUML`
 

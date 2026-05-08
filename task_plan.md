@@ -1,13 +1,13 @@
 # Task Plan: workflow_bundle workflow generalization implementation
 
 ## Goal
-Implement the generalized `workflow_bundle` roadmap in code: remove blockchain-biased defaults, make intake/extract and chapter skeletons work for ordinary computer-system projects, wire stable deterministic figure libraries into the formal path, and keep AI figure generation as an explicit optional side lane.
+Implement the generalized `workflow_bundle` roadmap in code: remove blockchain-biased defaults, make intake/extract and chapter skeletons work for ordinary computer-system projects, retire drawio-family deterministic figure generation from the formal mainline, and promote prompt-governed AI figure generation as the required mainline for drawio-family thesis diagrams.
 
 ## Current Phase
 Generalized mainline complete; current-facing docs synchronized
 
 ## Current Follow-up
-- [x] Confirm generalized figure planning/docs are aligned with the live deterministic mainline and AI side-lane policy
+- [x] Confirm generalized figure planning/docs are aligned with the live AI-first figure mainline and the retained deterministic ER/PlantUML policy
 - [x] Confirm reference-library reader and selftest baseline are available before code implementation
 - [x] Remove the strongest blockchain-first defaults from manifest/workspace generation and intake inference
 - [x] Revalidate CLI/version/reference-library/selftest after Batch 1
@@ -26,6 +26,15 @@ Generalized mainline complete; current-facing docs synchronized
 - [x] Continue Batch 4 reference-library-backed figure mainline integration beyond the stable-template input sidecar slice
 - [x] Land Batch 5 explicit review-state runtime slice and validate it end to end
 - [x] Start Batch 6 generalized-mainline wrap-up and broader regression protection
+- [x] Validate the generalized mainline against a second real GitHub ordinary-system project and close the domain/stub refresh regressions it exposed
+- [x] Fully retire the old builtin deterministic figure renderers from the default mainline and switch stable/candidate builtins onto reference-instantiated source rendering
+- [x] Tighten `reference-source` visual fidelity on a third real GitHub ordinary-system acceptance by aligning output canvas and post-render normalization with archived reference PNGs
+  - [x] Switch builtin use-case, architecture, ER, flowchart, sequence, and function-structure figures to `renderer=reference-source`
+  - [x] Replace the default drawio instantiated-source execution path with direct local source-driven PNG rendering
+  - [x] Re-run two real GitHub ordinary-system acceptance workspaces through `prepare-figures -> release-verify` on the repaired mainline
+  - [x] Differentiate ordinary-system flowchart template semantics for `4.3 / 4.4 / 4.5` so the three generated drawio-native Chapter 4 process figures no longer collapse to one generic order-flow shape
+- [x] Promote ordinary-system `3.1` from the thin basic use-case fallback to the role-aware complex candidate template path with auxiliary use cases and `include/extend` relations
+- [x] Retire drawio-family deterministic mainline execution and require `prepare-ai-figures` for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
 
 ## Phases
 
@@ -56,7 +65,7 @@ Generalized mainline complete; current-facing docs synchronized
 - [x] Continue refining module detection and chapter contracts for wider ordinary-system coverage
 - **Status:** complete
 
-### Generalization Batch 4: Deterministic Figure Mainline Integration
+### Generalization Batch 4: Figure Mainline Integration
 - [x] Remove traceability-flavored builtin flowchart filenames from ordinary-system `prepare-figures`
 - [x] Integrate stable `drawio` figure references for function structure / architecture / flowchart
 - [x] Integrate stable `dbdia-er` and `PlantUML` references for ER / sequence
@@ -64,7 +73,8 @@ Generalized mainline complete; current-facing docs synchronized
 - [x] Implement the first stable reference-library source instantiation slice for builtin `drawio` / `dbdia-er` figures
 - [x] Continue reference-library source instantiation toward full stable mainline coverage, including wiring `PlantUML` sequence into the default builtin path
 - [x] Keep use-case candidate templates explicitly out of the default mainline until a later promotion decision
-- [x] Keep AI figures as explicit optional side lane only
+- [x] Retire drawio-family deterministic generation from the default mainline and move `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` to required AI generation
+- [x] Keep deterministic generation only for `4.2` (`dbdia-er`) and `4.6` (`PlantUML`)
 - **Status:** complete
 
 ### Generalization Batch 5: Manual Approval State Formalization
@@ -375,3 +385,4 @@ Generalized mainline complete; current-facing docs synchronized
 - As of the latest 2026-05-04 Phase 19 recheck, the repository-wide documentation convergence pass is also complete: planning artifacts, operator docs, repo-orientation notes, and historical snapshot banners were synchronized to the current codebase, and `python3 tools/cli.py selftest`, `bash workflow/scripts/check_bundle_sync.sh`, and `git diff --check` all passed, with `fixture_status=0` in `/tmp/workflow_bundle_selftest_xs60qd_7/selftest_summary.json`.
 - As of the latest 2026-05-04 close-out, Phase 23 is complete: `tools/core/figure_assets_orchestration.py` owns the remaining resolved-entry/runtime/output-adoption helper cluster, `tools/core/figure_assets.py` remains the stable orchestrator/export surface, and no `prepare-figures` / `figure_map` / runtime-blocker / Chapter 5 screenshot contract changes were introduced in this phase.
 - As of the latest 2026-05-04 planning recut, the next formal maintenance step is Phase 24: a repository-structure reorganization blueprint plus minimal package scaffolding, before any broader code/file moves.
+- As of the latest 2026-05-08 AI-mainline cleanup, the drawio-family executable path is no longer formal: `drawio-desktop` bootstrap/export code has been removed from the active renderer layer, `vendor/drawio_desktop/` is ignored/cleaned, and drawio-family thesis diagrams now resolve only through prepared AI PNGs or explicit `static_figure_specs`.

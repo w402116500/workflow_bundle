@@ -133,7 +133,7 @@
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `enabled` | 是否启用 AI 生图能力。关掉时 `prepare-ai-figures` 不工作。 | `prepare-ai-figures` | 只有要走 AI 旁路图时才开 |
+| `enabled` | 是否启用 AI 生图能力。关掉时 `prepare-ai-figures` 不工作。 | `prepare-ai-figures` | 若要走当前正式图件主链，必须打开 |
 | `provider` | AI 生图提供方。 | `prepare-ai-figures` | 仅切 provider 时改 |
 | `base_url` | API 根地址。 | `prepare-ai-figures` | 仅切网关时改 |
 | `api_key_env` | API key 对应的环境变量名。 | `prepare-ai-figures` | 视环境而定 |
@@ -177,27 +177,27 @@
 
 ### `ai_figure_specs`
 
-这组字段默认应理解成：
+这组字段现在默认应理解成：
 
-- 显式开启的 AI 旁路能力
-- 少数图号的 override 配置
-- 场景插图或临时补充图的配置
+- drawio 家族正式主链输入
+- AI 图提示词、参考图与版式约束配置
+- 少数非 drawio 图号的显式 override 配置
 
-不建议把它当成正式论文技术图的默认主链输入。当前正式默认图件主链仍应优先使用：
+当前正式默认图件主链是：
 
-- `drawio`：功能结构图、系统架构图、流程图
-- `dbdia-er`：E-R 图
-- `PlantUML`：时序图
+- AI：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+- `dbdia-er`：`4.2`
+- `PlantUML`：`4.6`
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `<fig>.enabled` | 是否启用该 AI 图号。 | `prepare-ai-figures` | 仅在明确要走 AI 旁路时按需 |
+| `<fig>.enabled` | 是否启用该 AI 图号。 | `prepare-ai-figures` | drawio 家族正式主链图应启用 |
 | `<fig>.caption` | 该图的标准题注。 | AI manifest、最终 `figure_map` | 要填 |
 | `<fig>.chapter` | 所属章节文件。 | AI manifest、人工定位 | 建议填 |
 | `<fig>.intent` | 这张图想表达什么。 | prompt 构造 | 要填 |
 | `<fig>.diagram_type` | 图类型，如 `architecture`、`function_structure`。 | prompt 构造 | 强烈建议填 |
 | `<fig>.style_notes` | 风格和布局限制。 | prompt 构造 | 强烈建议填 |
-| `<fig>.override_builtin` | 是否覆盖默认确定性图。 | `prepare-ai-figures`、`prepare-figures` | 只有要显式走 AI override 时才填 |
+| `<fig>.override_builtin` | 是否覆盖默认确定性图。 | `prepare-ai-figures`、`prepare-figures` | drawio 家族正式主链图必须为 `true` |
 | `<fig>.reference_guides` | 依赖哪些 guide。 | `prepare-ai-figures` | 有 guide 时填 |
 | `<fig>.reference_images` | 直接给模型看的参考图。 | `prepare-ai-figures` | 可选 |
 

@@ -130,11 +130,21 @@ def _build_configured_static_specs(config: dict[str, Any], workspace_root: Path,
 
 
 def _build_configured_er_specs(config: dict[str, Any], workspace_root: Path, figure_spec_cls):
+    from core.figures.reference_library import load_reference_library_records
+
     raw_specs = config.get("er_figure_specs") or {}
     if not isinstance(raw_specs, dict):
         raise RuntimeError("er_figure_specs must be an object keyed by figure number")
 
     existing_figure_map = config.get("figure_map") or {}
+    reference_record = next(
+        (
+            record
+            for record in load_reference_library_records(diagram_type="er_diagram", workflow_ready_only=True)
+            if record.recommended_for_workflow and record.template_level == "stable"
+        ),
+        None,
+    )
     explicit_specs: dict[str, Any] = {}
     for raw_figure_no, raw_spec in raw_specs.items():
         figure_no = str(raw_figure_no).strip()
@@ -170,14 +180,18 @@ def _build_configured_er_specs(config: dict[str, Any], workspace_root: Path, fig
             caption=caption,
             output_name=output_name,
             code=source_path.read_text(encoding="utf-8", errors="replace"),
-            renderer="dbdia-er",
+            renderer="reference-source",
             source_paths=(source_path,),
             render_options=render_options,
+            diagram_type="er_diagram",
+            reference_record=reference_record,
         )
     return explicit_specs
 
 
 def _build_configured_plantuml_specs(config: dict[str, Any], workspace_root: Path, figure_spec_cls):
+    from core.figures.reference_library import FigureReferenceRecord
+
     raw_specs = config.get("plantuml_figure_specs") or {}
     if not isinstance(raw_specs, dict):
         raise RuntimeError("plantuml_figure_specs must be an object keyed by figure number")
@@ -211,14 +225,52 @@ def _build_configured_plantuml_specs(config: dict[str, Any], workspace_root: Pat
         if Path(output_name).is_absolute():
             raise RuntimeError(f"plantuml_figure_specs.{figure_no}.output_name must be relative to build.diagram_dir")
 
+        source_text = source_path.read_text(encoding="utf-8", errors="replace")
+        reference_record = FigureReferenceRecord(
+            library_id="plantuml",
+            source_format="plantuml",
+            formal_export_format="png",
+            root_dir="docs/plantuml_workflow_reference",
+            diagram_dir="docs/plantuml_workflow_reference/01-sequence-diagram",
+            diagram_slug=f"workspace-plantuml-{_figure_no_slug(figure_no)}",
+            diagram_id=f"workspace::plantuml::{figure_no}",
+            diagram_type="sequence_diagram",
+            title=caption,
+            source_file=None,
+            xml_file=None,
+            runtime_file=None,
+            primary_export=None,
+            native_png=None,
+            native_svg=None,
+            preview_png=None,
+            trimmed_png=None,
+            formal_exports=[],
+            helper_assets=[],
+            workflow_ready=True,
+            template_level="workspace-explicit",
+            recommended_for_workflow=True,
+            layout_family="workspace-plantuml-source",
+            fixed_layout_rules=[],
+            parameter_fields=[],
+            repeatable_blocks=[],
+            non_parameterized_elements=[],
+            manual_adjustment_risk="low",
+            default_generation_order=[],
+            notes=["workspace explicit plantuml source passthrough"],
+            sample_input={},
+            export_manifest={},
+            template_manifest={},
+        )
         explicit_specs[figure_no] = figure_spec_cls(
             figure_no=figure_no,
             caption=caption,
             output_name=output_name,
-            code=source_path.read_text(encoding="utf-8", errors="replace"),
-            renderer="plantuml",
+            code=source_text,
+            renderer="reference-source",
             source_paths=(source_path,),
             override_builtin=raw_spec.get("override_builtin", True) is not False,
+            diagram_type="sequence_diagram",
+            reference_record=reference_record,
         )
     return explicit_specs
 
@@ -326,6 +378,100 @@ def _material_pack_database_table_names(config: dict[str, Any], workspace_root: 
             if table_name not in names:
                 names.append(table_name)
     return names
+
+
+def _material_pack_er_placeholder_entities(config: dict[str, Any], workspace_root: Path) -> list[str]:
+    import re
+
+    material_pack_path = material_output_paths(config, workspace_root)["material_pack_json"]
+    if not material_pack_path.exists():
+        return []
+    material_pack = read_json(material_pack_path)
+    figures = (
+        material_pack.get("sections", {})
+        .get("database_design", {})
+        .get("assets", {})
+        .get("figures", [])
+    )
+    names: list[str] = []
+    for item in figures:
+        if str(item.get("kind") or "").strip() != "er-diagram":
+            continue
+        placeholder = str(item.get("placeholder_text") or "")
+        for table_name in re.findall(r"核心实体:\s*([A-Za-z0-9_]+)", placeholder):
+            if table_name and table_name not in names:
+                names.append(table_name)
+    return names
+
+
+def _backend_entity_class_details(project_root: Path, backend_path: str | None) -> list[dict[str, Any]]:
+    import re
+
+    backend_dir = _resolve_project_member(project_root, backend_path)
+    if backend_dir is None or not backend_dir.exists():
+        return []
+
+    entity_files: list[Path] = []
+    for java_file in backend_dir.rglob("*.java"):
+        normalized = str(java_file).replace("\\", "/").lower()
+        if any(part in normalized for part in ("/entity/", "/domain/", "/model/")):
+            entity_files.append(java_file)
+
+    details: list[dict[str, Any]] = []
+    table_name_re = re.compile(r'@TableName\("([^"]+)"\)')
+    class_name_re = re.compile(r"\bclass\s+([A-Za-z0-9_]+)\b")
+    field_re = re.compile(r"private\s+[A-Za-z0-9_<>?, ]+\s+([A-Za-z0-9_]+)\s*;")
+    table_field_false_re = re.compile(r"@TableField\s*\(\s*exist\s*=\s*false\s*\)")
+    table_id_re = re.compile(r"@TableId\b")
+
+    for java_file in entity_files:
+        text = read_text_safe(java_file)
+        table_name_match = table_name_re.search(text)
+        class_name_match = class_name_re.search(text)
+        table_name = str(table_name_match.group(1)).strip() if table_name_match else ""
+        class_name = str(class_name_match.group(1)).strip() if class_name_match else ""
+        if not table_name and not class_name:
+            continue
+
+        columns: list[dict[str, Any]] = []
+        pending_primary = False
+        skip_next_field = False
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            if table_field_false_re.search(line):
+                skip_next_field = True
+                continue
+            if table_id_re.search(line):
+                pending_primary = True
+                continue
+            field_match = field_re.search(line)
+            if not field_match:
+                continue
+            if skip_next_field:
+                skip_next_field = False
+                pending_primary = False
+                continue
+            field_name = str(field_match.group(1)).strip()
+            if not field_name:
+                continue
+            columns.append(
+                {
+                    "name": field_name,
+                    "is_primary": pending_primary or field_name == "id" or field_name.endswith("Id"),
+                }
+            )
+            pending_primary = False
+
+        if not columns:
+            columns = [{"name": "id", "is_primary": True}]
+
+        resolved_table_name = table_name or class_name
+        if resolved_table_name:
+            details.append({"table": resolved_table_name, "columns": columns})
+
+    return details
 
 
 def _table_aliases(table_name: str) -> list[str]:
@@ -456,6 +602,10 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
     database_file = _resolve_project_member(project_root, source_paths.get("database"))
     table_details = _parse_sql_table_details(database_file)
     fallback_table_names = _material_pack_database_table_names(config, workspace_root)
+    if not table_details:
+        table_details = _backend_entity_class_details(project_root, source_paths.get("backend"))
+    if not fallback_table_names:
+        fallback_table_names = _material_pack_er_placeholder_entities(config, workspace_root)
     dsl = _build_generic_er_dsl(table_details, fallback_table_names)
     if not dsl:
         return None
@@ -479,7 +629,7 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
         "图4.2 数据库E-R图",
         "generated/fig4-2-er-diagram.png",
         dsl,
-        renderer="dbdia-er",
+        renderer="reference-source",
         source_paths=source_paths_for_hash,
         diagram_type="er_diagram",
         reference_record=reference_record,

@@ -551,11 +551,11 @@ def _detect_domain_key(
     blockchain_enabled: bool = False,
 ) -> str:
     text = " ".join([title] + api_items + page_names + flow_items).lower()
-    trace_tokens = ["trace", "batch", "logistics", "qrcode", "溯源", "批次", "茶", "二维码", "supply"]
+    trace_tokens = ["trace", "traceability", "logistics", "qrcode", "溯源", "茶叶", "二维码", "supply chain", "供应链"]
     health_tokens = ["health", "medical", "ehr", "patient", "doctor", "医疗", "病历", "患者", "医生"]
     trace_score = sum(1 for token in trace_tokens if token in text)
     health_score = sum(1 for token in health_tokens if token in text)
-    if trace_score > 0 and trace_score >= health_score:
+    if trace_score >= 2 and trace_score >= health_score:
         return "traceability"
     if health_score > 0:
         return "health_record"

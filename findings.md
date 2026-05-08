@@ -26,11 +26,70 @@
 - The next bounded cleanup batch has now moved `workspace_checks.py` execution/report-input gathering into `core.runtime.workspace_checks_execution`, while keeping `tools/core/workspace_checks.py` as the stable command-facing façade.
 - The generalized mainline implementation batches are now formally closed in `task_plan.md`; the previous residual planning drift was status-only, not behavior-level.
 - The current-facing documentation layer is now aligned with the live generalized workflow mainline:
-  - deterministic figure mainline: `drawio / dbdia-er / PlantUML`
-  - AI figures: explicit optional side lane only
+  - AI mainline: `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - deterministic `dbdia-er`: `4.2`
+  - deterministic `PlantUML`: `4.6`
   - review-state runtime: `review_state_json` + `review-state set/clear`
   - widened ordinary-system diagnostics: `selftest` stdout + `selftest --summary`
   - ordinary-system applicability and validation coverage: docs `13` and `14`
+- Real-project ordinary-system validation is now no longer single-project only.
+- A second GitHub-sourced ordinary-system acceptance (`library-management`) has now passed through `release-verify`, so the generalized mainline is no longer only evidenced by:
+  - fixture coverage
+  - one dormitory-management project
+- The second real-project acceptance exposed two real generalized-workflow weaknesses:
+  - domain detection was still too eager to classify ordinary systems as `traceability` when titles or evidence contained weak generic words like `batch`
+  - untouched scaffold stubs could drift stale after profile/outline changes and later fail strict DOCX numbering validation
+- Both weaknesses are now patched:
+  - domain/profile traceability heuristics require stronger signals
+  - scaffold can now refresh untouched auto-generated stubs in `pending/prepared` chapters instead of leaving obsolete asset numbering behind
+- The figure mainline had still been only partially generalized:
+  - `reference_library`
+  - `reference_template_input`
+  - `reference_instantiated_source`
+  were already present, but final builtin PNG output still mostly came from legacy renderer families:
+  - `pillow`
+  - `pillow-architecture`
+  - `graphviz-dot`
+  - direct `use_case`
+- That gap is no longer being solved by keeping drawio on the deterministic mainline.
+- The accepted steady-state is now:
+  - AI mainline for:
+    - `3.1`
+    - `4.1`
+    - `4.3`
+    - `4.4`
+    - `4.5`
+    - `5.1`
+  - deterministic mainline for:
+    - `4.2` via `dbdia-er`
+    - `4.6` via `PlantUML`
+  - `prepare-figures` now blocks if those AI-mainline figure numbers have not first been prepared by:
+    - `ai_figure_specs`
+    - `prepare-ai-figures`
+- The only real blocker encountered during the full cutover was drawio instantiated-source rendering:
+  - `fillColor=none` in instantiated drawio shapes broke direct Pillow rasterization until paint normalization was added
+  - once fixed, both real GitHub ordinary-system workspaces regenerated 8 builtin figures and passed `release-verify`
+- The remaining builtin-vs-explicit compatibility split is now also closed:
+  - explicit `er_figure_specs` no longer execute through direct `dbdia-er`
+  - explicit `plantuml_figure_specs` no longer execute through direct `plantuml`
+  - both now instantiate source sidecars and render through `reference-source`
+  - the live deterministic execution surface is now effectively:
+    - `reference-source`
+    - `static-image`
+- A real figure-runtime limitation still existed after the renderer cutover:
+  - `drawio` figures were no longer on the old direct renderer path
+  - but active reference-template application still relied on mostly fixed slot counts and fixed internal geometry
+  - this meant that once module counts or layer counts exceeded the archived sample shape, the figure either truncated content or kept obviously wrong proportions
+- That limitation is now partially closed in the live path:
+  - active `reference template -> instantiated drawio` application for:
+    - `function_structure`
+    - `system_architecture`
+  now recalculates page size and visible node distribution from actual repeatable-block counts
+  - when repeatable blocks exceed the original template slot count, additional cells/connector clones are appended instead of silently truncating
+  - the `template_input` layer no longer pre-truncates architecture and function-structure repeatable blocks before instantiation
+- Remaining proportion risk is now narrower:
+  - the mainline should scale past the old slot ceiling
+  - but content-density tuning for long labels and highly unbalanced groups is still a visual-quality problem, not fully solved by the current dynamic layout slice
 
 ## Current-Facing Docs Sweep Result
 
@@ -81,16 +140,17 @@
 
 ## Figure Mainline Decision
 
-- The accepted deterministic figure mainline is now:
-  - `drawio`: function structure, system architecture, flowchart
-  - `dbdia-er`: E-R
-  - `PlantUML`: sequence
-- Use-case diagrams have reference assets, but are still only candidate templates, not yet stable formal mainline.
-- AI figure generation is no longer treated as the formal thesis technical-diagram default path.
-- AI figures remain an explicit optional side lane for:
-  - rare override cases
-  - non-formal scenario illustrations
-  - manually approved white-list diagrams
+- The accepted live figure mainline is now:
+  - AI mainline:
+    - `3.1` use case
+    - `4.1` system architecture
+    - `4.3 / 4.4 / 4.5` flowcharts
+    - `5.1` function structure
+  - deterministic:
+    - `4.2` -> `dbdia-er`
+    - `4.6` -> `PlantUML`
+- Drawio-family deterministic rendering is no longer accepted as the formal thesis-diagram default path.
+- `prepare-figures` now treats those six drawio-family figures as required pre-prepared AI assets rather than optional override candidates.
 
 ## Batch 1 Target
 
@@ -190,6 +250,38 @@
 - It is now a Batch 3/4 follow-up risk:
   - ordinary-system chapter/figure contracts have been neutralized in profile/outline/extract layers
   - but the built-in figure runtime defaults still lean traceability in some ordinary-project paths
+
+## Flowchart Template Differentiation Status
+
+- Native drawio export is no longer the main blocker for ordinary-system flowcharts.
+- The real remaining issue had shifted to template semantics:
+  - `4.3 / 4.4 / 4.5` were too close because they reused one generic order-flow slot mapping.
+- This has now been narrowed by variant-specific template input and instantiation:
+  - `4.3`: dual-decision business-processing flow
+  - `4.4`: permission-gate plus processing-result flow
+  - `4.5`: single-decision query/feedback flow
+- A hidden-cell cleanup was required as well:
+  - `_hide_cell(...)` now clears cell `value` in addition to opacity/geometry, so native drawio export no longer leaks old reference-template text from hidden nodes.
+- The main remaining visual difference for flowcharts is now content-family mismatch:
+  - reference business family = campus-market order flow
+  - current real business family = ordinary-system admin/query/feedback flow
+  rather than a stale template-slot or export-chain bug.
+
+## Use Case Template Status
+
+- The previous `3.1` mismatch was not an export problem.
+- The actual issue was:
+  - the default reference selection still chose `use_case_user_basic`
+  - `_build_use_case_input(...)` collapsed complex payloads into a single actor + five main ellipses
+  - auxiliary use cases and `include/extend` relations were being dropped before instantiation
+- This has now been narrowed:
+  - ordinary-system admin acceptance now defaults `3.1` to `use_case_admin_complex`
+  - `template_input` carries:
+    - main use cases
+    - auxiliary use cases
+    - dashed `include/extend` relations
+  - the generated `3.1` image is now visually in the same candidate-template family as the archived admin-complex reference
+- Remaining visual difference is now mainly project-content difference, not the old basic-template underfitting.
 
 ## Batch 3 Third Slice Result
 
@@ -866,3 +958,141 @@ If work continues, prioritize in this order:
 2. Thin `workspace_checks.py` only if there is clear value in reducing its remaining top-level orchestration body.
 3. Thin `selftest.py` further only if the remaining orchestration shell becomes a maintenance burden.
 4. Revisit `writing.py` and `extract.py` only with regression-first, bounded slices.
+
+- The third real GitHub ordinary-system acceptance exposed a different class of issue from pipeline breakage: generated figures were source-driven but still visually too far from the archived reference diagrams.
+- Root cause:
+  - the new mainline had switched to `reference-source`, but local drawio rasterization still preserved oversized white canvases and did not align output size with the archived native reference PNGs
+- Mitigation now landed:
+  - crop white margins after local drawio/dbdia/plantuml PNG generation
+  - when a reference PNG exists in the reference library, normalize the final output canvas to that reference PNG size
+- Result:
+  - `reference-source` figures now match the reference export size for `3.1 / 4.1 / 4.3 / 5.1` on the third real acceptance workspace
+  - visual similarity is materially better, but native drawio export parity is still not complete for every drawio family, especially flowchart edge-routing polish
+
+## Drawio Native Export Cutover
+
+- Root cause of the remaining gap was not wrong template selection, but the fact that drawio-family PNGs were still being rasterized by local Python code after template instantiation.
+- Historical intermediate fix direction:
+  - drawio-family `reference-source` figures no longer use local simulated drawio PNG rendering
+  - they exported from `.reference-instantiated.drawio` through `drawio-desktop` native export
+- Runtime behavior at that intermediate stage:
+  - `drawio` tries an existing binary first (`WORKFLOW_DRAWIO_DESKTOP_BIN`, system `drawio`, system `drawio-desktop`)
+  - otherwise it can bootstrap from the official `drawio-desktop` `.deb` asset into `vendor/drawio_desktop/`
+- The repo-local bootstrap path was no longer download-only:
+  - `WORKFLOW_DRAWIO_DESKTOP_DEB` can preseed a local `.deb`
+  - this allows `vendor/drawio_desktop/runtime/` to be restored even when GitHub release TLS is unstable behind the current proxy
+- Product-level validation now confirmed:
+  - real supermarket ordinary-system workspace: fresh native drawio rerender + `release-verify` green
+  - real library ordinary-system workspace: native drawio prepare path + `release-verify` green
+- Superseded status:
+  - this native-export chain has since been retired from the formal figure pipeline
+  - current drawio-family thesis diagrams are prepared through `prepare-ai-figures` and registered as `renderer=ai-image`
+  - `drawio-desktop` bootstrap/export helpers have been removed from the active renderer layer
+
+## PlantUML Sequence PNG Font Finding
+
+- Symptom:
+  - `fig4-6-sequence-diagram.png` on `/tmp/workflow_bundle_acceptance_supermarket_workspace` showed square tofu glyphs even though the source text should have been Chinese.
+- Root cause:
+  - the generated `.puml` was correct UTF-8 Chinese
+  - the emitted `.svg` was also correct and contained Chinese numeric entities
+  - corruption happened only during `PlantUML SVG -> PNG`
+  - CairoSVG was inheriting generic `sans-serif` and choosing a non-CJK fallback on this host
+- Fix:
+  - patch the emitted PlantUML SVG before PNG rasterization
+  - replace generic `font-family=\"sans-serif\"` with a host-available CJK stack
+  - current host-preferred font is `WenQuanYi Zen Hei`
+- Validation:
+  - force rerender `4.6`
+  - visually confirm repaired PNG
+  - rerun `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json`
+
+## Function Structure Rerender Consistency Finding
+
+- Symptom:
+  - the user observed a bad `5.1` function-structure output right after the sequence-diagram repair
+- Diagnosis:
+  - the current `fig5-1-function-structure.reference-instantiated.drawio` already had the retired template slots cleared
+  - hidden slot values such as `商品类型管理`, `商品管理`, `租赁管理`, `轮播图管理`, and `个人中心` were not present in the current instantiated source
+  - a forced clean rerender did not reproduce the bad state
+- Conclusion:
+  - the bad `5.1` image was an anomalous old export state rather than a persistent current template-instantiation bug
+- Validation:
+  - clear `5.1` from `figure_map`
+  - remove generated/sidecar artifacts
+  - rerun `prepare-figures`
+  - rerun `release-verify`
+
+## Function Structure Branch Geometry Finding
+
+- Symptom:
+  - the user continued to report that figure line segments looked wrong, especially on the generated `5.1` function-structure diagram
+- Root cause:
+  - the active layout had already become partially dynamic, but when visible module counts were below the original template capacity it still collapsed the left/right horizontal branch span down to only the visible centers
+  - this preserved correctness but broke the visual family of the archived template:
+    - `e_admin_branch`
+    - `e_user_branch`
+    became too short
+    - the title connector and the main horizontal branch also stopped feeling visually centered as a unit
+- Fix:
+  - the active `function_structure` layout now keeps its branch span based on the template-family capacity baseline instead of shrinking purely to the visible count
+  - `e_title_vertical`, `e_title_to_branch`, and `e_title_branch` are now explicitly realigned around the same computed branch center
+- Validation:
+  - force rerender `5.1` on `/tmp/workflow_bundle_acceptance_supermarket_workspace`
+  - confirm instantiated drawio geometry:
+    - `e_admin_branch: 132 -> 762`
+    - `e_user_branch: 1012 -> 1552`
+    - `e_title_to_branch.x == e_title_vertical.x`
+  - visually compare against the archived reference family
+
+## AI Figure Side-Lane Recovery Finding
+
+- Symptom:
+  - the user judged the current deterministic drawio-based figure path as still too poor and too unstable for formal use
+- Decision:
+  - recover the AI side lane for targeted technical-figure testing instead of continuing only XML-level template surgery
+- Changes:
+  - `tools/core/figures/ai_image_generation.py` now supports two OpenAI-image-compatible paths:
+    - prompt-only -> `/v1/images/generations`
+    - prompt + reference_images -> `/v1/images/edits`
+  - the previous hard restriction that `reference_images` required only the Gemini provider has been removed
+- Validation:
+  - real workspace: `/tmp/workflow_bundle_acceptance_supermarket_workspace`
+  - provider: `zetatechs-openai-image`
+  - model: `qwen-image-2.0`
+  - figure: `5.1`
+  - result: `prepare-ai-figures --fig 5.1 --force` succeeded and produced a usable AI override PNG with the archived function-structure reference image as frozen layout guidance
+
+## AI Figure Mainline Cutover Finding
+
+- Decision:
+  - drawio-family thesis diagrams are no longer part of the deterministic formal mainline.
+  - `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` now require prepared AI PNGs and are registered by `prepare-figures` as `renderer=ai-image`.
+  - `4.2` remains deterministic through `dbdia-er`.
+  - `4.6` remains deterministic through `PlantUML`.
+- Regression updates:
+  - ordinary-system fixture selftests now seed offline AI assets before `prepare-figures`.
+  - retained deterministic contract assertions for `4.2 / 4.6` run after `prepare-figures`, when `figure_map` is available.
+  - bundle fixture selftests no longer expect drawio-family static specs to resolve as `static-image` when `override_builtin=true`.
+  - `prepare-ai-figures` is still asserted not to mutate existing `figure_map`; the test now compares the before/after entry instead of assuming no AI entry exists.
+  - missing-AI preflight regression explicitly deletes the AI PNG before asserting the blocker.
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - latest summary: `/tmp/workflow_bundle_selftest_vtjtguse/selftest_summary.json`
+
+## Drawio Executable Chain Cleanup Finding
+
+- Decision:
+  - The old drawio native-export chain should not remain as an executable fallback after the AI mainline cutover.
+- Cleanup:
+  - Removed `drawio-desktop` download/bootstrap/export helpers from `tools/core/figures/renderers.py`.
+  - Removed drawio runtime blocker plumbing from `tools/core/figures/integration.py` and `tools/core/figures/orchestrator.py`.
+  - Explicit `.drawio` `reference-source` rendering now returns a policy error that points to `prepare-ai-figures` or `static_figure_specs`.
+  - Added `.gitignore` protection for `vendor/drawio_desktop/`.
+- Boundary:
+  - `docs/drawio_workflow_reference/` is retained as AI prompt/reference-guide material, not as a formal renderer runtime.
+- Validation:
+  - `python3 tools/cli.py selftest`
+  - latest summary: `/tmp/workflow_bundle_selftest_m1whk1pn/selftest_summary.json`
+  - status: `0`
+  - ordinary-system validated fixture count: `7`

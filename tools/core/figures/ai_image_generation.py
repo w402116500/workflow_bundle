@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -31,8 +32,118 @@ DEFAULT_IMAGE_GENERATION_CONFIG = {
     "output_dir": "docs/images/generated_ai",
     "auto_generate_on_prepare_figures": False,
 }
-BUILTIN_GENERATED_FIGURE_NUMBERS = frozenset({"4.1", "4.2", "4.3", "4.4", "4.5", "5.1"})
+BUILTIN_GENERATED_FIGURE_NUMBERS = frozenset({"3.1", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "5.1"})
 SUPPORTED_PROVIDERS = frozenset({"zetatechs", "zetatechs-openai-image", "zetatechs-gemini"})
+AI_MAINLINE_FIGURE_NUMBERS = frozenset({"3.1", "4.1", "4.3", "4.4", "4.5", "5.1"})
+
+
+def _bundle_root() -> Path:
+    return Path(__file__).resolve().parents[3]
+
+
+def _thesis_reference_root() -> Path:
+    return _bundle_root() / "毕设参考图"
+
+
+def _default_ai_reference_image_map() -> dict[str, dict[str, str]]:
+    base = _thesis_reference_root() / "images"
+    return {
+        "3.1": {
+            "path": str(base / "image_3.png"),
+            "role": "layout-reference",
+            "note": "严格参考这张论文用例图的系统边界、参与者位置、椭圆密度与黑白 UML 风格，不要改成简化树状图。",
+        },
+        "4.1": {
+            "path": str(base / "image_9.png"),
+            "role": "layout-reference",
+            "note": "严格参考这张论文架构图的分层结构、框线风格、画布占比与层级节奏，不要改成海报式信息图。",
+        },
+        "4.3": {
+            "path": str(base / "image_4.png"),
+            "role": "layout-reference",
+            "note": "严格参考这张论文流程图的黑白流程框、判断菱形、线段密度与单页论文排版，不要改成彩色插画。",
+        },
+        "4.4": {
+            "path": str(base / "image_4.png"),
+            "role": "layout-reference",
+            "note": "严格参考这张论文流程图的黑白流程框、判断菱形、线段密度与单页论文排版，不要改成彩色插画。",
+        },
+        "4.5": {
+            "path": str(base / "image_4.png"),
+            "role": "layout-reference",
+            "note": "严格参考这张论文流程图的黑白流程框、判断菱形、线段密度与单页论文排版，不要改成彩色插画。",
+        },
+        "5.1": {
+            "path": str(base / "image_8.png"),
+            "role": "layout-reference",
+            "note": "严格参考这张论文功能结构图的横向主总线、左右分组框、竖排窄矩形子模块与高密度技术图排版。",
+        },
+    }
+
+
+def default_ai_mainline_specs(config: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
+    metadata = config.get("metadata", {}) or {}
+    title = str(metadata.get("title", "") or "").strip() or "系统"
+    chain_platform = str(metadata.get("chain_platform", "") or "").strip().lower()
+    chain_label = CHAIN_LABELS.get(chain_platform, chain_platform.upper()) if chain_platform else "普通信息系统"
+    ref_map = _default_ai_reference_image_map()
+    defaults: dict[str, dict[str, Any]] = {
+        "3.1": {
+            "figure_no": "3.1",
+            "caption": "图3.1 系统用例图",
+            "chapter": "第三章 需求分析",
+            "intent": "绘制传统论文黑白 UML 用例图，围绕系统主参与者展开主要业务用例，并保留系统边界、参与者、椭圆用例和 include/extend 关系。",
+            "diagram_type": "use_case",
+            "style_notes": "必须保持论文用例图版式，不允许简化成概念树图；系统边界框、参与者小人、椭圆用例、虚线 include/extend 均应存在。",
+        },
+        "4.1": {
+            "figure_no": "4.1",
+            "caption": "图4.1 系统总体架构图",
+            "chapter": "第四章 系统设计",
+            "intent": f"绘制 {title} 的论文黑白总体架构图，自上而下展示用户层、前端层、服务层和数据支撑层，体现 {chain_label} 项目的真实分层。",
+            "diagram_type": "architecture",
+            "style_notes": "必须保持本科论文技术架构图风格：白底黑线、分层框、适中的层间距、无海报化装饰、无渐变。",
+        },
+        "4.3": {
+            "figure_no": "4.3",
+            "caption": "图4.3 核心业务流程图一",
+            "chapter": "第四章 系统设计",
+            "intent": "绘制论文黑白流程图，表达核心业务受理主流程，包含开始、处理步骤、判断节点、异常分支与结束。",
+            "diagram_type": "flowchart",
+            "style_notes": "必须保持论文流程图排版：开始/结束椭圆、处理矩形、判断菱形、黑白箭头线，不要做成泳道图、海报或 UI 示意图。",
+        },
+        "4.4": {
+            "figure_no": "4.4",
+            "caption": "图4.4 核心业务流程图二",
+            "chapter": "第四章 系统设计",
+            "intent": "绘制论文黑白流程图，表达权限校验与状态处理主流程，突出角色校验、处理结果和异常反馈。",
+            "diagram_type": "flowchart",
+            "style_notes": "必须保持论文流程图排版：开始/结束椭圆、处理矩形、判断菱形、黑白箭头线，不要做成泳道图、海报或 UI 示意图。",
+        },
+        "4.5": {
+            "figure_no": "4.5",
+            "caption": "图4.5 核心业务流程图三",
+            "chapter": "第四章 系统设计",
+            "intent": "绘制论文黑白流程图，表达查询、反馈与结果展示主流程，突出查询入口、结果生成和异常提示。",
+            "diagram_type": "flowchart",
+            "style_notes": "必须保持论文流程图排版：开始/结束椭圆、处理矩形、判断菱形、黑白箭头线，不要做成泳道图、海报或 UI 示意图。",
+        },
+        "5.1": {
+            "figure_no": "5.1",
+            "caption": "图5.1 系统功能结构图",
+            "chapter": "第五章 系统实现",
+            "intent": f"绘制 {title} 的论文黑白功能结构图，顶部为系统名称，中间为角色或功能分组，底部为多个竖排窄矩形子功能模块。",
+            "diagram_type": "function_structure",
+            "style_notes": "必须保持参考图那种横向主总线、左右分组框、竖排窄模块、高密度论文技术图样式，不允许退化成左右两棵简化树。",
+        },
+    }
+    for figure_no, spec in defaults.items():
+        ref = ref_map.get(figure_no)
+        spec["enabled"] = True
+        spec["override_builtin"] = True
+        spec["reference_guides"] = []
+        spec["reference_images"] = [ref] if ref else []
+    return defaults
 
 
 def _resolve_output_dir(workspace_root: Path, raw_output_dir: str) -> Path:
@@ -126,8 +237,15 @@ def _enabled_ai_specs(config: dict[str, Any], workspace_root: Path) -> dict[str,
     if not defaults["enabled"]:
         return {}
     normalized: dict[str, dict[str, Any]] = {}
+    auto_defaults = default_ai_mainline_specs(config, workspace_root)
     for figure_no, raw_spec in (config.get("ai_figure_specs") or {}).items():
         if not isinstance(raw_spec, dict):
+            continue
+        spec = _normalize_ai_spec(str(figure_no), raw_spec, defaults)
+        if spec["enabled"]:
+            normalized[spec["figure_no"]] = spec
+    for figure_no, raw_spec in auto_defaults.items():
+        if figure_no in normalized:
             continue
         spec = _normalize_ai_spec(str(figure_no), raw_spec, defaults)
         if spec["enabled"]:
@@ -243,7 +361,7 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
         return "\n\n".join(part for part in parts if part.strip())
 
     chain_platform = str(metadata.get("chain_platform", "") or "").strip().lower()
-    chain_label = CHAIN_LABELS.get(chain_platform, chain_platform.upper()) if chain_platform else "区块链"
+    chain_label = CHAIN_LABELS.get(chain_platform, chain_platform.upper()) if chain_platform else "普通信息系统"
 
     def _infer_diagram_type() -> str:
         explicit = spec.get("diagram_type", "")
@@ -459,10 +577,6 @@ def _validate_prepare_request(
             raise RuntimeError(
                 f"ai_figure_specs.{figure_no} conflicts with a built-in generated figure; set override_builtin=true to replace it"
             )
-        if spec.get("reference_images") and _provider_kind(settings) != "gemini":
-            raise RuntimeError(
-                f"ai_figure_specs.{figure_no}.reference_images currently requires image_generation.provider=zetatechs-gemini"
-            )
         for ref in spec.get("reference_images") or []:
             if not Path(ref["abs_path"]).exists():
                 raise RuntimeError(
@@ -513,6 +627,15 @@ def _openai_image_endpoint(settings: dict[str, Any]) -> str:
     if base_url.endswith("/v1"):
         return base_url + "/images/generations"
     return _zetatechs_root_base_url(settings) + "/v1/images/generations"
+
+
+def _openai_image_edits_endpoint(settings: dict[str, Any]) -> str:
+    base_url = str(settings.get("base_url", "") or "").rstrip("/")
+    if base_url.endswith("/images/edits"):
+        return base_url
+    if base_url.endswith("/v1"):
+        return base_url + "/images/edits"
+    return _zetatechs_root_base_url(settings) + "/v1/images/edits"
 
 
 def _gemini_generate_content_endpoint(settings: dict[str, Any], api_key: str, model: str) -> str:
@@ -584,6 +707,74 @@ def _request_openai_image(settings: dict[str, Any], api_key: str, spec: dict[str
     url = str(item.get("url", "") or "").strip()
     if not url:
         raise RuntimeError("ai image API returned neither b64_json nor url")
+    download_req = Request(url, headers={"User-Agent": "thesis-materials-workflow/ai-image/1.0"})
+    with urlopen(download_req, timeout=settings["timeout_sec"]) as response:
+        return response.read(), revised_prompt
+
+
+def _request_openai_image_edit(settings: dict[str, Any], api_key: str, spec: dict[str, Any], prompt: str) -> tuple[bytes, str]:
+    refs = list(spec.get("reference_images") or [])
+    if not refs:
+        raise RuntimeError("reference_images is required for OpenAI image edit requests")
+    boundary = "----workflowbundleformboundary7e9c5f1d"
+    endpoint = _openai_image_edits_endpoint(settings)
+    fields: list[tuple[str, str | bytes, str | None]] = [
+        ("model", spec["model"], None),
+        ("prompt", prompt, None),
+        ("quality", spec["quality"], None),
+    ]
+    size = str(spec.get("size", "") or "").strip()
+    if size:
+        fields.append(("size", size, None))
+    for ref in refs:
+        ref_path = Path(ref["abs_path"])
+        fields.append(("image[]", ref_path.read_bytes(), ref_path.name))
+    body = io.BytesIO()
+    for name, value, filename in fields:
+        body.write(f"--{boundary}\r\n".encode("utf-8"))
+        if filename:
+            mime = _guess_mime_type(Path(filename))
+            body.write(
+                f'Content-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'.encode("utf-8")
+            )
+            body.write(f"Content-Type: {mime}\r\n\r\n".encode("utf-8"))
+            assert isinstance(value, bytes)
+            body.write(value)
+            body.write(b"\r\n")
+        else:
+            body.write(f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode("utf-8"))
+            body.write(str(value).encode("utf-8"))
+            body.write(b"\r\n")
+    body.write(f"--{boundary}--\r\n".encode("utf-8"))
+    request = Request(
+        endpoint,
+        data=body.getvalue(),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": "thesis-materials-workflow/ai-image/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=settings["timeout_sec"]) as response:
+            raw = response.read()
+    except HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"openai image edit failed ({exc.code}) on {endpoint}: {body}") from None
+
+    payload = json.loads(raw.decode("utf-8"))
+    data = list(payload.get("data") or [])
+    if not data:
+        raise RuntimeError("ai image edit API returned no data items")
+    item = data[0]
+    revised_prompt = str(item.get("revised_prompt", "") or "").strip()
+    b64_json = str(item.get("b64_json", "") or "").strip()
+    if b64_json:
+        return base64.b64decode(b64_json), revised_prompt
+    url = str(item.get("url", "") or "").strip()
+    if not url:
+        raise RuntimeError("ai image edit API returned neither b64_json nor url")
     download_req = Request(url, headers={"User-Agent": "thesis-materials-workflow/ai-image/1.0"})
     with urlopen(download_req, timeout=settings["timeout_sec"]) as response:
         return response.read(), revised_prompt
@@ -684,6 +875,8 @@ def _request_generation(settings: dict[str, Any], api_key: str, spec: dict[str, 
     provider = _provider_kind(settings)
     if provider == "gemini":
         return _request_gemini_generate_content(settings, api_key, spec, prompt)
+    if spec.get("reference_images"):
+        return _request_openai_image_edit(settings, api_key, spec, prompt)
     return _request_openai_image(settings, api_key, spec, prompt)
 
 

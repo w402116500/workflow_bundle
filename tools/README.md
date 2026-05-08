@@ -92,12 +92,12 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - 启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 写出 `.dbdia/.dot/.svg` 侧车文件；运行时依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次恢复需要 `java/javac` 与 `node/npm`
 - `prepare-ai-figures` 会把 `ai_figure_specs` 中声明的 AI 插图生成到本地 PNG，写入 `docs/images/generated_ai/`，但不会直接更新 `workspace.json.figure_map`
 - `prepare-reference-guides` 会把 `reference_guide_specs` 中声明的教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
-- 当前正式默认图件主链应优先使用本地确定性工具：
-  - `drawio`：功能结构图、系统架构图、流程图
+- 当前正式默认图件主链为：
+  - AI mainline：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
   - `dbdia-er`：E-R 图
   - `PlantUML`：时序图
-- `prepare-ai-figures` 应视为显式开启的旁路可选能力，不是正式论文技术图的默认主链
-- 对 `use_case`、`architecture`、`function_structure` 这类图，只有在明确要走 AI 旁路 override 时，才推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
+- `prepare-ai-figures` 是 drawio 家族论文技术图的发布前置步骤，不再是可选旁路
+- 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类图，推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，并以 `gemini-3.1-flash-image-preview` 作为默认模型；如需继续走 OpenAI Image 兼容链，可把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`
 - `ai_figure_specs` 建议为每张图补齐 `diagram_type`、`style_notes` 与 `reference_guides`，把“图法规范”和“项目特化约束”拆开
 - `er` 图通常不纳入这轮 guide 驱动优化，继续优先走 `er_figure_specs + dbdia-er` 的确定性链路
@@ -107,7 +107,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - AI PNG 准备完成后，必须再执行一次 `prepare-figures`，由它统一决定最终 `figure_map` 中采用 AI override 还是确定性图件
 - 若图号声明了 `reference_guides`，但 guide JSON 不存在或已过期，应先重新执行 `prepare-reference-guides`
 - `release-verify` / `verify` 当前除引用锚点外，还会校验 DOCX 是否保留真实目录域、页脚页码域、`w:updateFields`、代码截图单倍行距媒体段落，以及正文中声明的图题是否实际进入最终 DOCX
-- 若单张 AI 图因额度不足或结果质量问题不再适合走联网生图，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures` 恢复该图号的确定性生成资源
+- 若单张 AI 图因额度不足或结果质量问题暂时不能上线，应重新生成或显式改用 `static_figure_specs` 登记已验收 PNG；drawio 家族不再自动回退到确定性 drawio 生成
 - `postprocess --config <workspace.json>` 会自动解析基础排版稿输入、Windows 终稿输出和终稿图页码日志输出
 - `postprocess --config <workspace.json>` 现在会读取 `document_format`，并在 WSL 环境下自动桥接宿主 Windows PowerShell / Word 做终排；若正文引用上标审计失败，命令会直接返回非零退出码
 - `document_format.profile` 用于控制基础排版稿的页边距、行距、标题、题注、页眉页脚与图表编号风格；当前内置 `legacy` 与 `cuit-undergrad-zh`

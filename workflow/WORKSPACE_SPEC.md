@@ -134,7 +134,7 @@
 - 小节结构不再写死在工具代码中，而是由 `docs/writing/project_profile.json` 按项目画像动态生成。
 - `docs/materials/material_pack.json` 不只承载 `summary/evidence`，还承载结构化 `assets`，用于图表、结构化索引和测试证据抽取。
 - `docs/materials/code_evidence_pack.json` / `code_evidence_pack.md` 是第 5 章的代码证据索引，配套真实代码片段与白底黑字代码截图目录。
-- `image_generation` 用于声明 AI 生图提供方和默认模型参数；当前工作流默认走 `zetatechs-gemini` provider，通过 Gemini Generate Content 生图；仍兼容 `zetatechs` / `zetatechs-openai-image` 的 OpenAI Image 路径。API key 建议只通过环境变量传入，不写进 workspace config。该能力默认应视为“旁路可选能力”，不是正式论文技术图的默认主链。
+- `image_generation` 用于声明 AI 生图提供方和默认模型参数；当前工作流默认走 `zetatechs-gemini` provider，通过 Gemini Generate Content 生图；仍兼容 `zetatechs` / `zetatechs-openai-image` 的 OpenAI Image 路径。API key 建议只通过环境变量传入，不写进 workspace config。当前 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已改为 AI 主链前置图号。
 - `reference_extraction` 用于声明“参考图规范抽取”阶段的 provider、模型与产物输出目录。该阶段负责先把教程 Markdown / 样图抽成 guide JSON/Markdown，再供 `prepare-ai-figures` 消费。当前 v1 仅支持 `zetatechs-gemini`。
 - `reference_guide_specs` 用于按 guide 名声明哪些教程材料要先抽取成通用图法规范。
   常用字段包括：
@@ -151,7 +151,7 @@
   - `note`
   guide 产物默认落到 `docs/images/reference_guides/`，每个 guide 会输出一份 `.json` 和一份 `.md`。
   如需让 guide 具备可重复生成性，建议先把参考图片和说明文档冻结到 workspace 内，例如 `docs/images/reference_guides_src/<diagram-family>/`，再从该目录抽取 guide；不要直接引用 `tmp_*` 临时目录或运行期 `docs/images/generated_ai/` 产物。
-- `ai_figure_specs` 用于按图号声明哪些插图走 AI 生成，以及这些图的意图、章节归属和是否覆盖内置生成图。该字段默认应只在需要 AI 旁路 override 或场景插图时显式启用，不建议把它当成正式技术图的默认主配置。
+- `ai_figure_specs` 用于按图号声明哪些插图走 AI 生成，以及这些图的意图、章节归属和是否覆盖内置生成图。对于 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，该字段现在是正式主链必备配置，而不是可选旁路。
   常用字段包括：
   - `caption`
   - `chapter`
@@ -170,14 +170,14 @@
   - `architecture`
   `style_notes` 用于补充对参考图风格、布局方式、线框样式、图标使用边界等具体要求。
   `reference_guides` 用于声明当前图号要消费哪些已抽取好的 guide；如果声明了 guide 但 guide JSON 不存在或相对当前 guide spec 已过期，`prepare-ai-figures` 会直接失败。
-  对正式论文技术图，当前默认主链应优先使用本地确定性工具：
-  - `drawio`：功能结构图、系统架构图、流程图
-  - `dbdia-er`：E-R 图
-  - `PlantUML`：时序图
-  若某个图号仍要走 AI 旁路，才建议对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类图启用 `reference_guides`；`er` 图通常继续走 `er_figure_specs + dbdia-er` 的确定性链路。
+  对正式论文技术图，当前默认主链应理解为：
+  - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - `dbdia-er`：`4.2`
+  - `PlantUML`：`4.6`
+  对 AI 主链图号，建议显式补齐 `reference_images`，必要时再叠加 `reference_guides`；`4.2` 与 `4.6` 继续走本地确定性链路。
   AI 图默认应只生成图主体本身，不在 PNG 内嵌图号、图题、章节名、页眉页脚或 `Fig.` / `Figure`。论文题注由正文和导出流程统一插入。
   `prepare-ai-figures` 只负责生成 AI PNG、prompt manifest 与 prepare summary；最终 `figure_map` 一律由后续 `prepare-figures` 统一解析并回写。
-  `enabled=false` 可用于按图号关闭 AI 覆盖并回退到 `prepare-figures` 的确定性生成结果，适合额度不足、质量不稳或该图不适合 AI 生成的场景。
+  对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，若缺失 `enabled=true + override_builtin=true` 的 AI spec 或缺失已生成 PNG，`prepare-figures` 会直接阻断。
 - `static_figure_specs` 用于按图号显式声明哪些图直接采用 workspace 内已验收的 PNG/JPG，而不是继续走 Mermaid、Pillow、PlantUML、dbdia 或 AI 生成。该字段是**输入配置**，适合冻结样图或人工验收图必须原样复用的场景。
   常用字段包括：
   - `caption`

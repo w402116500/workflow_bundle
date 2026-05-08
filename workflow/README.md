@@ -46,11 +46,9 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 7. `python3 workflow_bundle/tools/cli.py prepare-outline --config <workspace-dir>/workflow/configs/workspace.json`
 8. `python3 workflow_bundle/tools/cli.py prepare-writing --config <workspace-dir>/workflow/configs/workspace.json`
 9. `python3 workflow_bundle/tools/cli.py start-chapter --config <workspace-dir>/workflow/configs/workspace.json --chapter 04-系统设计.md`
-10. 完成正文后执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
-11. 如果本轮明确要走 AI 旁路插图，再按需执行：
-   - `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace-dir>/workflow/configs/workspace.json`
-   - `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
-   - 然后重新执行一次 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
+10. 如果本轮启用了 `reference_guides`，先执行 `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace-dir>/workflow/configs/workspace.json`
+11. 完成正文后先执行 `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
+12. 然后执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
 12. 如果本轮修改了 workflow 工具、workflow 技能或 workflow 文档，再执行 `python3 workflow_bundle/tools/cli.py selftest`
 
 其中：
@@ -82,27 +80,30 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `finalize-chapter` 之后会自动刷新 `docs/writing/citation_audit.md`，把全文引用按首次出现顺序重排，并对重复引用、单句多引用给出告警
 - `prepare-ai-figures` 会读取 `image_generation` 与 `ai_figure_specs`，把 AI 图片显式生成到 `docs/images/generated_ai/`，并刷新 `prompt_manifest` / prepare summary；它不再直接写 `workspace.json.figure_map`
 - `prepare-reference-guides` 会读取 `reference_extraction` 与 `reference_guide_specs`，把教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
-- 当前正式默认图件主链应优先使用本地确定性工具：
-  - `drawio`：功能结构图、系统架构图、流程图
-  - `dbdia-er`：E-R 图
-  - `PlantUML`：时序图
+- 当前正式默认图件主链已调整为混合主链：
+  - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - `dbdia-er`：`4.2` E-R 图
+  - `PlantUML`：`4.6` 时序图
 - widened `general_system` 当前已经通过 7 类普通系统项目族回归验证；如需判断某个真实新项目是否适合直接走这条 ordinary-system generalized mainline，先读：
   - `docs/workflow_generalization_strategy/13-ordinary-system-validation-coverage-matrix.md`
   - `docs/workflow_generalization_strategy/14-ordinary-system-applicability-and-boundaries.md`
-- `prepare-ai-figures` 不再视为正式论文技术图的默认主链，而是一个显式开启的旁路可选能力
-- 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类图，即使保留 AI 路径，也应先优先评估本地参考模板与确定性链；只有在明确需要旁路 override 时，才建议先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
+- `prepare-ai-figures` 现在对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 不再只是旁路，而是正式主链前置步骤；这些图号必须先准备 AI PNG，后续 `prepare-figures` 才能继续统一登记 `figure_map`
+- 原 `drawio` deterministic 主链已退出上述图号的默认正式执行面；不再把 `use_case / architecture / flowchart / function_structure` 当成本地默认真源
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，使用 Gemini Generate Content 接口与 `gemini-3.1-flash-image-preview`；如需继续走 OpenAI Image 兼容链，可把 provider 改为 `zetatechs` 或 `zetatechs-openai-image`
 - `prepare-ai-figures` 不应继续只靠原始 `reference_images` 猜图法；如有教程图或样图，优先先抽成 `reference_guides`，再由图号消费 guide，`reference_images` 退化为辅助视觉参考
 - `prepare-ai-figures` 不应继续使用泛化“学术插画”提示词；建议在 `ai_figure_specs` 中显式补齐 `diagram_type`、`style_notes` 与 `reference_guides`，把目标收敛到白底、黑线、二维、论文技术图风格
 - `er` 图通常不纳入这轮 guide 驱动优化，继续优先走 `er_figure_specs + dbdia-er` 的确定性链路
 - `prepare-ai-figures` 生成的 PNG 只应包含图主体，不能在图内重复写图号、图题、章节标题、页眉页脚或 `Fig.` / `Figure`；论文中的题注仍由正文 Markdown / DOCX 排版层负责
-- `prepare-ai-figures` 默认不属于自动发布链路；如果某个内置图号设置了 `override_builtin=true`，则 `release-preflight` 会要求该 AI PNG 已经提前准备好
+- `prepare-ai-figures` 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已属于发布前必备步骤；若这些图号缺少 AI PNG，`prepare-figures` 会直接阻断
 - 如果图号声明了 `reference_guides`，但 guide JSON 缺失或过期，则 `prepare-ai-figures` 与 `release-preflight` 会直接失败，要求先重新执行 `prepare-reference-guides`
 - AI PNG 准备完成后，仍需再执行一次 `prepare-figures`，由它统一解析确定性图件与 AI override，并回写最终 `figure_map`
-- AI 图号允许按单图回退：如果某张图遇到额度不足、结果质量不稳定或不适合 AI 生成，可把该图号的 `ai_figure_specs.<fig>.enabled` 设为 `false`，再执行 `prepare-figures`，让 `figure_map` 对该图号回到确定性生成资源
+- `4.2` 与 `4.6` 继续优先保留确定性链路；其中：
+  - `4.2` -> `dbdia-er`
+  - `4.6` -> `PlantUML`
 - `prepare-figures` 会从项目原始文档和当前第 5 章结构中生成项目专属图资源，写入 `docs/images/generated/`，并作为唯一正式出口回写 `workspace.json.figure_map`
 - `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重复走确定性渲染
 - `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重复走确定性渲染
+- drawio 家族现在不再作为默认正式发布链；相关参考资产和 guide 仍可继续作为 AI 主链的 prompt / reference image / reference guide 输入
 - `prepare-figures` 额外支持 `static_figure_specs`：可按图号显式声明某张图直接采用 workspace 内已验收的 PNG/JPG，而不是继续使用内置自动生成图
 - `static_figure_specs` 的正式输入是 workspace config；启用后工作流会把源图同步到 `docs/images/generated/` 并以 `renderer=static-image` 回写 `figure_map`
 - `VERSION` 是当前 bundle 的正式版本单一真源；`python3 workflow_bundle/tools/cli.py version` 可查询版本号、建议 tag、tag 是否已存在、当前 commit 和 dirty 状态

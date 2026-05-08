@@ -1,9 +1,11 @@
-# 为什么当前 AI override 不适合作为正式论文技术图主链
+# 为什么早期 AI override 不适合作为无约束技术图主链
 
 > 状态说明
 >
-> 这份文档保留的是把 AI 图从默认技术图主链降级为旁路可选能力时的决策背景。
-> 当前正式策略已经落地：AI 图不是默认主链，只保留为显式 optional side lane。
+> 这份文档保留的是早期把“无约束 AI override”降级为旁路能力时的决策背景。
+> 截至 2026-05-08，drawio 家族正式策略已经反向收口为“受提示词、参考图和人工验收约束的 AI mainline”：
+> `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 必须先执行 `prepare-ai-figures`，再由 `prepare-figures` 登记。
+> 本文不再代表当前执行口径。
 > 运行口径请优先以 `workflow/README.md`、`workflow/WORKSPACE_SPEC.md`、
 > `workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md` 和 `workflow/06-ai-prompt-guide.md` 为准。
 

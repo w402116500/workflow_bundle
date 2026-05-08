@@ -98,11 +98,11 @@ def _code_screenshot_font_candidates() -> list[Path]:
 
 def _detect_domain_key(title: str) -> str:
     lowered = title.lower()
-    trace_tokens = ["trace", "tea", "batch", "logistics", "qrcode", "溯源", "茶叶", "批次", "二维码"]
+    trace_tokens = ["trace", "traceability", "tea", "logistics", "qrcode", "溯源", "茶叶", "二维码", "supply chain", "供应链"]
     health_tokens = ["health", "medical", "ehr", "patient", "doctor", "健康", "医疗", "病历", "患者", "医生"]
     trace_score = sum(1 for token in trace_tokens if token in lowered)
     health_score = sum(1 for token in health_tokens if token in lowered)
-    if trace_score > 0 and trace_score >= health_score:
+    if trace_score >= 2 and trace_score >= health_score:
         return "traceability"
     if health_score > 0:
         return "health_record"

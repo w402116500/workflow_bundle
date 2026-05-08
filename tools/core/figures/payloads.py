@@ -159,28 +159,60 @@ def _health_record_use_case_payload(system_name: str) -> dict[str, Any]:
 
 
 def _generic_use_case_payload(system_name: str, modules: list[dict[str, Any]], roles: list[str]) -> dict[str, Any]:
-    labels: list[str] = []
-    for module in modules[: max(2, min(6, len(roles)))]:
-        label = str(module.get("label", "")).strip()
-        if not label:
+    module_labels: list[str] = []
+    for module in modules:
+        raw = str(module.get("label", "")).strip()
+        if not raw:
             continue
-        label = re.sub(r"模块$", "", label).strip()
-        if label not in labels:
-            labels.append(label)
-    if not labels:
-        labels = ["注册登录", "业务处理", "结果查询"]
+        label = re.sub(r"模块$", "", raw).strip()
+        if label and label not in module_labels:
+            module_labels.append(label)
 
-    left_roles = roles[: math.ceil(len(roles) / 2)]
+    default_by_role: dict[str, list[str]] = {
+        "管理员": ["登录注销", "账单管理", "人员管理", "供应商管理", "分类管理"],
+        "经理": ["经营统计", "销售分析", "库存巡检", "账单复核", "报表查询"],
+        "职员": ["注册登录", "账单录入", "账单查询", "信息维护", "个人中心"],
+        "普通用户": ["注册登录", "业务处理", "结果查询", "个人中心", "信息反馈"],
+        "用户": ["注册登录", "业务处理", "结果查询", "个人中心", "信息反馈"],
+    }
+
+    role_labels: dict[str, list[str]] = {}
+    for role in roles:
+        if role in default_by_role:
+            role_labels[role] = list(default_by_role[role])
+            continue
+        inferred: list[str] = []
+        for label in module_labels:
+            if any(token in label for token in ["身份", "用户", "登录"]):
+                inferred.append("注册登录")
+            elif any(token in label for token in ["主数据", "内容", "信息"]):
+                inferred.append("信息维护")
+            elif any(token in label for token in ["查询", "统计"]):
+                inferred.append("查询统计")
+            elif any(token in label for token in ["业务", "服务", "处理", "受理"]):
+                inferred.append("业务处理")
+            elif any(token in label for token in ["安全", "权限", "审计"]):
+                inferred.append("权限管理")
+        role_labels[role] = []
+        for item in inferred:
+            if item not in role_labels[role]:
+                role_labels[role].append(item)
+        if not role_labels[role]:
+            role_labels[role] = ["注册登录", "业务处理", "结果查询"]
+
+    left_roles = roles[: math.ceil(len(roles) / 2)] or ["用户"]
     right_roles = roles[math.ceil(len(roles) / 2) :]
     left_clusters = []
     right_clusters = []
     for role in left_roles:
+        labels = role_labels.get(role) or ["注册登录", "业务处理", "结果查询"]
         left_clusters.append(
-            _use_case_cluster(role, *[(f"{_slug(role)}_{idx}", label) for idx, label in enumerate(labels[: min(3, len(labels))], start=1)])
+            _use_case_cluster(role, *[(f"{_slug(role)}_{idx}", label) for idx, label in enumerate(labels[:5], start=1)])
         )
     for role in right_roles:
+        labels = role_labels.get(role) or ["注册登录", "业务处理", "结果查询"]
         right_clusters.append(
-            _use_case_cluster(role, *[(f"{_slug(role)}_{idx}", label) for idx, label in enumerate(labels[: min(3, len(labels))], start=1)])
+            _use_case_cluster(role, *[(f"{_slug(role)}_{idx}", label) for idx, label in enumerate(labels[:5], start=1)])
         )
 
     return {
@@ -489,36 +521,44 @@ def _generic_architecture_payload(
     chain_platform: str,
 ) -> dict[str, Any]:
     stack = manifest.get("detected_stack", {}) or {}
+    capabilities = manifest.get("project_capabilities", {}) or {}
+    blockchain_enabled = bool(capabilities.get("blockchain"))
     frontend = str(stack.get("frontend_framework") or "前端页面").strip()
     backend = str(stack.get("backend_framework") or "后端服务").strip()
     database = str(stack.get("database_kind") or "关系数据库").strip()
-    chain_sdk = str(stack.get("chain_sdk") or "链交互组件").strip()
-    chain_label = "区块链平台" if chain_platform == "auto" else chain_platform.upper()
+    chain_sdk = str(stack.get("chain_sdk") or "").strip()
+    chain_label = ""
+    if blockchain_enabled:
+        chain_label = "区块链平台" if chain_platform == "auto" else chain_platform.upper()
+
+    business_items = [backend, "权限判断与业务编排", "日志与状态回写"]
+    if blockchain_enabled:
+        business_items.insert(2, "链交互适配")
+
+    data_items = [database, "主业务数据", "审计与交易日志"]
+    chain_items: list[str] = []
+    if blockchain_enabled:
+        chain_items = [item for item in [chain_label, chain_sdk, "关键状态 / 摘要存证"] if str(item).strip() and str(item).strip().lower() != "none"]
     return {
         "system_name": system_name,
         "top_label": "统一业务入口",
-        "top_note": "前端请求经后端编排后分别落入数据库与链上可信状态",
+        "top_note": "前端请求经后端编排后落入核心业务数据与系统支撑能力",
         "presentation": {
             "title": "表现层",
             "items": [frontend, "业务页面交互", "结果展示与反馈"],
         },
         "business": {
             "title": "业务层",
-            "items": [backend, "权限判断与业务编排", "链交互适配", "日志与状态回写"],
+            "items": business_items,
         },
         "data": {
             "title": "数据层",
-            "items": [database, "主业务数据", "审计与交易日志"],
-        },
-        "chain": {
-            "title": "可信存证层",
-            "items": [chain_label, chain_sdk, "关键状态 / 摘要存证"],
+            "items": data_items,
         },
         "links": [
             {"label": "访问请求", "from": "top", "to": "presentation"},
             {"label": "接口调用", "from": "presentation", "to": "business"},
-            {"label": "链下存储", "from": "business", "to": "data"},
-            {"label": "链上校验", "from": "business", "to": "chain"},
+            {"label": "业务数据落库", "from": "business", "to": "data"},
         ],
     }
 

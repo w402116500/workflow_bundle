@@ -17,6 +17,10 @@ from core.shared.project_common import (
 )
 
 FIGURE_NO_RE = re.compile(r"^图(?P<figure_no>\d+\.\d+)\s*")
+SCAFFOLD_STUB_MARKERS = [
+    "> 本文件由 scaffold 自动生成，用于承接后续章节写作。",
+    "- 待补：将材料包中的 summary 与 evidence 转换为论文叙述，并保留证据可追溯性。",
+]
 
 
 def _should_initialize_chapter(path: Path) -> bool:
@@ -25,6 +29,15 @@ def _should_initialize_chapter(path: Path) -> bool:
     if not path.is_file():
         return False
     return not path.read_text(encoding="utf-8").strip()
+
+
+def _is_refreshable_scaffold_stub(path: Path) -> bool:
+    if not path.exists() or not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return True
+    return all(marker in text for marker in SCAFFOLD_STUB_MARKERS)
 
 
 def _build_summary_hint(section_names: list[str], material_pack: dict[str, Any]) -> list[str]:
@@ -222,7 +235,14 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
     polished_dir.mkdir(parents=True, exist_ok=True)
     literature_plan_rel = material_paths["literature_plan_md"].relative_to(workspace_root)
     chapter_profile = project_profile.get("chapter_profile", {})
+    queue_data = read_json(writing_paths["chapter_queue_json"]) if writing_paths["chapter_queue_json"].exists() else {"chapters": []}
+    queue_entries_by_chapter = {
+        str(entry.get("chapter") or ""): entry
+        for entry in queue_data.get("chapters", [])
+        if str(entry.get("chapter") or "").strip()
+    }
     initialized_chapters: list[str] = []
+    refreshed_chapters: list[str] = []
     skipped_existing_chapters: list[str] = []
 
     for filename, title, _ in CHAPTER_BLUEPRINT:
@@ -236,9 +256,14 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
             },
         )
         chapter_path = polished_dir / filename
+        queue_entry = queue_entries_by_chapter.get(filename, {})
+        chapter_status = str(queue_entry.get("status") or "").strip()
         if _should_initialize_chapter(chapter_path):
             write_text(chapter_path, _render_chapter(filename, chapter_info, material_pack, str(literature_plan_rel)))
             initialized_chapters.append(filename)
+        elif chapter_status in {"pending", "prepared"} and _is_refreshable_scaffold_stub(chapter_path):
+            write_text(chapter_path, _render_chapter(filename, chapter_info, material_pack, str(literature_plan_rel)))
+            refreshed_chapters.append(filename)
         else:
             skipped_existing_chapters.append(filename)
 
@@ -256,5 +281,6 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
         "project_profile_json": writing_paths["project_profile_json"],
         "project_profile_md": writing_paths["project_profile_md"],
         "initialized_chapters": initialized_chapters,
+        "refreshed_chapters": refreshed_chapters,
         "skipped_existing_chapters": skipped_existing_chapters,
     }

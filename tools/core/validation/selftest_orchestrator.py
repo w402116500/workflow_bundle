@@ -5,6 +5,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
+from PIL import Image
+from core.figures.ai_image_generation import default_ai_mainline_specs
+
 
 def run_fixture_stage(
     out_root: Path,
@@ -181,6 +184,46 @@ def run_fixture_stage(
             result, _, _ = run_command_fn(command, f"{idx:02d}-prepare-{slugify_name_fn(chapter)}", logs_dir)
             stage["commands"].append(result)
             require_fn(result["returncode"] == 0, f"prepare-chapter failed for {chapter}")
+
+        config_payload = read_json(config_path)
+        image_generation = dict(config_payload.get("image_generation") or {})
+        image_generation["enabled"] = True
+        config_payload["image_generation"] = image_generation
+        ai_specs = dict(config_payload.get("ai_figure_specs") or {})
+        default_specs = default_ai_mainline_specs(config_payload, fixture_workspace)
+        for figure_no, default_spec in default_specs.items():
+            ai_spec = dict(default_spec)
+            ai_spec.update(ai_specs.get(figure_no) or {})
+            ai_spec["enabled"] = True
+            ai_spec["override_builtin"] = True
+            ai_specs[figure_no] = ai_spec
+        config_payload["ai_figure_specs"] = ai_specs
+        write_json(config_path, config_payload)
+        manifest_figures: dict[str, dict[str, Any]] = {}
+        for figure_no in sorted(default_specs):
+            rel_path, seeded_ai_output = ai_figure_output_paths_fn(config_payload, fixture_workspace, figure_no)
+            seeded_ai_output.parent.mkdir(parents=True, exist_ok=True)
+            if not seeded_ai_output.exists():
+                Image.new("RGB", (960, 640), (255, 255, 255)).save(seeded_ai_output)
+            manifest_figures[figure_no] = {
+                "figure_no": figure_no,
+                "caption": str(((config_payload.get("ai_figure_specs") or {}).get(figure_no) or {}).get("caption") or f"图{figure_no} AI 图"),
+                "path": rel_path,
+                "status": "selftest-offline-seeded",
+                "override_builtin": True,
+            }
+        prompt_manifest_path = fixture_workspace / "docs" / "images" / "generated_ai" / "prompt_manifest.json"
+        prompt_manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        write_json(
+            prompt_manifest_path,
+            {
+                "schema_version": 1,
+                "provider": str(image_generation.get("provider", "") or ""),
+                "base_url": str(image_generation.get("base_url", "") or ""),
+                "output_dir": "docs/images/generated_ai",
+                "figures": manifest_figures,
+            },
+        )
 
         check_cmd = [python_executable, str(cli_path), "check-workspace", "--config", str(config_path)]
         check_result, _, _ = run_command_fn(check_cmd, "04-check-workspace", logs_dir)

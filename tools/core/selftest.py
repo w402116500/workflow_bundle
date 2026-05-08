@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
+
 from core.figures.ai_image_generation import ai_figure_output_paths
 from core.shared.bundle_version import bundle_version_info
 from core.docx.build import resolve_output_docx_path
@@ -84,6 +86,50 @@ GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
     "core-flow-test-table",
     "nonfunctional-test-table",
 ]
+AI_MAINLINE_FIGURES = ("3.1", "4.1", "4.3", "4.4", "4.5", "5.1")
+
+
+def _prepare_offline_ai_mainline_assets(config_path: Path, workspace_root: Path) -> None:
+    config = read_json(config_path)
+    image_generation = dict(config.get("image_generation") or {})
+    image_generation["enabled"] = True
+    config["image_generation"] = image_generation
+    ai_specs = dict(config.get("ai_figure_specs") or {})
+    for figure_no in AI_MAINLINE_FIGURES:
+        spec = dict(ai_specs.get(figure_no) or {})
+        spec["enabled"] = True
+        spec["override_builtin"] = True
+        ai_specs[figure_no] = spec
+        _, output_path = ai_figure_output_paths(config, workspace_root, figure_no)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        if not output_path.exists():
+            Image.new("RGB", (960, 640), (255, 255, 255)).save(output_path)
+    config["ai_figure_specs"] = ai_specs
+    write_json(config_path, config)
+
+    manifest_path = workspace_root / "docs" / "images" / "generated_ai" / "prompt_manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    existing = read_json(manifest_path) if manifest_path.exists() else {"schema_version": 1, "figures": {}}
+    figures = dict(existing.get("figures") or {})
+    for figure_no in AI_MAINLINE_FIGURES:
+        rel, _ = ai_figure_output_paths(config, workspace_root, figure_no)
+        figures[figure_no] = {
+            "figure_no": figure_no,
+            "caption": str(((config.get("ai_figure_specs") or {}).get(figure_no) or {}).get("caption") or f"图{figure_no} AI 图"),
+            "path": rel,
+            "status": "selftest-offline-seeded",
+            "override_builtin": True,
+        }
+    write_json(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "provider": str(image_generation.get("provider", "") or ""),
+            "base_url": str(image_generation.get("base_url", "") or ""),
+            "output_dir": "docs/images/generated_ai",
+            "figures": figures,
+        },
+    )
 GENERAL_SYSTEM_FIXTURE_COVERAGE = [
     {
         "stage_name": "general_system_fixture",
@@ -676,8 +722,8 @@ def _run_generic_general_system_fixture_stage(
             demo_test_kinds,
             f"{stage_name} test asset kinds are not aligned with the neutral-system chapter-6 contract",
         )
-        figure_map = ctx["config"].get("figure_map") or {}
         expected_reference_contracts = {
+            "3.1": ("drawio", "use_case", "candidate"),
             "4.1": ("drawio", "system_architecture", "stable"),
             "4.2": ("dbdia-er", "er_diagram", "stable"),
             "4.3": ("drawio", "flowchart", "stable"),
@@ -686,78 +732,7 @@ def _run_generic_general_system_fixture_stage(
             "4.6": ("plantuml", "sequence_diagram", "stable"),
             "5.1": ("drawio", "function_structure", "stable"),
         }
-        for figure_no, (library_id, diagram_type, template_level) in expected_reference_contracts.items():
-            figure_cfg = figure_map.get(figure_no) or {}
-            _record_assertion(
-                stage,
-                f"{stage_name}_reference_library_id::{figure_no}",
-                str(figure_cfg.get("reference_library_id") or "") == library_id,
-                figure_cfg.get("reference_library_id"),
-                f"{stage_name} figure {figure_no} did not bind to the expected reference library",
-            )
-            _record_assertion(
-                stage,
-                f"{stage_name}_reference_diagram_type::{figure_no}",
-                str(figure_cfg.get("reference_diagram_type") or "") == diagram_type,
-                figure_cfg.get("reference_diagram_type"),
-                f"{stage_name} figure {figure_no} did not bind to the expected reference diagram type",
-            )
-            _record_assertion(
-                stage,
-                f"{stage_name}_reference_template_level::{figure_no}",
-                str(figure_cfg.get("reference_template_level") or "") == template_level,
-                figure_cfg.get("reference_template_level"),
-                f"{stage_name} figure {figure_no} did not keep the expected reference template level",
-            )
-            template_input_rel = str(figure_cfg.get("reference_template_input") or "").strip()
-            template_input_path = workspace_root / template_input_rel if template_input_rel else workspace_root / "__missing__"
-            _record_assertion(
-                stage,
-                f"{stage_name}_reference_template_input_present::{figure_no}",
-                bool(template_input_rel) and template_input_path.exists(),
-                template_input_rel,
-                f"{stage_name} figure {figure_no} did not emit a reference template input sidecar",
-            )
-            if template_input_rel and template_input_path.exists():
-                template_input = read_json(template_input_path)
-                _record_assertion(
-                    stage,
-                    f"{stage_name}_reference_template_input_type::{figure_no}",
-                    str(template_input.get("diagram_type") or "") == diagram_type,
-                    template_input.get("diagram_type"),
-                    f"{stage_name} figure {figure_no} emitted a mismatched reference template input type",
-                )
-            instantiated_source_rel = str(figure_cfg.get("reference_instantiated_source") or "").strip()
-            instantiated_source_path = workspace_root / instantiated_source_rel if instantiated_source_rel else workspace_root / "__missing__"
-            _record_assertion(
-                stage,
-                f"{stage_name}_reference_instantiated_source_present::{figure_no}",
-                bool(instantiated_source_rel) and instantiated_source_path.exists(),
-                instantiated_source_rel,
-                f"{stage_name} figure {figure_no} did not emit an instantiated reference source file",
-            )
-        use_case_cfg = figure_map.get("3.1") or {}
-        _record_assertion(
-            stage,
-            f"{stage_name}_use_case_stays_non_reference_mainline",
-            not str(use_case_cfg.get("reference_library_id") or "").strip(),
-            use_case_cfg,
-            "builtin use-case diagram should remain outside the default reference-library mainline while it is still candidate-only",
-        )
-        _record_assertion(
-            stage,
-            f"{stage_name}_use_case_has_no_reference_template_input",
-            not str(use_case_cfg.get("reference_template_input") or "").strip(),
-            use_case_cfg.get("reference_template_input"),
-            "builtin use-case diagram should not emit a reference template input sidecar while candidate-only",
-        )
-        _record_assertion(
-            stage,
-            f"{stage_name}_use_case_has_no_reference_instantiated_source",
-            not str(use_case_cfg.get("reference_instantiated_source") or "").strip(),
-            use_case_cfg.get("reference_instantiated_source"),
-            "builtin use-case diagram should not emit a reference instantiated source while candidate-only",
-        )
+        ai_mainline_figures = {"3.1", "4.1", "4.3", "4.4", "4.5", "5.1"}
         review_set_cmd = [
             sys.executable,
             str(_bundle_cli_path()),
@@ -860,9 +835,27 @@ def _run_generic_general_system_fixture_stage(
             review_state_after_prepare_writing,
             "prepare-writing did not automatically request outline_pending_review",
         )
+        scaffold_refresh_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "scaffold",
+            "--config",
+            str(config_path),
+        ]
+        scaffold_refresh_result, scaffold_refresh_stdout, _ = _run_command(scaffold_refresh_cmd, "10a-scaffold-refresh-stub", logs_dir)
+        stage["commands"].append(scaffold_refresh_result)
+        _require(scaffold_refresh_result["returncode"] == 0, "scaffold refresh failed while checking refreshable stub behavior")
+        _record_assertion(
+            stage,
+            f"{stage_name}_scaffold_refreshable_stub",
+            "refreshed_chapters:" in scaffold_refresh_stdout,
+            scaffold_refresh_stdout,
+            "scaffold did not report refreshable chapter behavior",
+        )
         writing_clear_result, _, _ = _run_command(review_clear_cmd, "11-review-state-clear-after-writing", logs_dir)
         stage["commands"].append(writing_clear_result)
         _require(writing_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-writing review request")
+        _prepare_offline_ai_mainline_assets(config_path, workspace_root)
         prepare_figures_cmd = [
             sys.executable,
             str(_bundle_cli_path()),
@@ -873,6 +866,95 @@ def _run_generic_general_system_fixture_stage(
         prepare_figures_result, _, _ = _run_command(prepare_figures_cmd, "12-prepare-figures-auto-review", logs_dir)
         stage["commands"].append(prepare_figures_result)
         _require(prepare_figures_result["returncode"] == 0, "prepare-figures failed while checking automatic review-state request")
+        refreshed_ctx_after_figures = load_workspace_context(config_path)
+        refreshed_figure_map = refreshed_ctx_after_figures["config"].get("figure_map") or {}
+        prompt_manifest_path = workspace_root / "docs" / "images" / "generated_ai" / "prompt_manifest.json"
+        prompt_manifest_payload = read_json(prompt_manifest_path) if prompt_manifest_path.exists() else {"figures": {}}
+        for figure_no in sorted(ai_mainline_figures):
+            figure_cfg = refreshed_figure_map.get(figure_no) or {}
+            _record_assertion(
+                stage,
+                f"{stage_name}_ai_renderer_mainline::{figure_no}",
+                str(figure_cfg.get("renderer") or "") == "ai-image",
+                figure_cfg.get("renderer"),
+                f"{stage_name} figure {figure_no} did not switch to the AI image renderer mainline",
+            )
+            prompt_entry = ((prompt_manifest_payload.get("figures") or {}).get(figure_no) or {})
+            _record_assertion(
+                stage,
+                f"{stage_name}_ai_prompt_manifest_entry::{figure_no}",
+                bool(prompt_entry),
+                prompt_entry,
+                f"{stage_name} figure {figure_no} did not keep a prompt manifest entry for the AI mainline",
+            )
+        for figure_no in ("4.2", "4.6"):
+            figure_cfg = refreshed_figure_map.get(figure_no) or {}
+            library_id, diagram_type, template_level = expected_reference_contracts[figure_no]
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_library_id::{figure_no}",
+                str(figure_cfg.get("reference_library_id") or "") == library_id,
+                figure_cfg.get("reference_library_id"),
+                f"{stage_name} figure {figure_no} did not bind to the expected reference library",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_diagram_type::{figure_no}",
+                str(figure_cfg.get("reference_diagram_type") or "") == diagram_type,
+                figure_cfg.get("reference_diagram_type"),
+                f"{stage_name} figure {figure_no} did not bind to the expected reference diagram type",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_template_level::{figure_no}",
+                str(figure_cfg.get("reference_template_level") or "") == template_level,
+                figure_cfg.get("reference_template_level"),
+                f"{stage_name} figure {figure_no} did not keep the expected reference template level",
+            )
+            template_input_rel = str(figure_cfg.get("reference_template_input") or "").strip()
+            template_input_path = workspace_root / template_input_rel if template_input_rel else workspace_root / "__missing__"
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_template_input_present::{figure_no}",
+                bool(template_input_rel) and template_input_path.exists(),
+                template_input_rel,
+                f"{stage_name} figure {figure_no} did not emit a reference template input sidecar",
+            )
+            if template_input_rel and template_input_path.exists():
+                template_input = read_json(template_input_path)
+                _record_assertion(
+                    stage,
+                    f"{stage_name}_reference_template_input_type::{figure_no}",
+                    str(template_input.get("diagram_type") or "") == diagram_type,
+                    template_input.get("diagram_type"),
+                    f"{stage_name} figure {figure_no} emitted a mismatched reference template input type",
+                )
+            instantiated_source_rel = str(figure_cfg.get("reference_instantiated_source") or "").strip()
+            instantiated_source_path = workspace_root / instantiated_source_rel if instantiated_source_rel else workspace_root / "__missing__"
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_instantiated_source_present::{figure_no}",
+                bool(instantiated_source_rel) and instantiated_source_path.exists(),
+                instantiated_source_rel,
+                f"{stage_name} figure {figure_no} did not emit an instantiated reference source file",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_retained_deterministic_renderer::{figure_no}",
+                str(figure_cfg.get("renderer") or "") == "reference-source",
+                figure_cfg.get("renderer"),
+                f"{stage_name} figure {figure_no} did not keep the retained deterministic reference-source mainline",
+            )
+            if figure_no == "4.6" and instantiated_source_rel and instantiated_source_path.exists():
+                plantuml_svg_path = instantiated_source_path.with_suffix(".svg")
+                svg_text = plantuml_svg_path.read_text(encoding="utf-8", errors="replace") if plantuml_svg_path.exists() else ""
+                _record_assertion(
+                    stage,
+                    f"{stage_name}_sequence_svg_cjk_font_stack::{figure_no}",
+                    "font-family=\"WenQuanYi Zen Hei, DejaVu Sans, sans-serif\"" in svg_text,
+                    plantuml_svg_path.name if plantuml_svg_path.exists() else "__missing__",
+                    f"{stage_name} figure {figure_no} svg did not preserve the patched CJK font stack",
+                )
         review_state_after_prepare_figures = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
         _record_assertion(
             stage,

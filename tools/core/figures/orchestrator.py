@@ -9,33 +9,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from core.figures.ai_image_generation import ai_override_blocking_entries, resolved_ai_figure_entries
+from core.figures.ai_image_generation import ai_override_blocking_entries, resolved_ai_figure_entries, _enabled_ai_specs
 from core.figures import integration as _orchestration_mod
 from core.figures.payloads import (
-    _build_architecture_payload,
     _build_sequence_payload,
     _build_use_case_payload,
     _root_system_label,
     _sequence_payload_to_plantuml,
-    _shorten_label,
 )
-from core.figures.pillow import _render_architecture_png, _render_use_case_diagram_png
 from core.figures.renderers import (
-    _extract_chapter5_modules,
-    _preferred_dbdia_font_name,
-    build_batch_init_flow_dot,
-    build_general_system_access_flow_dot,
-    build_general_system_core_flow_dot,
-    build_general_system_feedback_flow_dot,
-    build_record_flow_dot,
-    build_trace_query_dot,
     dbdia_runtime_issue_messages,
     has_required_sidecars,
     plantuml_runtime_issue_messages,
-    render_dbdia_er_diagram_png,
-    render_function_structure_png,
-    render_graphviz_dot_png,
-    render_plantuml_png,
+    render_reference_source_png,
 )
 from core.figures.specs import (
     _build_generic_er_dsl,
@@ -77,14 +63,8 @@ GRAPHVIZ_RENDER_SCRIPT = GRAPHVIZ_WASM_VENDOR_ROOT / "render_dot.mjs"
 PLANTUML_VENDOR_ROOT = VENDOR_ROOT / "plantuml"
 PLANTUML_LIB_DIR = PLANTUML_VENDOR_ROOT / "lib"
 
-HEADING_L2_RE = re.compile(r"^##\s+5\.(?P<num>\d+)\s+(?P<title>.+?)\s*$")
-HEADING_L3_RE = re.compile(r"^###\s+5\.\d+\.\d+\s+(?P<title>.+?)\s*$")
-FUNCTION_STRUCTURE_RENDERER_VERSION = "v2-monochrome-module-tree"
-DBDIA_ER_RENDERER_VERSION = "v3-generic-dbdia-chen-vendor-vizjs-layout-options"
-USE_CASE_RENDERER_VERSION = "v3-clustered-uml-use-case"
-ARCHITECTURE_RENDERER_VERSION = "v1-layered-domain-fallback-architecture"
-PLANTUML_RENDERER_VERSION = "v1-vendored-plantuml-source-driven"
 SVG_RENDER_WIDTH_PX = 1665
+AI_REQUIRED_FIGURE_NUMBERS = frozenset({"3.1", "4.1", "4.3", "4.4", "4.5", "5.1"})
 
 @dataclass(frozen=True)
 class FigureSpec:
@@ -134,13 +114,8 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
     explicit_er_specs = _build_configured_er_specs(config, workspace_root, FigureSpec)
     explicit_plantuml_specs = _build_configured_plantuml_specs(config, workspace_root, FigureSpec)
 
-    chapter5_path = workspace_root / config.get("build", {}).get("input_dir", "polished_v3") / "05-系统实现.md"
     project_profile_path = writing_output_paths(config, workspace_root)["project_profile_json"]
     project_profile = _load_project_profile(config, workspace_root)
-    profile_metadata = (project_profile.get("metadata") or {}) if isinstance(project_profile, dict) else {}
-    domain_key = str(profile_metadata.get("domain_key") or "").strip().lower() or "general_system"
-    use_case_payload = _build_use_case_payload(config, manifest, workspace_root, project_profile)
-    architecture_payload = _build_architecture_payload(config, manifest, workspace_root, project_profile)
     sequence_payload = _build_sequence_payload(config, manifest, workspace_root, project_profile)
     reference_index: dict[str, FigureReferenceRecord] = {}
     for record in load_reference_library_records(workflow_ready_only=True):
@@ -155,79 +130,19 @@ def _build_specs(config: dict[str, Any], manifest: dict[str, Any], workspace_roo
         return reference_index.get(diagram_type)
 
     specs: list[FigureSpec] = []
-    if use_case_payload:
-        specs.append(
-            FigureSpec(
-                "3.1",
-                "图3.1 系统用例图",
-                "generated/fig3-1-use-case-diagram.png",
-                json.dumps(use_case_payload, ensure_ascii=False, sort_keys=True),
-                renderer="use_case",
-                source_paths=(project_profile_path,) if project_profile_path.exists() else (),
-                diagram_type="use_case",
-            )
-        )
-    specs.append(
-        FigureSpec(
-            "4.1",
-            "图4.1 系统总体架构图",
-            "generated/fig4-1-architecture.png",
-            json.dumps(architecture_payload, ensure_ascii=False, sort_keys=True),
-            renderer="pillow-architecture",
-            source_paths=(project_profile_path,) if project_profile_path.exists() else (),
-            diagram_type="system_architecture",
-            reference_record=_reference_record("system_architecture"),
-        )
-    )
     generic_er_spec = _build_generic_er_spec(config, manifest, workspace_root, FigureSpec)
     if generic_er_spec is not None:
         specs.append(generic_er_spec)
-    if domain_key == "traceability":
-        flow_specs = [
-            ("4.3", "图4.3 核心业务流程图一", "generated/fig4-3-batch-flow.png", build_batch_init_flow_dot()),
-            ("4.4", "图4.4 核心业务流程图二", "generated/fig4-4-record-flow.png", build_record_flow_dot()),
-            ("4.5", "图4.5 核心业务流程图三", "generated/fig4-5-trace-flow.png", build_trace_query_dot()),
-        ]
-    else:
-        flow_specs = [
-            ("4.3", "图4.3 核心业务流程图一", "generated/fig4-3-core-flow.png", build_general_system_core_flow_dot()),
-            ("4.4", "图4.4 核心业务流程图二", "generated/fig4-4-access-flow.png", build_general_system_access_flow_dot()),
-            ("4.5", "图4.5 核心业务流程图三", "generated/fig4-5-feedback-flow.png", build_general_system_feedback_flow_dot()),
-        ]
-    for figure_no, caption, output_name, code in flow_specs:
-        specs.append(
-            FigureSpec(
-                figure_no,
-                caption,
-                output_name,
-                code,
-                renderer="graphviz-dot",
-                diagram_type="flowchart",
-                reference_record=_reference_record("flowchart"),
-            )
-        )
     specs.append(
         FigureSpec(
             "4.6",
             "图4.6 关键交互时序图",
             "generated/fig4-6-sequence-diagram.png",
             _sequence_payload_to_plantuml(sequence_payload),
-            renderer="plantuml",
+            renderer="reference-source",
             source_paths=(project_profile_path,) if project_profile_path.exists() else (),
             diagram_type="sequence_diagram",
             reference_record=_reference_record("sequence_diagram"),
-        )
-    )
-    specs.append(
-        FigureSpec(
-            "5.1",
-            "图5.1 系统功能结构图",
-            "generated/fig5-1-function-structure.png",
-            "",
-            renderer="pillow",
-            source_paths=(chapter5_path,),
-            diagram_type="function_structure",
-            reference_record=_reference_record("function_structure"),
         )
     )
     merged = _merge_explicit_specs(specs, explicit_static_specs)
@@ -263,6 +178,112 @@ def resolve_final_figure_entries(
     return resolved
 
 
+def _required_ai_figure_defaults(config: dict[str, Any], manifest: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
+    project_profile = _load_project_profile(config, workspace_root)
+    profile_metadata = (project_profile.get("metadata") or {}) if isinstance(project_profile, dict) else {}
+    domain_key = str(profile_metadata.get("domain_key") or "").strip().lower() or "general_system"
+    use_case_payload = _build_use_case_payload(config, manifest, workspace_root, project_profile)
+
+    flow_intents: dict[str, str]
+    if domain_key == "traceability":
+        flow_intents = {
+            "4.3": "绘制论文黑白技术流程图，表达批次建档与初始化主流程。",
+            "4.4": "绘制论文黑白技术流程图，表达加工记录与流转登记主流程。",
+            "4.5": "绘制论文黑白技术流程图，表达追溯查询与结果反馈主流程。",
+        }
+    else:
+        flow_intents = {
+            "4.3": "绘制论文黑白技术流程图，表达核心业务受理主流程。",
+            "4.4": "绘制论文黑白技术流程图，表达权限校验与状态处理主流程。",
+            "4.5": "绘制论文黑白技术流程图，表达查询、反馈与结果展示主流程。",
+        }
+
+    actor_label = ""
+    left_clusters = list(use_case_payload.get("left_clusters") or [])
+    if left_clusters:
+        actor_label = str((left_clusters[0] or {}).get("actor") or "").strip()
+    use_case_intent = (
+        "绘制传统论文黑白 UML 用例图，严格使用参与者、小人、系统边界框、椭圆用例与 include/extend 关系。"
+    )
+    if actor_label:
+        use_case_intent += f" 当前主参与者为“{actor_label}”，请优先围绕该角色组织主用例。"
+
+    system_name = _root_system_label(str(config.get("metadata", {}).get("title") or manifest.get("title") or "系统").strip())
+    return {
+        "3.1": {
+            "caption": "图3.1 系统用例图",
+            "chapter": "第三章 需求分析",
+            "diagram_type": "use_case",
+            "intent": use_case_intent,
+        },
+        "4.1": {
+            "caption": "图4.1 系统总体架构图",
+            "chapter": "第四章 系统设计",
+            "diagram_type": "system_architecture",
+            "intent": (
+                f"绘制 {system_name} 的论文黑白总体架构图，采用分层结构，自上而下展示用户层、前端层、服务层与数据支撑层，"
+                "版式应接近传统本科毕业论文中的技术架构图。"
+            ),
+        },
+        "4.3": {
+            "caption": "图4.3 核心业务流程图一",
+            "chapter": "第四章 系统设计",
+            "diagram_type": "flowchart",
+            "intent": flow_intents["4.3"],
+        },
+        "4.4": {
+            "caption": "图4.4 核心业务流程图二",
+            "chapter": "第四章 系统设计",
+            "diagram_type": "flowchart",
+            "intent": flow_intents["4.4"],
+        },
+        "4.5": {
+            "caption": "图4.5 核心业务流程图三",
+            "chapter": "第四章 系统设计",
+            "diagram_type": "flowchart",
+            "intent": flow_intents["4.5"],
+        },
+        "5.1": {
+            "caption": "图5.1 系统功能结构图",
+            "chapter": "第五章 系统实现",
+            "diagram_type": "function_structure",
+            "intent": (
+                f"绘制 {system_name} 的论文黑白功能结构图，顶部为系统名称，中间为角色/功能分组，底部为竖排子功能模块，"
+                "严格保持论文功能结构图版式而不是概念示意图。"
+            ),
+        },
+    }
+
+
+def _missing_required_ai_entries(config: dict[str, Any], manifest: dict[str, Any], workspace_root: Path) -> list[dict[str, Any]]:
+    defaults = _required_ai_figure_defaults(config, manifest, workspace_root)
+    enabled_specs = _enabled_ai_specs(config, workspace_root)
+    ai_entries = resolved_ai_figure_entries(config, workspace_root)
+    missing: list[dict[str, Any]] = []
+    for figure_no in sorted(AI_REQUIRED_FIGURE_NUMBERS):
+        spec = enabled_specs.get(figure_no)
+        entry = ai_entries.get(figure_no)
+        if spec and entry and entry.get("builtin_override") and entry.get("ready"):
+            continue
+        default_spec = defaults[figure_no]
+        detail = "missing enabled ai_figure_specs entry"
+        if spec and not spec.get("override_builtin"):
+            detail = "override_builtin is false"
+        elif spec and entry and not entry.get("ready"):
+            detail = entry.get("blocking_reason") or "prepared AI image is missing"
+        missing.append(
+            {
+                "figure_no": figure_no,
+                "caption": default_spec["caption"],
+                "chapter": default_spec["chapter"],
+                "diagram_type": default_spec["diagram_type"],
+                "intent": default_spec["intent"],
+                "detail": detail,
+            }
+        )
+    return missing
+
+
 def resolved_figure_map(
     config: dict[str, Any],
     manifest: dict[str, Any],
@@ -276,16 +297,6 @@ _figure_spec_hash = lambda spec, config, manifest, workspace_root: _orchestratio
     config,
     manifest,
     workspace_root,
-    function_structure_renderer_version=FUNCTION_STRUCTURE_RENDERER_VERSION,
-    dbdia_er_renderer_version=DBDIA_ER_RENDERER_VERSION,
-    use_case_renderer_version=USE_CASE_RENDERER_VERSION,
-    architecture_renderer_version=ARCHITECTURE_RENDERER_VERSION,
-    plantuml_renderer_version=PLANTUML_RENDERER_VERSION,
-    heading_l2_re=HEADING_L2_RE,
-    heading_l3_re=HEADING_L3_RE,
-    shorten_label=_shorten_label,
-    preferred_dbdia_font_name=_preferred_dbdia_font_name,
-    extract_chapter5_modules=_extract_chapter5_modules,
 )
 _can_adopt_existing_output = _orchestration_mod.can_adopt_existing_output
 _dbdia_runtime_issue_messages = lambda: _orchestration_mod.dbdia_runtime_issue_messages_wrapped(
@@ -308,12 +319,18 @@ def figure_runtime_blocking_entries(
     seen: set[tuple[str, str]] = set()
     for spec in _build_specs(config, manifest, workspace_root):
         messages: list[str] = []
-        if spec.renderer == "dbdia-er":
-            messages = _dbdia_runtime_issue_messages()
-        elif spec.renderer == "graphviz-dot":
-            messages = _dbdia_runtime_issue_messages()
-        elif spec.renderer == "plantuml":
-            messages = _plantuml_runtime_issue_messages()
+        if spec.renderer == "reference-source":
+            source_format = str(getattr(getattr(spec, "reference_record", None), "source_format", "") or "").strip().lower()
+            if source_format == "drawio":
+                messages = [
+                    "drawio reference-source rendering has been retired from the formal figure pipeline; "
+                    "use ai_figure_specs + prepare-ai-figures for drawio-family thesis figures, "
+                    "or register an explicit PNG through static_figure_specs."
+                ]
+            elif source_format == "dbdia":
+                messages = _dbdia_runtime_issue_messages()
+            elif source_format == "plantuml":
+                messages = _plantuml_runtime_issue_messages()
         for message in messages:
             key = (spec.renderer, message)
             if key in seen:
@@ -343,6 +360,17 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
     if override_blockers:
         rendered = ", ".join(f"{item['figure_no']} -> {item['expected_path']}" for item in override_blockers)
         raise RuntimeError(f"missing AI override figure assets; run prepare-ai-figures first: {rendered}")
+
+    missing_required_ai = _missing_required_ai_entries(config, manifest, workspace_root)
+    if missing_required_ai:
+        rendered = "; ".join(
+            f"{item['figure_no']} {item['caption']} [{item['diagram_type']}] -> {item['detail']}"
+            for item in missing_required_ai
+        )
+        raise RuntimeError(
+            "drawio family figures are now AI-only and must be prepared via ai_figure_specs + prepare-ai-figures before "
+            f"prepare-figures can continue: {rendered}"
+        )
 
     diagram_dir = workspace_root / config.get("build", {}).get("diagram_dir", "docs/images")
     resolved_entries = resolve_final_figure_entries(config, manifest, workspace_root)
@@ -385,6 +413,22 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
         )
         relative_output_path = entry.path
         status = "rendered"
+        reference_template_input = build_reference_template_input(spec, config, manifest, workspace_root)
+        reference_template_input_relpath = ""
+        reference_instantiated_source_relpath = ""
+        instantiated_source_path: Path | None = None
+        if reference_template_input is not None:
+            sidecar_path = reference_template_input_path(spec, workspace_root)
+            sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+            write_json(sidecar_path, reference_template_input)
+            reference_template_input_relpath = make_relative(sidecar_path, workspace_root)
+            instantiated_source_path = instantiate_reference_source(spec, reference_template_input, workspace_root)
+            if instantiated_source_path is None:
+                candidate_path = reference_instantiated_source_path(spec, workspace_root)
+                if candidate_path is not None and candidate_path.exists():
+                    instantiated_source_path = candidate_path
+            if instantiated_source_path is not None and instantiated_source_path.exists():
+                reference_instantiated_source_relpath = make_relative(instantiated_source_path, workspace_root)
 
         if (
             output_path.exists()
@@ -396,21 +440,11 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
         elif output_path.exists() and _can_adopt_existing_output(spec, output_path) and has_required_sidecars(spec, workspace_root):
             status = "adopted"
         else:
-            if spec.renderer == "pillow":
-                chapter5_path = workspace_root / config.get("build", {}).get("input_dir", "polished_v3") / "05-系统实现.md"
-                project_title = config.get("metadata", {}).get("title") or manifest.get("title", "系统功能结构图")
-                render_function_structure_png(
-                    project_title,
-                    chapter5_path,
-                    output_path,
-                    heading_l2_re=HEADING_L2_RE,
-                    heading_l3_re=HEADING_L3_RE,
-                    shorten_label=_shorten_label,
-                    root_system_label=_root_system_label,
-                )
-            elif spec.renderer == "dbdia-er":
-                render_dbdia_er_diagram_png(
-                    spec,
+            if spec.renderer == "reference-source":
+                if instantiated_source_path is None or not instantiated_source_path.exists():
+                    raise RuntimeError(f"reference-source figure {spec.figure_no} is missing instantiated source")
+                render_reference_source_png(
+                    instantiated_source_path,
                     output_path,
                     workspace_root,
                     dbdia_source_root=DBDIA_SOURCE_ROOT,
@@ -420,28 +454,10 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
                     dbdia_build_root=DBDIA_BUILD_ROOT,
                     graphviz_render_script=GRAPHVIZ_RENDER_SCRIPT,
                     graphviz_vendor_root=GRAPHVIZ_WASM_VENDOR_ROOT,
-                    svg_render_width_px=SVG_RENDER_WIDTH_PX,
-                )
-            elif spec.renderer == "graphviz-dot":
-                render_graphviz_dot_png(
-                    spec,
-                    output_path,
-                    workspace_root,
-                    GRAPHVIZ_RENDER_SCRIPT,
-                    GRAPHVIZ_WASM_VENDOR_ROOT,
-                    SVG_RENDER_WIDTH_PX,
-                )
-            elif spec.renderer == "use_case":
-                _render_use_case_diagram_png(json.loads(spec.code), output_path)
-            elif spec.renderer == "pillow-architecture":
-                _render_architecture_png(json.loads(spec.code), output_path)
-            elif spec.renderer == "plantuml":
-                render_plantuml_png(
-                    spec,
-                    output_path,
-                    workspace_root,
                     plantuml_lib_dir=PLANTUML_LIB_DIR,
                     svg_render_width_px=SVG_RENDER_WIDTH_PX,
+                    render_options=spec.render_options,
+                    reference_record=spec.reference_record,
                 )
             elif spec.renderer == "static-image":
                 if not spec.source_paths:
@@ -449,21 +465,6 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
                 shutil.copyfile(spec.source_paths[0], output_path)
             else:
                 raise RuntimeError(f"unsupported figure renderer: {spec.renderer}")
-        reference_template_input = build_reference_template_input(spec, config, manifest, workspace_root)
-        reference_template_input_relpath = ""
-        reference_instantiated_source_relpath = ""
-        if reference_template_input is not None:
-            sidecar_path = reference_template_input_path(spec, workspace_root)
-            sidecar_path.parent.mkdir(parents=True, exist_ok=True)
-            write_json(sidecar_path, reference_template_input)
-            reference_template_input_relpath = make_relative(sidecar_path, workspace_root)
-            instantiated_source_path = instantiate_reference_source(spec, reference_template_input, workspace_root)
-            if instantiated_source_path is None:
-                candidate_path = reference_instantiated_source_path(spec, workspace_root)
-                if candidate_path is not None and candidate_path.exists():
-                    reference_instantiated_source_relpath = make_relative(candidate_path, workspace_root)
-            else:
-                reference_instantiated_source_relpath = make_relative(instantiated_source_path, workspace_root)
         figure_map[spec.figure_no] = {
             "caption": spec.caption,
             "path": relative_output_path,
