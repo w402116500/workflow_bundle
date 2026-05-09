@@ -90,12 +90,10 @@ def detect_chain_platform(project_root: Path, requested: str) -> tuple[str, str,
         return requested, "explicit", [f"chain platform fixed by user: {requested}"]
 
     scores, reasons = _score_chain_platform(project_root)
+    if scores["fisco"] == 0 and scores["fabric"] == 0:
+        return "", "none", ["no strong chain indicator found; treated as ordinary information system"]
     platform = "fisco" if scores["fisco"] >= scores["fabric"] else "fabric"
     confidence = "high" if abs(scores["fisco"] - scores["fabric"]) >= 3 else "medium"
-    if scores["fisco"] == 0 and scores["fabric"] == 0:
-        platform = "fabric"
-        confidence = "low"
-        reasons.append("no strong chain indicator found; defaulted to fabric as a lower-assumption blockchain placeholder")
     return platform, confidence, reasons
 
 
@@ -140,7 +138,7 @@ def detect_source_paths(project_root: Path, chain_platform: str) -> dict[str, st
         if chain_path is None:
             sol_file = _find_first_matching_file(project_root, ["*.sol"])
             chain_path = sol_file.parent if sol_file else None
-    else:
+    elif chain_platform == "fabric":
         for candidate in _find_candidate_dirs(project_root, ["chaincode", "chaincodes"]):
             if list(candidate.rglob("*.go")) or list(candidate.rglob("*.js")):
                 chain_path = candidate
@@ -181,7 +179,7 @@ def detect_source_paths(project_root: Path, chain_platform: str) -> dict[str, st
     }
     if chain_platform == "fisco":
         source_paths["contracts"] = make_relative(chain_path, project_root) if chain_path else ""
-    else:
+    elif chain_platform == "fabric":
         source_paths["chaincode"] = make_relative(chain_path, project_root) if chain_path else ""
     return source_paths
 
@@ -223,7 +221,7 @@ def detect_stack(project_root: Path, source_paths: dict[str, str], chain_platfor
     frontend_framework = "unknown"
     backend_framework = "unknown"
     database_kind = "unknown"
-    chain_sdk = CHAIN_LABELS[chain_platform]
+    chain_sdk = ""
 
     frontend_dir = project_root / source_paths["frontend"] if source_paths.get("frontend") else None
     if frontend_dir and frontend_dir.exists():
@@ -255,7 +253,7 @@ def detect_stack(project_root: Path, source_paths: dict[str, str], chain_platfor
 
     if chain_platform == "fisco":
         chain_sdk = "fisco-java-sdk" if backend_dir and "fisco" in "\n".join(_read_small_text(p) for p in backend_dir.rglob("*.java")).lower() else "fisco-bcos"
-    else:
+    elif chain_platform == "fabric":
         chain_sdk = "fabric-contract-api" if source_paths.get("chaincode") else "hyperledger-fabric"
 
     return {

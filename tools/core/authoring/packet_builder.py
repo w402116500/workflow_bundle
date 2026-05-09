@@ -61,12 +61,18 @@ def chapter_specific_prompt_lines(
     chapter: str,
     *,
     chapter1_section11_prompt: str,
+    blockchain_enabled: bool = False,
 ) -> list[str]:
     lines: list[str] = []
     if chapter == "01-绪论.md":
+        opening_route = (
+            "For chapter 1, structure the introduction around domain background -> structural pain points -> blockchain suitability -> research significance.\n"
+            if blockchain_enabled
+            else "For chapter 1, structure the introduction around domain background -> structural pain points -> information-system solution rationale -> research significance.\n"
+        )
         lines.extend(
             [
-                "For chapter 1, structure the introduction around domain background -> structural pain points -> blockchain suitability -> research significance.\n",
+                opening_route,
                 chapter1_section11_prompt,
                 "Section 1.2 must read as an academic literature review, grouped by research theme and development trend, rather than a project-summary or material-summary paragraph list.\n",
                 "Section 1.3 should summarize the research tasks, technical route, and expected contribution boundaries in a direct thesis voice, without drifting into detailed implementation chronology or test result narration.\n",
@@ -120,15 +126,25 @@ def chapter_specific_prompt_lines(
             ]
         )
     if chapter == "04-系统设计.md":
+        design_sequence = (
+            "For chapter 4, write it as a system-design chapter with a clear sequence: architecture -> modules -> database -> blockchain/chaincode -> business flows -> security/privacy.\n"
+            if blockchain_enabled
+            else "For chapter 4, write it as a system-design chapter with a clear sequence: architecture -> modules -> database -> business flows -> permissions/security -> runtime safeguards.\n"
+        )
+        flow_explanation = (
+            "For each flow subsection in 4.5, keep the flow diagram caption in place and explain the business trigger, backend coordination, and chain-side effect in that order.\n"
+            if blockchain_enabled
+            else "For each flow subsection in 4.5, keep the flow diagram caption in place and explain the business trigger, backend coordination, data state changes, and user-facing result in that order.\n"
+        )
         lines.extend(
             [
-                "For chapter 4, write it as a system-design chapter with a clear sequence: architecture -> modules -> database -> blockchain/chaincode -> business flows -> security/privacy.\n",
+                design_sequence,
                 "Keep every required figure and table marker literally in the manuscript, using the required output markers as the visible captions even when the staged asset title is a draft label such as '草案'.\n",
                 "In section 4.3.3, keep the packet-provided database summary table as a real markdown table before the explanatory paragraph.\n",
                 "Do not invent extra design tables such as module-mapping tables, field-level data dictionaries, or risk-summary tables when the packet does not actually provide them.\n",
                 "When table specs are provided for chapter 4, render their title, headers, and rows directly from the packet data instead of paraphrasing them into prose.\n",
                 "In the design chapter, emphasize structural decisions, data boundaries, and inter-module coordination, rather than repeating implementation details or test conclusions.\n",
-                "For each flow subsection in 4.5, keep the flow diagram caption in place and explain the business trigger, backend coordination, and chain-side effect in that order.\n",
+                flow_explanation,
                 "For section 4.5.4, keep the sequence diagram caption in place and explain the participant roles, request ordering, and key state changes in thesis-style prose instead of turning it into raw interface chronology.\n",
                 "For section 4.6, summarize risks and matching protection mechanisms in a design-oriented tone instead of writing it as a testing or operational checklist.\n",
                 "If section 4.6 has no staged security table asset, keep the section prose-only or use an explicit placeholder rather than inventing a new table.\n",
@@ -159,7 +175,13 @@ def build_prompts(
     code_contract_text: str,
     skill_rel_path: str,
     chapter_prompt_lines: list[str],
+    blockchain_enabled: bool = False,
 ) -> tuple[str, str]:
+    prohibited_sourcing_examples = (
+        "“根据数据库设计文档”“根据测试报告”“根据合约或链路设计文档”"
+        if blockchain_enabled
+        else "“根据数据库设计文档”“根据测试报告”"
+    )
     raw_prompt = (
         f"Write the chapter `{chapter}` for a computer thesis.\n"
         f"Target file: `{target_path}`.\n"
@@ -179,7 +201,7 @@ def build_prompts(
         "Avoid repository-facing wording in the manuscript, including phrases such as “证据路径”, raw file or script paths used as evidence, and meta statements about helping the paper itself.\n"
         "Do not mention repository filenames, page component filenames, backend service filenames, or literal route paths in the manuscript; describe their business role directly in thesis language.\n"
         "Avoid lead-in patterns such as “从运行环境看”“从接口分组看”“从目录结构看”. State the design or implementation point directly.\n"
-        "Avoid document-sourcing narration such as “根据链码设计文档”“根据数据库设计文档”“根据测试报告” or “测试依据主要来自……文档/报告”. Rewrite them as direct design, implementation, or test conclusions.\n"
+        f"Avoid document-sourcing narration such as {prohibited_sourcing_examples} or “测试依据主要来自……文档/报告”. Rewrite them as direct design, implementation, or test conclusions.\n"
         "For derived assets without a real source file, use the asset note/placeholder_text to keep a structured figure or table placeholder instead of deleting the asset.\n"
         f"Code evidence pack available at `{code_evidence_pack_rel_path}`; snippets dir: `{code_snippets_dir_rel_path}`; screenshots dir: `{code_screenshots_dir_rel_path}`.\n"
         f"Chapter-specific code evidence contract:\n{code_contract_text}\n"
@@ -207,6 +229,7 @@ def build_chapter_packet(
     status: str,
     mode: str,
     structure_source: str,
+    project_capabilities: dict[str, Any],
     target_path: str,
     word_guidance: str,
     outline_snapshot: dict[str, Any],
@@ -244,6 +267,7 @@ def build_chapter_packet(
         "status": status,
         "mode": mode,
         "structure_source": structure_source,
+        "project_capabilities": project_capabilities,
         "target_path": target_path,
         "word_guidance": word_guidance,
         "outline_snapshot": outline_snapshot,

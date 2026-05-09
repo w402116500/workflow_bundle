@@ -84,7 +84,9 @@ def build_chapter_packet(
     chapter_specific_prompt_lines = packet_builder_mod.chapter_specific_prompt_lines(
         chapter,
         chapter1_section11_prompt=chapter1_section11_prompt_fn(project_profile),
+        blockchain_enabled=bool((project_profile.get("project_capabilities") or {}).get("blockchain")),
     )
+    blockchain_enabled = bool((project_profile.get("project_capabilities") or {}).get("blockchain"))
     raw_prompt, polish_prompt = packet_builder_mod.build_prompts(
         chapter=chapter,
         target_path=target_path,
@@ -105,6 +107,7 @@ def build_chapter_packet(
         code_contract_text=code_contract_text,
         skill_rel_path=skill_rel_path,
         chapter_prompt_lines=chapter_specific_prompt_lines,
+        blockchain_enabled=blockchain_enabled,
     )
     return packet_builder_mod.build_chapter_packet(
         schema_version=chapter_packet_schema_version,
@@ -114,6 +117,7 @@ def build_chapter_packet(
         status=queue_entry["status"],
         mode=queue_entry["mode"],
         structure_source=chapter_structure_source_fn(project_profile, chapter),
+        project_capabilities=project_profile.get("project_capabilities") or {},
         target_path=target_path,
         word_guidance=chapter_word_guidance.get(chapter, "按章节需要控制篇幅"),
         outline_snapshot=outline_snapshot,

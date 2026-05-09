@@ -37,7 +37,7 @@ def extract_roles(
                 add_evidence(evidence, f"role keyword detected: {pattern}", path, project_root, pattern)
     for page_name in page_names:
         lower = page_name.lower()
-        for candidate in ["admin", "doctor", "patient", "farmer", "processor", "inspector", "logistics", "dealer", "consumer"]:
+        for candidate in ["admin", "doctor", "patient", "producer", "processor", "inspector", "logistics", "dealer", "consumer"]:
             if candidate in lower and candidate not in roles:
                 roles.append(candidate)
     return roles, evidence
@@ -52,7 +52,7 @@ def generic_role_row(role: str) -> list[str]:
         return [role, "负责平台配置、角色审核、运行监管或审计支撑。", "拥有管理与审计权限，但不直接替代业务角色处理核心业务数据。"]
     if role in {"用户", "患者", "消费者"}:
         return [role, "发起基础业务操作并查看与本人相关的处理结果。", "仅能访问与本人身份或授权关系直接相关的数据与功能入口。"]
-    if role in {"医生", "茶农", "加工厂", "质检机构", "物流商", "经销商", "生产方", "医院"}:
+    if role in {"医生", "生产方", "加工厂", "质检机构", "物流商", "经销商", "医院"}:
         return [role, "负责所属业务环节的数据录入、状态维护与结果反馈。", "仅能维护本角色负责环节的数据，不可越权修改其他主体的核心记录。"]
     return [role, "参与系统业务流程中的录入、审核或查询等操作。", "只能访问角色授权范围内的功能模块与业务对象。"]
 
@@ -119,7 +119,7 @@ def role_matrix_rows(domain_key: str, roles: list[str], *, role_domain_orders: d
     elif domain_key == "traceability":
         row_map = {
             "管理员": ["管理员", "维护平台用户、组织审核、预警处置与审计分析。", "可执行平台级治理与监管操作，但不替代业务主体填报生产流转数据。"],
-            "茶农": ["茶农", "登记种植批次、农事过程和原始产地信息。", "仅维护本人负责批次的基础生产数据。"],
+            "生产方": ["生产方", "登记生产批次、产地/原料和原始生产信息。", "仅维护本人负责批次的基础生产数据。"],
             "加工厂": ["加工厂", "维护加工、包装、入库等生产流转记录。", "仅能更新授权加工环节的信息，不能改写其他主体的历史记录。"],
             "质检机构": ["质检机构", "录入检测结果并输出批次质量结论。", "仅能维护检测相关数据，不参与生产与销售数据改写。"],
             "物流商": ["物流商", "更新运输节点、交接状态和物流追踪信息。", "仅能维护物流环节状态，不能修改批次源头信息。"],
@@ -193,6 +193,7 @@ def extract_deployment(
     *,
     add_evidence,
     find_doc_text_fn=find_doc_text,
+    blockchain_enabled: bool = False,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     summary: list[str] = []
     evidence: list[dict[str, Any]] = []
@@ -202,7 +203,7 @@ def extract_deployment(
     backend_report_doc = find_doc_text_fn(doc_texts, "TEST_REPORT", "test_report")
 
     if overall_doc:
-        summary.append("系统测试采用前端页面、后端服务、MySQL 数据库与 Hyperledger Fabric 测试网络组成的本地原型环境。")
+        summary.append("系统测试采用前端页面、后端服务、数据库与必要的支撑服务组成的本地原型环境。")
         runtime_lines = extract_markdown_section_lines(overall_doc[1], "### 2.4 运行环境与端口", limit=7)
         backend_port = ""
         frontend_port = ""
@@ -219,12 +220,15 @@ def extract_deployment(
                 chaincode_name = line.split("：", 1)[-1].strip("` ")
         if frontend_port or backend_port:
             summary.append(f"前端默认端口为 {frontend_port or '-'}，后端默认端口为 {backend_port or '-'}。")
-        if channel_name or chaincode_name:
+        if blockchain_enabled and (channel_name or chaincode_name):
             summary.append(f"链上测试环境使用通道 {channel_name or '-'} 与链码 {chaincode_name or '-'}。")
         add_evidence(evidence, "runtime summary extracted from overall document", overall_doc[0], project_root, overall_doc[0].stem)
 
     if manual_test_doc or frontend_test_doc:
-        summary.append("测试前需完成链码部署、基础数据初始化以及前后端服务启动。")
+        if blockchain_enabled:
+            summary.append("测试前需完成基础数据初始化、前后端服务启动以及合约或链码部署。")
+        else:
+            summary.append("测试前需完成基础数据初始化以及前后端服务启动。")
         if manual_test_doc:
             add_evidence(evidence, "manual full-flow preconditions captured", manual_test_doc[0], project_root, manual_test_doc[0].stem)
         if frontend_test_doc:
@@ -251,7 +255,7 @@ def extract_deployment(
     if not summary:
         for path, text in doc_texts:
             if any(keyword in text.lower() for keyword in ["部署", "运行", "start", "docker", "network.sh", "port", "启动"]):
-                summary.append("系统部署环境已覆盖前端、后端、数据库与链上网络的联合运行条件。")
+                summary.append("系统部署环境已覆盖前端、后端、数据库与必要支撑服务的联合运行条件。")
                 add_evidence(evidence, "deployment detail found in document", path, project_root, path.stem)
                 break
     return prepend_unique(summary, [], limit=8), evidence

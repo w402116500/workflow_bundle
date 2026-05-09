@@ -404,11 +404,11 @@ def summarize_backend_regression(
 
     if contains_any_token(combined_items, ["admin login", "failed login", "unauthorized", "jwt", "/api/auth/me"]):
         coverage.append("登录鉴权")
-    if contains_any_token(combined_items, ["organization registration", "pending review", "approval", "duplicate", "mspid"]):
+    if contains_any_token(combined_items, ["organization registration", "pending review", "approval", "duplicate", "org"]):
         coverage.append("机构审核")
     if contains_any_token(combined_items, ["role switching", "chain identity", "dictionary", "system parameter"]):
         coverage.append("角色切换与链上身份绑定")
-    if contains_any_token(combined_items, ["full batch lifecycle", "batch", "farm", "process", "inspection", "storage", "logistics", "sale"]):
+    if contains_any_token(combined_items, ["full batch lifecycle", "batch", "production", "process", "inspection", "storage", "logistics", "sale"]):
         coverage.append("批次建档与阶段流转")
     if contains_any_token(combined_items, ["trace-code", "public query", "anti-fake", "trace code", "reissue", "csv export"]):
         coverage.append("溯源码管理与公开查询")

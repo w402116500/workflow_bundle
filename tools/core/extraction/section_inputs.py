@@ -90,7 +90,12 @@ def build_section_inputs(
             extract_markdown_section_lines_fn(overall_doc[1], "### 3.4 业务主流程", limit=3),
             limit=12,
         )
-    deployment_summary, deployment_evidence = extract_deployment_fn(project_root, source_paths, doc_texts)
+    deployment_summary, deployment_evidence = extract_deployment_fn(
+        project_root,
+        source_paths,
+        doc_texts,
+        blockchain_enabled=blockchain_enabled,
+    )
     demo_summary, demo_evidence = extract_demo_evidence_fn(project_root, doc_texts)
     if code_pack.get("entries"):
         demo_summary.append(f"已生成 {len(code_pack['entries'])} 组关键代码截图证据，可支撑系统实现章节的代码取证与截图插入。")
@@ -153,7 +158,7 @@ def build_section_inputs(
             limit=10,
         )
     architecture_evidence = frontend_evidence[:3] + backend_evidence[:3] + db_evidence[:2] + blockchain_evidence[:4]
-    domain_key = detect_domain_key_fn(manifest["title"], api_items, page_names, flows)
+    domain_key = detect_domain_key_fn(manifest["title"], api_items, page_names, flows, blockchain_enabled=blockchain_enabled)
     normalized_roles = normalize_role_labels_fn(roles, role_evidence, domain_key)
     roles_summary = extract_role_outline_fn(function_doc[1]) if function_doc else []
     if normalized_roles:

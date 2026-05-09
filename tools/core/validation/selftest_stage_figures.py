@@ -161,6 +161,13 @@ def run_figure_runtime_prepare_checks(
         generic_relation_names,
         "fixture generic er fallback emitted duplicate relationship identifiers",
     )
+    record_assertion_fn(
+        stage,
+        "fixture_generic_er_chinese_labels",
+        bool(re.search(r"[\u4e00-\u9fff]", generic_er_dsl)),
+        generic_er_dsl,
+        "fixture generic er fallback should emit Chinese ER display labels",
+    )
 
     refreshed_fixture_config = read_json(config_path)
     generated_src_dir = fixture_workspace / "docs" / "images" / "generated_src"

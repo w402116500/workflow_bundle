@@ -96,15 +96,15 @@ def _code_screenshot_font_candidates() -> list[Path]:
     return deduped
 
 
-def _detect_domain_key(title: str) -> str:
+def _detect_domain_key(title: str, *, blockchain_enabled: bool = False) -> str:
     lowered = title.lower()
-    trace_tokens = ["trace", "traceability", "tea", "logistics", "qrcode", "溯源", "茶叶", "二维码", "supply chain", "供应链"]
+    trace_tokens = ["trace", "traceability", "logistics", "qrcode", "溯源", "二维码", "supply chain", "供应链"]
     health_tokens = ["health", "medical", "ehr", "patient", "doctor", "健康", "医疗", "病历", "患者", "医生"]
     trace_score = sum(1 for token in trace_tokens if token in lowered)
     health_score = sum(1 for token in health_tokens if token in lowered)
-    if trace_score >= 2 and trace_score >= health_score:
+    if blockchain_enabled and trace_score >= 2 and trace_score >= health_score:
         return "traceability"
-    if health_score > 0:
+    if blockchain_enabled and health_score > 0:
         return "health_record"
     return "general_system"
 
@@ -166,18 +166,18 @@ def _module_specs(domain_key: str) -> list[dict[str, Any]]:
             {
                 "key": "batch",
                 "label": "批次与主档管理",
-                "backend_keywords": ["batch", "garden", "category", "createbatch", "batchcode", "tracecode"],
-                "frontend_keywords": ["batch", "batches", "garden", "gardens", "categories"],
-                "backend_preferred_paths": ["batch_service.go", "garden_service.go", "category_service.go", "batch_lookup_service.go"],
-                "frontend_preferred_paths": ["batchespage.vue", "gardenspage.vue", "categoriespage.vue"],
+                "backend_keywords": ["batch", "origin", "material", "category", "createbatch", "batchcode", "tracecode"],
+                "frontend_keywords": ["batch", "batches", "origin", "material", "categories"],
+                "backend_preferred_paths": ["batch_service", "origin", "material", "category_service", "batch_lookup_service"],
+                "frontend_preferred_paths": ["batches", "origin", "material", "categories"],
             },
             {
                 "key": "record",
                 "label": "生产流转记录管理",
-                "backend_keywords": ["farm", "process", "inspection", "storage", "logistics", "sale", "record"],
-                "frontend_keywords": ["farmrecords", "processrecords", "inspectionreports", "storagerecords", "logisticsrecords", "salerecords"],
+                "backend_keywords": ["production", "process", "inspection", "storage", "logistics", "sale", "record"],
+                "frontend_keywords": ["productionrecords", "processrecords", "inspectionreports", "storagerecords", "logisticsrecords", "salerecords"],
                 "backend_preferred_paths": ["record_service.go", "record_flow_service.go", "record_list_service.go"],
-                "frontend_preferred_paths": ["farmrecordspage.vue", "processrecordspage.vue", "inspectionreportspage.vue", "storagerecordspage.vue", "logisticsrecordspage.vue", "salerecordspage.vue"],
+                "frontend_preferred_paths": ["productionrecords", "processrecords", "inspectionreports", "storagerecords", "logisticsrecords", "salerecords"],
             },
             {
                 "key": "trace",
@@ -699,7 +699,8 @@ def build_code_evidence_pack(ctx: dict[str, Any], output_paths: dict[str, Path] 
     backend_files = _list_backend_files(backend_dir)
     frontend_files = _list_frontend_files(frontend_dir)
 
-    domain_key = _detect_domain_key(manifest.get("title", ""))
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    domain_key = _detect_domain_key(manifest.get("title", ""), blockchain_enabled=blockchain_enabled)
     module_specs = _module_specs(domain_key)
     entries: list[dict[str, Any]] = []
     module_summary: list[dict[str, Any]] = []

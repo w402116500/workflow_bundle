@@ -98,7 +98,7 @@ def _chapter5_screenshot_module_order(modules: list[dict[str, Any]]) -> list[int
             score += 20
         if any(token in lowered for token in ["record", "flow", "stage", "流程", "记录", "流转", "档案"]):
             score += 60
-        if any(token in lowered for token in ["batch", "garden", "main", "主档", "批次"]):
+        if any(token in lowered for token in ["batch", "origin", "material", "main", "主档", "批次", "产地", "原料"]):
             score += 40
         if any(token in lowered for token in ["warning", "regulator", "freeze", "监管", "预警"]):
             score += 20
@@ -177,15 +177,15 @@ def _collect_text(material_pack: dict[str, Any], manifest: dict[str, Any]) -> st
 
 def derive_domain_profile(manifest: dict[str, Any], material_pack: dict[str, Any]) -> dict[str, str]:
     text = _collect_text(material_pack, manifest)
-    trace_tokens = ["traceability", "trace", "supply chain", "logistics", "溯源", "物流", "供应链", "茶叶", "二维码"]
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    trace_tokens = ["traceability", "trace", "supply chain", "logistics", "溯源", "物流", "供应链", "二维码"]
     health_tokens = ["health", "ehr", "medical", "健康档案", "病历", "医疗", "诊疗", "患者", "医生"]
     trace_score = sum(1 for token in trace_tokens if token in text)
     health_score = sum(1 for token in health_tokens if token in text)
-    if trace_score >= 2 and trace_score >= health_score:
+    if blockchain_enabled and trace_score >= 2 and trace_score >= health_score:
         return {"key": "traceability", "label": "产品溯源"}
-    if health_score > 0:
+    if blockchain_enabled and health_score > 0:
         return {"key": "health_record", "label": "健康档案"}
-    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
     if blockchain_enabled:
         return {"key": "generic_blockchain", "label": "通用区块链应用"}
     return {"key": "general_system", "label": "通用信息系统"}
@@ -204,21 +204,21 @@ def derive_roles(material_pack: dict[str, Any]) -> list[str]:
         ("操作员", "操作员"),
         ("审核员", "审核员"),
         ("审计员", "审计员"),
-        ("茶农", "茶农"),
         ("加工厂", "加工厂"),
         ("质检机构", "质检机构"),
         ("物流商", "物流商"),
         ("经销商", "经销商"),
         ("消费者", "消费者"),
         ("监管", "监管方"),
-        ("tea_farmer", "茶农"),
-        ("farmer", "茶农"),
+        ("生产方", "生产方"),
+        ("producer", "生产方"),
+        ("manufacturer", "生产方"),
+        ("farmer", "生产方"),
         ("processor", "加工厂"),
         ("inspector", "质检机构"),
         ("logistics", "物流商"),
         ("dealer", "经销商"),
         ("consumer", "消费者"),
-        ("manufacturer", "生产方"),
         ("regulator", "监管方"),
         ("admin", "管理员"),
         ("teacher", "教师"),
@@ -310,10 +310,10 @@ def _detect_modules(domain_key: str, manifest: dict[str, Any], material_pack: di
             {
                 "key": "batch",
                 "label": "批次与主档管理",
-                "patterns": ["batch", "garden", "category", "create", "product", "register", "批次", "茶园", "品类"],
+                "patterns": ["batch", "origin", "material", "category", "create", "product", "register", "批次", "产地", "原料", "品类"],
                 "sections": ["business_flows", "api_interfaces", "database_design", "blockchain_design"],
                 "subfunctions": [
-                    {"label": "茶园与品类主档维护实现", "keywords": ["garden", "category", "gardenspage"]},
+                    {"label": "品类与产地/原料主档维护实现", "keywords": ["origin", "material", "category", "producer"]},
                     {"label": "批次建档与链上登记实现", "keywords": ["batch", "createbatch", "create", "batchespage"]},
                     {"label": "批次状态维护与全流程入口实现", "keywords": ["status", "history", "trace", "freeze", "batch"]},
                 ],
@@ -321,10 +321,10 @@ def _detect_modules(domain_key: str, manifest: dict[str, Any], material_pack: di
             {
                 "key": "record",
                 "label": "生产流转记录管理",
-                "patterns": ["farm", "process", "inspection", "storage", "logistics", "sale", "record", "农事", "加工", "质检", "仓储", "物流", "销售"],
+                "patterns": ["production", "process", "inspection", "storage", "logistics", "sale", "record", "生产", "加工", "质检", "仓储", "物流", "销售"],
                 "sections": ["business_flows", "api_interfaces", "database_design", "blockchain_design"],
                 "subfunctions": [
-                    {"label": "生产环节记录录入实现", "keywords": ["farm", "process", "record", "farmrecords", "processrecords"]},
+                    {"label": "生产环节记录录入实现", "keywords": ["production", "process", "record", "records"]},
                     {"label": "仓储物流等流转记录实现", "keywords": ["storage", "logistics", "sale", "inspection", "createstoragerecord"]},
                     {"label": "批次阶段推进与结果展示实现", "keywords": ["status", "batch", "timeline", "record", "loaddata"]},
                 ],
@@ -637,10 +637,10 @@ def _base_required_assets(domain_key: str) -> dict[str, list[dict[str, Any]]]:
             _asset_requirement("tables", "module-design-mapping-table", "表4.1 功能模块—设计落点映射", section="4.2.1 模块划分与分层落点"),
             _asset_requirement("tables", "database-table-structure-sys-org", "表4.2-1 机构表 sys_org", section="4.3.3 主要数据表结构描述"),
             _asset_requirement("tables", "database-table-structure-sys-user", "表4.2-2 用户表 sys_user", section="4.3.3 主要数据表结构描述"),
-            _asset_requirement("tables", "database-table-structure-tea-batch", "表4.2-3 茶叶批次表 tea_batch", section="4.3.3 主要数据表结构描述"),
-            _asset_requirement("tables", "database-table-structure-tea-farm-record", "表4.2-4 农事记录表 tea_farm_record", section="4.3.3 主要数据表结构描述"),
-            _asset_requirement("tables", "database-table-structure-tea-inspection-report", "表4.2-5 质检报告表 tea_inspection_report", section="4.3.3 主要数据表结构描述"),
-            _asset_requirement("tables", "database-table-structure-tea-trace-code", "表4.2-6 溯源码表 tea_trace_code", section="4.3.3 主要数据表结构描述"),
+            _asset_requirement("tables", "database-table-structure-batch", "表4.2-3 批次表", section="4.3.3 主要数据表结构描述"),
+            _asset_requirement("tables", "database-table-structure-production-record", "表4.2-4 生产记录表", section="4.3.3 主要数据表结构描述"),
+            _asset_requirement("tables", "database-table-structure-inspection-report", "表4.2-5 质检报告表", section="4.3.3 主要数据表结构描述"),
+            _asset_requirement("tables", "database-table-structure-trace-code", "表4.2-6 溯源码表", section="4.3.3 主要数据表结构描述"),
             _asset_requirement("tables", "database-table-structure-bc-tx-record", "表4.2-7 链上交易映射表 bc_tx_record", section="4.3.3 主要数据表结构描述"),
             _asset_requirement("tables", "database-table-structure-log-trace-query", "表4.2-8 溯源查询日志表 log_trace_query", section="4.3.3 主要数据表结构描述"),
             _asset_requirement("tables", "blockchain-transaction-table", "表4.3 链码事务与关键链上能力清单", section="4.4 区块链与链码设计"),
@@ -977,6 +977,7 @@ def build_project_profile(manifest: dict[str, Any], material_pack: dict[str, Any
             "domain_key": domain["key"],
             "domain_label": domain["label"],
         },
+        "project_capabilities": manifest.get("project_capabilities") or {},
         "roles": roles,
         "core_modules": modules,
         "chapter_profile": chapter_profile,
@@ -1042,6 +1043,7 @@ def render_project_profile_md(profile: dict[str, Any]) -> str:
         f"- schema_version: {profile['metadata'].get('schema_version', 'unknown')}",
         f"- title: {profile['metadata']['title']}",
         f"- chain_platform: {profile['metadata']['chain_platform']}",
+        f"- blockchain_enabled: {bool((profile.get('project_capabilities') or {}).get('blockchain'))}",
         f"- domain_label: {profile['metadata']['domain_label']}",
         "",
         "## Roles",

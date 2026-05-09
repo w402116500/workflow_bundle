@@ -240,7 +240,7 @@ def select_references_for_chapter(registry: dict[str, Any], chapter: str, chapte
     return entries[:12]
 
 
-def brief_style_rules(chapter: str, research_contract_value: dict[str, Any]) -> list[str]:
+def brief_style_rules(chapter: str, research_contract_value: dict[str, Any], *, blockchain_enabled: bool = False) -> list[str]:
     rules = [
         "使用论文行文，不使用项目汇报或仓库说明口吻。",
         "优先使用“本研究”“本系统”“全文”，避免使用“本文”“本项目”。",
@@ -263,11 +263,13 @@ def brief_style_rules(chapter: str, research_contract_value: dict[str, Any]) -> 
             ]
         )
     elif chapter == "04-系统设计.md":
+        design_order = "架构 -> 模块 -> 数据库 -> 区块链/链码 -> 业务流程 -> 安全设计" if blockchain_enabled else "架构 -> 模块 -> 数据库 -> 业务流程 -> 权限安全 -> 运行保障"
+        flow_focus = "后端协同与链上效果" if blockchain_enabled else "后端协同、数据状态变化与用户侧结果"
         rules.extend(
             [
-                "第 4 章按“架构 -> 模块 -> 数据库 -> 区块链/链码 -> 业务流程 -> 安全设计”的顺序展开。",
+                f"第 4 章按“{design_order}”的顺序展开。",
                 "4.3.3 应先保留 packet 提供的结构化表格，再补设计解释；若 packet 未提供字段级数据字典资产，不得自行扩写为虚构字段表。",
-                "4.5 业务流程小节应先写触发条件，再写后端协同与链上效果。",
+                f"4.5 业务流程小节应先写触发条件，再写{flow_focus}。",
             ]
         )
     elif chapter == "05-系统实现.md":
@@ -279,7 +281,11 @@ def brief_style_rules(chapter: str, research_contract_value: dict[str, Any]) -> 
                 "若使用代码截图，只能作为可选实现证据，并且必须紧跟在对应的后端或前端代码块之后插入，不能单独生成“关键代码截图”小节。",
                 "代码截图仅作为可选实现证据插图使用，不编号，不写“图5.x”题注，也不单独形成图题段落。",
                 "每个子功能小节都必须同时出现“后端实现。”和“前端实现。”两段，顺序固定为后端在前、前端在后。",
-                "后端段落应落到接口、服务编排、角色校验、数据库写入和链上协同；前端段落应落到页面入口、表单/列表交互、状态反馈和路由跳转。",
+                (
+                    "后端段落应落到接口、服务编排、角色校验、数据库写入和链上协同；前端段落应落到页面入口、表单/列表交互、状态反馈和路由跳转。"
+                    if blockchain_enabled
+                    else "后端段落应落到接口、服务编排、角色校验、数据库读写和状态处理；前端段落应落到页面入口、表单/列表交互、状态反馈和路由跳转。"
+                ),
                 "优先直接嵌入工作区已抽取的真实代码片段；若存在真实页面截图，应放在对应前端实现段落之后。",
                 "chapter packet 已选中的 `test-screenshot` 不得省略；若同一前端小节分配到多张真实页面图，应连续嵌入该小节的前端段落之后，再接代码证据。",
                 "只能使用已抽取到工作区的真实代码证据与页面截图，不得自造代码块。",
@@ -409,7 +415,15 @@ def render_chapter_brief_md(packet: dict[str, Any], debug_packet_md_rel_path: st
                 lines.append(f"  - screenshot_evidence_ids: {brief_entry_ids(module.get('code_screenshots', []))}")
         lines.append("")
     lines.extend(["## 写作约束", ""])
-    lines.extend(markdown_bullet_lines(brief_style_rules(packet["chapter"], packet.get("research_contract", {}))))
+    lines.extend(
+        markdown_bullet_lines(
+            brief_style_rules(
+                packet["chapter"],
+                packet.get("research_contract", {}),
+                blockchain_enabled=bool((packet.get("project_capabilities") or {}).get("blockchain")),
+            )
+        )
+    )
     lines.extend(["", "## 推荐参考文献", ""])
     lines.extend(markdown_bullet_lines([f"[{ref['id']}] {ref['title']} ({ref['year']})" for ref in packet.get("recommended_references", [])]))
     lines.extend(["", "## 校验提醒", "", f"- validation_status: {packet.get('validation', {}).get('status', 'unknown')}"])

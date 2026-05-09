@@ -504,7 +504,7 @@ def _generic_role_row(role: str) -> list[str]:
         return [role, "负责平台配置、角色审核、运行监管或审计支撑。", "拥有管理与审计权限，但不直接替代业务角色处理核心业务数据。"]
     if role in {"用户", "患者", "消费者"}:
         return [role, "发起基础业务操作并查看与本人相关的处理结果。", "仅能访问与本人身份或授权关系直接相关的数据与功能入口。"]
-    if role in {"医生", "茶农", "加工厂", "质检机构", "物流商", "经销商", "生产方", "医院"}:
+    if role in {"医生", "生产方", "加工厂", "质检机构", "物流商", "经销商", "医院"}:
         return [role, "负责所属业务环节的数据录入、状态维护与结果反馈。", "仅能维护本角色负责环节的数据，不可越权修改其他主体的核心记录。"]
     return [role, "参与系统业务流程中的录入、审核或查询等操作。", "只能访问角色授权范围内的功能模块与业务对象。"]
 
@@ -520,7 +520,7 @@ def _role_matrix_rows(domain_key: str, roles: list[str]) -> list[list[str]]:
     elif domain_key == "traceability":
         row_map = {
             "管理员": ["管理员", "维护平台用户、组织审核、预警处置与审计分析。", "可执行平台级治理与监管操作，但不替代业务主体填报生产流转数据。"],
-            "茶农": ["茶农", "登记种植批次、农事过程和原始产地信息。", "仅维护本人负责批次的基础生产数据。"],
+            "生产方": ["生产方", "登记生产批次、产地/原料和原始生产信息。", "仅维护本人负责批次的基础生产数据。"],
             "加工厂": ["加工厂", "维护加工、包装、入库等生产流转记录。", "仅能更新授权加工环节的信息，不能改写其他主体的历史记录。"],
             "质检机构": ["质检机构", "录入检测结果并输出批次质量结论。", "仅能维护检测相关数据，不参与生产与销售数据改写。"],
             "物流商": ["物流商", "更新运输节点、交接状态和物流追踪信息。", "仅能维护物流环节状态，不能修改批次源头信息。"],
@@ -551,13 +551,13 @@ def _detect_domain_key(
     blockchain_enabled: bool = False,
 ) -> str:
     text = " ".join([title] + api_items + page_names + flow_items).lower()
-    trace_tokens = ["trace", "traceability", "logistics", "qrcode", "溯源", "茶叶", "二维码", "supply chain", "供应链"]
+    trace_tokens = ["trace", "traceability", "logistics", "qrcode", "溯源", "二维码", "supply chain", "供应链"]
     health_tokens = ["health", "medical", "ehr", "patient", "doctor", "医疗", "病历", "患者", "医生"]
     trace_score = sum(1 for token in trace_tokens if token in text)
     health_score = sum(1 for token in health_tokens if token in text)
-    if trace_score >= 2 and trace_score >= health_score:
+    if blockchain_enabled and trace_score >= 2 and trace_score >= health_score:
         return "traceability"
-    if health_score > 0:
+    if blockchain_enabled and health_score > 0:
         return "health_record"
     return "generic_blockchain" if blockchain_enabled else "general_system"
 
@@ -678,7 +678,7 @@ def _build_technology_assets(
     rows = [
         ["前端", stack.get("frontend_framework", "unknown"), "承担页面展示、表单交互、角色操作入口与状态反馈。"],
         ["后端", stack.get("backend_framework", "unknown"), "负责接口提供、业务编排、权限控制与数据处理。"],
-        ["数据库", stack.get("database_kind", "unknown"), "保存用户、业务主档、过程记录、测试与运行相关链下数据。"],
+        ["数据库", stack.get("database_kind", "unknown"), "保存用户、业务主档、过程记录、测试与运行相关数据。"],
     ]
     if blockchain_enabled:
         rows.extend(
@@ -803,8 +803,8 @@ def _build_derived_diagram_assets(
     if domain_key == "traceability":
         function_specs = [
             ("用户与权限管理", ["login", "register", "user", "org", "audit"], ["login", "register", "user"]),
-            ("批次与主档管理", ["batch", "garden", "category", "product"], ["batch", "batchtrace"]),
-            ("生产流转记录管理", ["farm", "process", "inspection", "storage", "logistics", "sale"], ["farm", "process", "inspection", "storage", "logistics", "sale"]),
+            ("批次与主档管理", ["batch", "origin", "material", "category", "product"], ["batch", "batchtrace"]),
+            ("生产流转记录管理", ["production", "process", "inspection", "storage", "logistics", "sale"], ["production", "process", "inspection", "storage", "logistics", "sale"]),
             ("溯源码与追溯查询", ["trace", "qrcode"], ["trace", "batchtrace"]),
             ("监管预警与审计分析", ["warning", "freeze", "recall", "history", "dashboard", "log"], ["warning", "dashboard", "audit"]),
         ]
@@ -1065,7 +1065,7 @@ def _build_traceability_design_table_assets(
                 chapter_candidates=["04-系统设计.md"],
                 section_candidates=["4.2.1 模块划分与分层落点"],
                 evidence_level="derived",
-                note="依据功能模块规划、前端页面规划、后端模块规划、数据库与链码设计文档汇总生成。",
+                note="依据功能模块规划、前端页面规划、后端模块规划、数据库设计与链路能力设计汇总生成。",
                 source_path_override=source_path,
                 table_headers=["功能模块", "主要职责", "前端落点", "后端/服务落点", "数据与链上落点"],
                 table_rows=module_rows,
@@ -1110,7 +1110,7 @@ def _build_blockchain_assets(
     blockchain_items: list[str],
     blockchain_evidence: list[dict[str, Any]],
     chaincode_doc: tuple[Path, str] | None = None,
-    chain_platform: str = "fabric",
+    chain_platform: str = "auto",
 ) -> dict[str, list[dict[str, Any]]]:
     assets = _empty_assets()
     doc_entries = (
@@ -1192,13 +1192,13 @@ def _test_module_case_specs(domain_key: str) -> list[dict[str, Any]]:
             },
             {
                 "label": "批次与主档管理",
-                "keywords": ["batch", "garden", "category", "farmer", "茶园", "批次", "品类"],
-                "focus": "验证品类、茶园、批次建档及批次历史查询是否能够贯通。",
+                "keywords": ["batch", "origin", "material", "category", "producer", "批次", "品类", "产地", "原料"],
+                "focus": "验证品类、产地/原料、批次建档及批次历史查询是否能够贯通。",
             },
             {
                 "label": "生产流转记录管理",
-                "keywords": ["farm", "process", "inspection", "storage", "logistics", "sale", "lifecycle", "流转"],
-                "focus": "验证农事、加工、质检、仓储、物流、销售等环节能否按阶段推进。",
+                "keywords": ["production", "process", "inspection", "storage", "logistics", "sale", "lifecycle", "流转"],
+                "focus": "验证生产、加工、质检、仓储、物流、销售等环节能否按阶段推进。",
             },
             {
                 "label": "溯源码与追溯查询",
@@ -1407,12 +1407,12 @@ def _build_test_assets(
             test_tool_desc = "前端全流程手动测试文档 + Playwright 补图脚本 + 浏览器开发者工具"
     else:
         if not backend_framework:
-            backend_framework = fallback_value(re.sub(r"`", "", backend_stack), "Gin + GORM + MySQL + Fabric Gateway")
+            backend_framework = fallback_value(re.sub(r"`", "", backend_stack), "待根据后端实现补充")
         if not database_label:
             database_label = "MySQL" if "mysql" in database_desc.lower() else "待根据数据库环境补充"
-        if not chain_platform:
+        if blockchain_enabled and not chain_platform:
             chain_platform = "Hyperledger Fabric 2.4.9" if "fabric" in f"{fabric_network} {deploy_text}".lower() else "待根据链网环境补充"
-        if not chain_sdk:
+        if blockchain_enabled and not chain_sdk:
             chain_sdk = "Fabric Gateway" if "gateway" in backend_stack.lower() or "gateway" in backend_text.lower() else "待补充"
         if not frontend_framework:
             frontend_framework = "Vue 3"
@@ -1454,7 +1454,7 @@ def _build_test_assets(
     if domain_key == "health_record":
         env_rows = [
             [
-                "服务端与链下数据",
+                "服务端与数据支撑",
                 f"{backend_framework} + {database_label}；后端接口基址 {backend_url or '待根据当前测试环境补充'}。",
                 _join_source_paths(frontend_test_path, overall_doc_path),
             ],
@@ -1517,7 +1517,7 @@ def _build_test_assets(
 
         env_rows = [
             [
-                "服务端与链下数据",
+                "服务端与数据支撑",
                 "；".join(backend_env_bits) + "。",
                 _join_source_paths(backend_report_path, start_doc_path, overall_doc_path),
             ],
@@ -1630,7 +1630,7 @@ def _build_test_assets(
                 "rows": [
                     ["1", "管理员正确登录并访问受保护接口", "登录成功；受保护接口返回正常结果", "登录成功；相关接口返回 200" if pick_result_line(["admin login"]) else "待补"],
                     ["2", "输入错误密码或未携带 Token 访问接口", "登录失败或返回 401", "错误登录被拦截；未授权访问返回 401" if pick_result_line(["failed login", "unauthorized", "jwt"]) else "待补"],
-                    ["3", "审核业务机构并提交重复 mspId", "审核成功；重复 mspId 返回业务冲突", "审核流程正常完成；重复 mspId 返回 409" if pick_result_line(["duplicate", "mspid", "409"]) or "409" in backend_text else "待补"],
+                    ["3", "审核业务机构并提交重复组织标识", "审核成功；重复组织标识返回业务冲突", "审核流程正常完成；重复组织标识返回 409" if pick_result_line(["duplicate", "org", "409"]) or "409" in backend_text else "待补"],
                     ["4", "非管理员角色登录后访问管理员页面", "无法进入管理员工作台", "业务角色未触发管理员工作台请求，越权访问被拦截" if pick_result_line(["dealer login", "dashboard request"]) else "待补"],
                 ],
             },
@@ -1638,10 +1638,10 @@ def _build_test_assets(
                 "kind": "batch-test-table",
                 "title": "批次与主档管理功能测试表",
                 "section": "6.2.2 批次与主档管理功能测试",
-                "note": "批次与主档管理测试表，围绕品类、茶园、批次和链上历史生成。",
+                "note": "批次与主档管理测试表，围绕品类、产地/原料、批次和链上历史生成。",
                 "rows": [
-                    ["1", "创建茶叶品类和茶园主档", "主档保存成功并可在页面查询", "创建成功；页面可正常回显"],
-                    ["2", "创建茶叶批次", "批次保存成功；自动生成唯一溯源码并完成链上登记", "批次创建成功；生成有效溯源码；链上交易写入成功" if pick_result_line(["batch", "trace code"]) else "待补"],
+                    ["1", "创建品类和产地/原料主档", "主档保存成功并可在页面查询", "创建成功；页面可正常回显"],
+                    ["2", "创建产品批次", "批次保存成功；自动生成唯一溯源码并完成链上登记", "批次创建成功；生成有效溯源码；链上交易写入成功" if pick_result_line(["batch", "trace code"]) else "待补"],
                     ["3", "查询批次详情与链上历史", "返回批次主档和链上历史记录", "页面可查看批次详情；链上历史可正常查询"],
                 ],
             },
@@ -1649,9 +1649,9 @@ def _build_test_assets(
                 "kind": "record-test-table",
                 "title": "生产流转记录管理功能测试表",
                 "section": "6.2.3 生产流转记录管理功能测试",
-                "note": "生产流转记录测试表，围绕农事、加工、质检、仓储、物流和销售等环节生成。",
+                "note": "生产流转记录测试表，围绕生产、加工、质检、仓储、物流和销售等环节生成。",
                 "rows": [
-                    ["1", "茶农提交农事记录", "农事记录保存成功并关联目标批次", "提交成功；页面和数据库均可查看记录"],
+                    ["1", "生产方提交生产记录", "生产记录保存成功并关联目标批次", "提交成功；页面和数据库均可查看记录"],
                     ["2", "加工厂与质检机构依次提交加工记录和质检记录", "阶段记录按顺序写入；质检结果正常回显", "加工与质检记录提交成功；批次状态按流程推进" if pick_result_line(["inspection", "process"]) else "待补"],
                     ["3", "物流商和经销商提交仓储、物流和销售记录", "后续阶段记录连续写入；批次全流程闭环形成", "仓储、物流和销售记录均成功保存并完成展示" if pick_result_line(["storage", "logistics", "sale"]) else "待补"],
                 ],
@@ -1681,10 +1681,10 @@ def _build_test_assets(
         ]
         core_flow_rows = [
             ["TC-01", "管理员", "登录并验证权限边界", "系统已初始化", "登录管理员账号并访问工作台", "进入工作台；摘要、预警和交易接口返回正常", "通过" if pick_result_line(["admin login"]) else "待补"],
-            ["TC-02", "管理员", "审核业务机构", "存在待审业务机构", "审核茶农与供应链机构", "审核通过；重复 mspId 冲突被正确拦截", "通过" if pick_result_line(["duplicate", "mspid", "409"]) or "409" in backend_text else "待补"],
-            ["TC-03", "茶农", "创建品类、茶园与批次", "茶农账号已审核通过", "创建主档并新建批次", "批次建档成功；生成有效溯源码；链上登记成功", "通过" if pick_result_line(["full batch lifecycle", "batch"]) else "待补"],
-            ["TC-04", "茶农", "提交农事记录", "已存在有效批次", "选择批次并提交农事记录", "农事记录保存成功并进入批次主线", "通过" if pick_result_line(["full batch lifecycle", "farm"]) else "待补"],
-            ["TC-05", "加工厂", "提交加工记录", "已存在农事阶段记录", "录入加工记录", "加工记录保存成功；批次阶段推进", "通过" if pick_result_line(["full batch lifecycle", "process"]) else "待补"],
+            ["TC-02", "管理员", "审核业务机构", "存在待审业务机构", "审核生产方与供应链机构", "审核通过；重复组织标识冲突被正确拦截", "通过" if pick_result_line(["duplicate", "org", "409"]) or "409" in backend_text else "待补"],
+            ["TC-03", "生产方", "创建品类、产地/原料与批次", "生产方账号已审核通过", "创建主档并新建批次", "批次建档成功；生成有效溯源码；链上登记成功", "通过" if pick_result_line(["full batch lifecycle", "batch"]) else "待补"],
+            ["TC-04", "生产方", "提交生产记录", "已存在有效批次", "选择批次并提交生产记录", "生产记录保存成功并进入批次主线", "通过" if pick_result_line(["full batch lifecycle", "production"]) else "待补"],
+            ["TC-05", "加工厂", "提交加工记录", "已存在生产阶段记录", "录入加工记录", "加工记录保存成功；批次阶段推进", "通过" if pick_result_line(["full batch lifecycle", "process"]) else "待补"],
             ["TC-06", "质检机构", "提交质检报告", "已存在加工阶段记录", "上传质检附件并提交质检结果", "质检记录保存成功；质量状态更新", "通过" if pick_result_line(["full batch lifecycle", "inspection"]) else "待补"],
             ["TC-07", "物流商", "提交仓储与物流记录", "已完成质检", "录入仓储和物流信息", "仓储、物流记录保存成功", "通过" if pick_result_line(["full batch lifecycle", "storage", "logistics"]) else "待补"],
             ["TC-08", "经销商", "提交销售记录", "已完成物流阶段", "录入销售信息", "销售记录保存成功；全流程闭环形成", "通过" if pick_result_line(["full batch lifecycle", "sale"]) else "待补"],

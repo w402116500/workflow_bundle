@@ -122,8 +122,8 @@ DEFAULT_CHAPTER_ORDER = [
     "08-致谢.md",
     "REFERENCES.md",
 ]
-DEFAULT_KEYWORDS_CN = "FISCO BCOS；区块链；健康档案；访问控制；存证审计"
-DEFAULT_KEYWORDS_EN = "FISCO BCOS; blockchain; health record; access control; notarization and audit"
+DEFAULT_KEYWORDS_CN = "系统设计；系统实现；软件工程；本科毕业设计；计算机应用"
+DEFAULT_KEYWORDS_EN = "system design; system implementation; software engineering; undergraduate thesis; computer application"
 CODE_RENDER_FONT_ENV_VAR = "THESIS_CODE_SCREENSHOT_FONT"
 CODE_RENDER_FONT_SIZE_PX = 13
 CODE_RENDER_BORDER_PX = 1
@@ -285,7 +285,7 @@ def _default_settings(workspace_root: Path | None = None) -> BuildSettings:
             "3.1": ("图3.1 系统用例图", diagram_dir / "image.png"),
             "4.1": ("图4.1 系统总体架构图", diagram_dir / "image-5.png"),
             "4.2": ("图4.2 数据库E-R图", diagram_dir / "image-4.png"),
-            "4.3": ("图4.3 上传确认链上存证流程图", diagram_dir / "image-2.png"),
+            "4.3": ("图4.3 核心业务处理流程图", diagram_dir / "image-2.png"),
             "4.4": ("图4.4 授权撤销权限校验流程图", diagram_dir / "image-6.png"),
             "4.5": ("图4.5 带权限查询与审计追溯流程图", diagram_dir / "image-3.png"),
             "5.1": ("图5.1 系统功能结构图", diagram_dir / "image-1.png"),

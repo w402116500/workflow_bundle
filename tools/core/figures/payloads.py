@@ -46,11 +46,11 @@ def _traceability_use_case_payload(system_name: str) -> dict[str, Any]:
         "system_name": _use_case_system_name(system_name),
         "left_clusters": [
             _use_case_cluster(
-                "茶农",
-                ("farmer_login", "注册登录"),
-                ("garden_manage", "茶园管理"),
+                "生产方",
+                ("producer_login", "注册登录"),
+                ("origin_manage", "产地/原料管理"),
                 ("batch_create", "批次建档"),
-                ("farm_record", "农事记录提交"),
+                ("production_record", "生产记录提交"),
                 ("trace_bind", "溯源码绑定"),
             ),
             _use_case_cluster(
@@ -231,10 +231,15 @@ def _infer_domain_key(
     workspace_root: Path,
     project_profile: dict[str, Any],
     roles: list[str] | None = None,
+    blockchain_enabled: bool | None = None,
 ) -> str:
+    if blockchain_enabled is None:
+        blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
     metadata = project_profile.get("metadata", {}) or {}
     raw_domain = str(metadata.get("domain_key") or config.get("metadata", {}).get("domain_key") or "").strip().lower()
     if raw_domain:
+        if raw_domain in {"health_record", "traceability", "generic_blockchain"} and not blockchain_enabled:
+            return "general_system"
         return raw_domain
 
     title = f"{config.get('metadata', {}).get('title', '')} {manifest.get('title', '')}".lower()
@@ -242,10 +247,13 @@ def _infer_domain_key(
     text = f"{title} {role_text}"
 
     health_tokens = ("health", "ehr", "medical", "doctor", "patient", "健康", "病历", "医疗", "患者", "医生")
-    trace_tokens = ("traceability", "trace", "batch", "tea", "logistics", "溯源", "批次", "茶叶", "物流", "经销")
-    if any(token in text for token in health_tokens):
+    trace_strong_tokens = ("traceability", "溯源", "追溯", "供应链", "qrcode", "二维码", "物流", "经销")
+    trace_weak_tokens = ("trace", "batch", "logistics", "supply", "批次")
+    if blockchain_enabled and any(token in text for token in health_tokens):
         return "health_record"
-    if any(token in text for token in trace_tokens):
+    if blockchain_enabled and any(token in text for token in trace_strong_tokens):
+        return "traceability"
+    if blockchain_enabled and sum(1 for token in trace_weak_tokens if token in text) >= 2:
         return "traceability"
     return "general_system"
 
@@ -261,12 +269,20 @@ def _build_use_case_payload(
         return None
 
     core_modules = list(project_profile.get("core_modules", []) or [])
-    domain_key = _infer_domain_key(config, manifest, workspace_root, project_profile, roles)
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    domain_key = _infer_domain_key(
+        config,
+        manifest,
+        workspace_root,
+        project_profile,
+        roles,
+        blockchain_enabled=blockchain_enabled,
+    )
 
     system_name = _root_system_label(config.get("metadata", {}).get("title") or manifest.get("title", "系统"))
-    if domain_key == "traceability":
+    if domain_key == "traceability" and blockchain_enabled:
         return _traceability_use_case_payload(system_name)
-    if domain_key == "health_record":
+    if domain_key == "health_record" and blockchain_enabled:
         return _health_record_use_case_payload(system_name)
     return _generic_use_case_payload(system_name, core_modules, roles)
 
@@ -438,12 +454,19 @@ def _build_sequence_payload(
 ) -> dict[str, Any]:
     roles = [str(item).strip() for item in project_profile.get("roles", []) if str(item).strip()]
     core_modules = list(project_profile.get("core_modules", []) or [])
-    domain_key = _infer_domain_key(config, manifest, workspace_root, project_profile, roles)
     chain_platform = str(config.get("metadata", {}).get("chain_platform") or manifest.get("chain_platform") or "auto").strip().lower()
     blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
-    if domain_key == "health_record":
+    domain_key = _infer_domain_key(
+        config,
+        manifest,
+        workspace_root,
+        project_profile,
+        roles,
+        blockchain_enabled=blockchain_enabled,
+    )
+    if domain_key == "health_record" and blockchain_enabled:
         return _health_record_sequence_payload(chain_platform)
-    if domain_key == "traceability":
+    if domain_key == "traceability" and blockchain_enabled:
         return _traceability_sequence_payload(chain_platform)
     return _generic_sequence_payload(
         roles,
@@ -473,7 +496,7 @@ def _health_record_architecture_payload(system_name: str, chain_platform: str) -
         },
         "chain": {
             "title": "可信存证层",
-            "items": [chain_label, "EhrAccessRegistry 合约", "档案摘要 / 授权状态 / 时间戳"],
+            "items": [chain_label, "访问授权合约", "档案摘要 / 授权状态 / 时间戳"],
         },
         "links": [
             {"label": "页面访问与结果回显", "from": "top", "to": "presentation"},
@@ -569,11 +592,18 @@ def _build_architecture_payload(
     workspace_root: Path,
     project_profile: dict[str, Any],
 ) -> dict[str, Any]:
-    domain_key = _infer_domain_key(config, manifest, workspace_root, project_profile)
     system_name = _root_system_label(config.get("metadata", {}).get("title") or manifest.get("title", "系统"))
     chain_platform = str(config.get("metadata", {}).get("chain_platform") or manifest.get("chain_platform") or "auto").strip().lower()
-    if domain_key == "health_record":
+    blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    domain_key = _infer_domain_key(
+        config,
+        manifest,
+        workspace_root,
+        project_profile,
+        blockchain_enabled=blockchain_enabled,
+    )
+    if domain_key == "health_record" and blockchain_enabled:
         return _health_record_architecture_payload(system_name, chain_platform)
-    if domain_key == "traceability":
+    if domain_key == "traceability" and blockchain_enabled:
         return _traceability_architecture_payload(system_name, chain_platform)
     return _generic_architecture_payload(system_name, manifest, chain_platform)

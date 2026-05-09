@@ -130,7 +130,6 @@ def load_workspace_context(config_path: Path) -> dict[str, Any]:
 
 
 def build_workspace_config(project_root: Path, title: str, workspace_root: Path, chain_platform: str, discipline: str | None) -> dict[str, Any]:
-    chain_label = CHAIN_LABELS[chain_platform]
     return {
         "workspace_name": slugify_name(title),
         "workspace_root": "../..",

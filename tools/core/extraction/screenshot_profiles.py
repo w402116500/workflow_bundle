@@ -147,15 +147,6 @@ LEGACY_HEALTH_RECORD_TEST_SCREENSHOT_RULES = [
             "auto_select": False,
         },
     },
-    {
-        "contains_any": ["tea-farmer-default-route-and-menu"],
-        "profile": {
-            "sections": ["5.2.3 用户管理与权限治理实现", "6.2.1 用户与权限管理功能测试", "6.2 功能测试"],
-            "selection_score": 16,
-            "selection_group": "identity-permission",
-            "auto_select": False,
-        },
-    },
 ]
 
 

@@ -57,7 +57,7 @@ def build_asset_pipeline(
             section_inputs["blockchain_items"],
             section_inputs["blockchain_evidence"],
             section_inputs["chaincode_doc"],
-            manifest.get("chain_platform", "fabric"),
+            str(manifest.get("chain_platform") or "auto"),
         )
         if blockchain_enabled
         else empty_assets_fn()

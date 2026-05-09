@@ -80,12 +80,13 @@ _extract_business_flows = lambda doc_texts, blockchain_items, api_items, project
     project_root,
     add_evidence=_add_evidence,
 )
-_extract_deployment = lambda project_root, source_paths, doc_texts: _extract_summaries_mod.extract_deployment(
+_extract_deployment = lambda project_root, source_paths, doc_texts, blockchain_enabled=False: _extract_summaries_mod.extract_deployment(
     project_root,
     source_paths,
     doc_texts,
     add_evidence=_add_evidence,
     find_doc_text_fn=_find_doc_text,
+    blockchain_enabled=blockchain_enabled,
 )
 _extract_demo_evidence = lambda project_root, doc_texts: _extract_summaries_mod.extract_demo_evidence(
     project_root,

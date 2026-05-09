@@ -4,8 +4,8 @@
   "discipline": "计算机类专业",
   "project_type": "general-system",
   "project_root": "/abs/path/to/project",
-  "chain_platform": "fabric",
-  "detection_confidence": "high",
+  "chain_platform": "",
+  "detection_confidence": "manual-template",
   "source_of_truth": {
     "thesis": "polished_v3",
     "evidence_docs": "docs/materials",
@@ -15,7 +15,7 @@
   "source_paths": {
     "frontend": "path/to/frontend",
     "backend": "path/to/backend",
-    "contracts": "path/to/contracts",
+    "contracts": "",
     "chaincode": "",
     "database": "path/to/schema.sql",
     "ops_docs": "README.md",
@@ -42,7 +42,7 @@
     "frontend_framework": "vue",
     "backend_framework": "spring-boot",
     "database_kind": "mysql",
-    "chain_sdk": "fisco-java-sdk"
+    "chain_sdk": ""
   },
   "missing_inputs": []
 }

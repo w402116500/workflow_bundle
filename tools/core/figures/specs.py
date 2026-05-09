@@ -29,6 +29,209 @@ def _default_static_output_name(figure_no: str) -> str:
     return f"generated/fig{_figure_no_slug(figure_no)}-static.png"
 
 
+ER_EXACT_LABELS = {
+    "workflow_template": "流程模板",
+    "approval_order": "审批订单",
+    "approval_node_record": "审批节点记录",
+    "approval_feedback_log": "审批反馈日志",
+    "work_order": "工单",
+    "part_replacement": "配件更换",
+    "monitor_record": "监测记录",
+}
+ER_TOKEN_LABELS = {
+    "access": "访问",
+    "account": "账号",
+    "address": "地址",
+    "admin": "管理员",
+    "alert": "告警",
+    "amount": "金额",
+    "applicant": "申请人",
+    "approval": "审批",
+    "audit": "审计",
+    "avatar": "头像",
+    "batch": "批次",
+    "category": "分类",
+    "code": "编码",
+    "comment": "评论",
+    "config": "配置",
+    "content": "内容",
+    "count": "数量",
+    "create": "创建",
+    "created": "创建",
+    "creator": "创建人",
+    "data": "数据",
+    "date": "日期",
+    "department": "部门",
+    "dept": "部门",
+    "description": "描述",
+    "detail": "明细",
+    "device": "设备",
+    "email": "邮箱",
+    "feedback": "反馈",
+    "file": "文件",
+    "flow": "流程",
+    "goods": "商品",
+    "group": "分组",
+    "id": "ID",
+    "image": "图片",
+    "info": "信息",
+    "item": "条目",
+    "level": "级别",
+    "log": "日志",
+    "message": "消息",
+    "mobile": "手机号",
+    "monitor": "监测",
+    "name": "名称",
+    "node": "节点",
+    "no": "编号",
+    "notice": "公告",
+    "number": "数量",
+    "operator": "操作人",
+    "order": "订单",
+    "parent": "父级",
+    "password": "密码",
+    "payment": "支付",
+    "permission": "权限",
+    "phone": "手机号",
+    "price": "价格",
+    "product": "商品",
+    "publish": "发布",
+    "publisher": "发布者",
+    "quantity": "数量",
+    "record": "记录",
+    "remark": "备注",
+    "replacement": "更换",
+    "role": "角色",
+    "score": "评分",
+    "setting": "设置",
+    "sort": "排序",
+    "source": "来源",
+    "status": "状态",
+    "system": "系统",
+    "target": "目标",
+    "template": "模板",
+    "time": "时间",
+    "title": "标题",
+    "total": "总",
+    "type": "类型",
+    "update": "更新",
+    "updated": "更新",
+    "user": "用户",
+    "workflow": "流程",
+}
+
+
+def _contains_cjk(text: str) -> bool:
+    import re
+
+    return bool(re.search(r"[\u4e00-\u9fff]", str(text or "")))
+
+
+def _extract_sql_comment(text: str) -> str:
+    import re
+
+    match = re.search(r"COMMENT\s*=\s*'([^']+)'", text, flags=re.IGNORECASE)
+    if not match:
+        match = re.search(r'COMMENT\s*=\s*"([^"]+)"', text, flags=re.IGNORECASE)
+    if not match:
+        match = re.search(r"COMMENT\s+'([^']+)'", text, flags=re.IGNORECASE)
+    if not match:
+        match = re.search(r'COMMENT\s+"([^"]+)"', text, flags=re.IGNORECASE)
+    return str(match.group(1)).strip() if match else ""
+
+
+def _compact_chinese_label(text: str) -> str:
+    import re
+
+    label = str(text or "").strip()
+    label = re.sub(r"[`\"'（）()【】\[\]{}]", "", label)
+    label = re.sub(r"\s+", "", label)
+    label = re.sub(r"(数据表|信息表|记录表|关系表|明细表|表)$", "", label)
+    return label
+
+
+def _identifier_parts(text: str) -> list[str]:
+    import re
+
+    raw = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(text or "").strip())
+    return [part.lower() for part in re.findall(r"[A-Za-z0-9]+", raw) if part]
+
+
+def _translate_identifier_label(text: str, fallback: str) -> str:
+    raw = str(text or "").strip()
+    if not raw:
+        return fallback
+    if _contains_cjk(raw):
+        return _compact_chinese_label(raw) or fallback
+    exact = ER_EXACT_LABELS.get(raw.lower())
+    if exact:
+        return exact
+    parts = _identifier_parts(raw)
+    labels: list[str] = []
+    unknown = False
+    for part in parts:
+        label = ER_TOKEN_LABELS.get(part)
+        if label:
+            labels.append(label)
+        elif part.isdigit():
+            labels.append(part)
+        else:
+            unknown = True
+    if labels and not unknown:
+        return "".join(labels)
+    return fallback
+
+
+def _unique_chinese_label(text: str, fallback: str, used: set[str], preferred: str = "") -> str:
+    base = _compact_chinese_label(preferred) if preferred and _contains_cjk(preferred) else ""
+    if not base:
+        base = _translate_identifier_label(text, fallback)
+    candidate = base
+    index = 2
+    while candidate in used:
+        candidate = f"{base}{index}"
+        index += 1
+    used.add(candidate)
+    return candidate
+
+
+def _er_relationship_label(target_label: str, current_label: str) -> str:
+    text = f"{target_label}{current_label}"
+    if "用户" in text:
+        if any(token in text for token in ("商品", "内容", "模板", "公告")):
+            return "发布"
+        if any(token in text for token in ("订单", "申请", "工单")):
+            return "创建"
+    if "订单" in text and any(token in text for token in ("明细", "条目", "项", "节点", "反馈")):
+        return "包含"
+    if any(token in text for token in ("分类", "类型")):
+        return "属于"
+    if "模板" in text:
+        return "创建"
+    if any(token in text for token in ("流程", "审批")):
+        return "流转"
+    if any(token in text for token in ("日志", "记录", "反馈")):
+        return "记录"
+    return "关联"
+
+
+def _unique_relationship_label(base_label: str, target_label: str, current_label: str, used: set[str]) -> str:
+    label = _sanitize_dbdia_identifier(base_label, fallback="关联")
+    if label not in used:
+        used.add(label)
+        return label
+    expanded = _sanitize_dbdia_identifier(f"{target_label}{base_label}{current_label}", fallback="关联")
+    if expanded not in used:
+        used.add(expanded)
+        return expanded
+    index = 2
+    while f"{expanded}{index}" in used:
+        index += 1
+    unique = f"{expanded}{index}"
+    used.add(unique)
+    return unique
+
+
 def _normalize_dbdia_render_options(raw_options: Any, figure_no: str) -> dict[str, Any]:
     import math
 
@@ -335,10 +538,12 @@ def _parse_sql_table_details(database_file: Path | None) -> list[dict[str, Any]]
                 {
                     "name": column_name,
                     "is_primary": column_name in primary_keys,
+                    "label": _extract_sql_comment(str(match.group(3) or "")),
                 }
             )
         if columns:
-            details.append({"table": table_name, "columns": columns})
+            table_comment = _extract_sql_comment(body)
+            details.append({"table": table_name, "label": table_comment, "columns": columns})
     return details
 
 
@@ -542,40 +747,49 @@ def _sanitize_dbdia_identifier(text: str, fallback: str = "关联") -> str:
     return normalized
 
 
-def _generic_er_relationship_name(target_table: str, current_table: str) -> str:
-    pair_name = f"关联_{target_table}_{current_table}"
-    return _sanitize_dbdia_identifier(pair_name, fallback="关联")
+def _generic_er_relationship_name(target_label: str, current_label: str) -> str:
+    return _sanitize_dbdia_identifier(_er_relationship_label(target_label, current_label), fallback="关联")
 
 
 def _build_generic_er_dsl(table_details: list[dict[str, Any]], fallback_table_names: list[str]) -> str:
     entity_lines: list[str] = []
     table_names: list[str] = []
+    entity_labels: dict[str, str] = {}
     seen_tables: set[str] = set()
+    used_entity_labels: set[str] = set()
     for detail in table_details:
         table_name = str(detail.get("table") or "").strip()
         if not table_name or table_name in seen_tables:
             continue
         seen_tables.add(table_name)
         table_names.append(table_name)
+        entity_label = _unique_chinese_label(table_name, "实体", used_entity_labels, str(detail.get("label") or ""))
+        entity_labels[table_name] = entity_label
         attributes: list[str] = []
+        used_attribute_labels: set[str] = set()
         for column in detail.get("columns", [])[:6]:
             name = str(column.get("name") or "").strip()
             if not name:
                 continue
-            attributes.append(f"_{name}_" if column.get("is_primary") else name)
+            attribute_label = _unique_chinese_label(name, "字段", used_attribute_labels, str(column.get("label") or ""))
+            attributes.append(f"_{attribute_label}_" if column.get("is_primary") else attribute_label)
         if not attributes:
-            attributes = ["_id_"]
-        entity_lines.append(f"{table_name}({', '.join(attributes)})")
+            attributes = ["_ID_"]
+        entity_lines.append(f"{entity_label}({', '.join(attributes)})")
 
     for table_name in fallback_table_names:
-        if table_name in seen_tables:
+        table_name = str(table_name or "").strip()
+        if not table_name or table_name in seen_tables:
             continue
         seen_tables.add(table_name)
         table_names.append(table_name)
-        entity_lines.append(f"{table_name}(_id_)")
+        entity_label = _unique_chinese_label(table_name, "实体", used_entity_labels)
+        entity_labels[table_name] = entity_label
+        entity_lines.append(f"{entity_label}(_ID_)")
 
     relation_lines: list[str] = []
     relation_seen: set[tuple[str, str]] = set()
+    used_relation_labels: set[str] = set()
     for detail in table_details:
         current_table = str(detail.get("table") or "").strip()
         if not current_table:
@@ -588,8 +802,11 @@ def _build_generic_er_dsl(table_details: list[dict[str, Any]], fallback_table_na
             if pair in relation_seen:
                 continue
             relation_seen.add(pair)
-            relation_name = _generic_er_relationship_name(target, current_table)
-            relation_lines.append(f"{target} --- 1 --- < {relation_name} > --- N --- {current_table}")
+            target_label = entity_labels.get(target, _translate_identifier_label(target, "实体"))
+            current_label = entity_labels.get(current_table, _translate_identifier_label(current_table, "实体"))
+            relation_base = _generic_er_relationship_name(target_label, current_label)
+            relation_name = _unique_relationship_label(relation_base, target_label, current_label, used_relation_labels)
+            relation_lines.append(f"{target_label} --- 1 --- < {relation_name} > --- N --- {current_label}")
 
     return "\n".join([*entity_lines, *([""] if relation_lines else []), *relation_lines]).strip()
 
