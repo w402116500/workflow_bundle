@@ -17,6 +17,7 @@ from core.figures.reference_guides import load_reference_guides_for_names, refer
 
 
 AI_IMAGE_SCHEMA_VERSION = 1
+AI_FIGURE_PROMPT_CONTRACT_VERSION = "technical-diagram-v2-white-bg-black-text"
 DEFAULT_IMAGE_GENERATION_CONFIG = {
     "enabled": False,
     "provider": "zetatechs-gemini",
@@ -35,6 +36,22 @@ DEFAULT_IMAGE_GENERATION_CONFIG = {
 BUILTIN_GENERATED_FIGURE_NUMBERS = frozenset({"3.1", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "5.1"})
 SUPPORTED_PROVIDERS = frozenset({"zetatechs", "zetatechs-openai-image", "zetatechs-gemini"})
 AI_MAINLINE_FIGURE_NUMBERS = frozenset({"3.1", "4.1", "4.3", "4.4", "4.5", "5.1"})
+
+
+def _global_ai_figure_contract_block() -> str:
+    return (
+        "通用生图合同（最高优先级，覆盖 prompt_override 与参考图）："
+        "硬性摘要：白色背景、黑色字体、黑色线条。"
+        "输出对象只能是计算机类毕业论文正文中的技术图主体，不是插画、海报、网页截图或宣传信息图。"
+        "不得在图内生成图题、图号、章节标题、页眉页脚、Fig.、Figure、水印、边缘说明栏或无关装饰标签。"
+        "画布背景必须为纯白色；所有文字必须为纯黑色；所有线条、箭头、边框、UML 符号和连接符必须为纯黑色。"
+        "禁止红、蓝、绿、黄、紫、橙等任何彩色、高饱和色、渐变色、发光色或装饰色；即使参考图含有颜色，也只能继承布局，输出为白底黑字黑线。"
+        "如确需区分模块，只能使用极浅灰作为非文字区域填充，不能影响白底黑字黑线的正式论文风格。"
+        "参考图只作为布局、图法、节点密度、线框风格和连接线风格参考，不是内容真源；不得复制参考图中的旧系统名称、旧模块名、旧图题、页码、噪点、错字或边缘装饰。"
+        "图内文本必须优先使用当前项目语义和简体中文短标签，除不可替代的技术专名外不得出现英文或中英混排。"
+        "节点、分组、连线和箭头必须对齐清楚，尽量使用直线或正交线，避免文字压线、文字出框、节点重叠、连线交叉、断线、悬空线和回折装饰线。"
+        "生成前按以下清单自检：图类型正确、白底黑字黑线、中文短标签、无图内题注、无页眉页脚、无水印、无彩色、无旧参考图文字残留。"
+    )
 
 
 def _bundle_root() -> Path:
@@ -286,6 +303,15 @@ def _load_prompt_manifest(config: dict[str, Any], workspace_root: Path) -> dict[
     return read_json(manifest_path)
 
 
+def _prompt_entry_is_current_asset(prompt_entry: dict[str, Any], spec_hash: str) -> bool:
+    if str(prompt_entry.get("spec_hash", "") or "").strip() != spec_hash:
+        return False
+    if str(prompt_entry.get("prompt_contract_version", "") or "").strip() != AI_FIGURE_PROMPT_CONTRACT_VERSION:
+        return False
+    status = str(prompt_entry.get("status", "") or "").strip()
+    return bool(status and status not in {"dry-run", "selftest-offline-seeded"})
+
+
 def _save_prompt_manifest(config: dict[str, Any], workspace_root: Path, manifest: dict[str, Any]) -> Path:
     manifest_path = _prompt_manifest_path(config, workspace_root)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -360,10 +386,12 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
         image_block = _reference_image_prompt_block(spec)
         if image_block:
             parts.append(image_block)
+        parts.append(_global_ai_figure_contract_block())
         return "\n\n".join(part for part in parts if part.strip())
 
     chain_platform = str(metadata.get("chain_platform", "") or "").strip().lower()
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform.upper()) if chain_platform else "普通信息系统"
+    blockchain_enabled = bool(chain_platform)
 
     def _infer_diagram_type() -> str:
         explicit = spec.get("diagram_type", "")
@@ -404,7 +432,8 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
     parts.extend(
         [
             "总体版式：横向排版，主体居中，层次清楚，留白充足，适合直接插入 A4 论文页面。",
-            "统一风格：白色背景，黑色或深灰色线条，线宽统一，二维平面技术图风格，像 UML 图、流程图、E-R 图或论文架构图。",
+            _global_ai_figure_contract_block(),
+            "统一风格：白色背景，黑色线条，线宽统一，二维平面技术图风格，像 UML 图、流程图、E-R 图或论文架构图。",
             "文字要求：使用简体中文标签，术语准确，文字数量精简，字号统一，保证图内文字清晰可读。",
             "禁止项：不要写实场景，不要人物插画，不要渐变背景，不要发光效果，不要 3D，不要卡通化，不要网页界面截图，不要代码块，不要大段说明文字，不要水印。",
             "版面禁项：不要在图内重复写图题，不要出现“第X章”“系统设计章”等章节字样，不要添加左侧或右侧辅助栏、竖排分区标签、边缘装饰标签或无关说明框。",
@@ -437,8 +466,12 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
                 "图形规范：按照标准流程图绘制。",
                 "开始/结束使用椭圆，处理步骤使用矩形，条件判断使用菱形，流程方向使用箭头。",
                 "布局要求：以自上而下主流程为主，分支判断清晰，必要时标注“是/否”等判断结果。",
-                "视觉要求：形状边框统一，节点对齐，尽量减少装饰性颜色。",
-                "抽象要求：如果流程涉及多个业务阶段或链上链下协同，不要把每个微观操作都展开成独立节点，应合并重复步骤，只保留论文需要表达的主线流程。",
+                "视觉要求：形状边框统一，节点对齐，不使用装饰性颜色。",
+                (
+                    "抽象要求：如果流程涉及多个业务阶段或链上链下协同，不要把每个微观操作都展开成独立节点，应合并重复步骤，只保留论文需要表达的主线流程。"
+                    if blockchain_enabled
+                    else "抽象要求：如果流程涉及多个业务阶段、审批状态或数据状态变化，不要把每个微观操作都展开成独立节点，应合并重复步骤，只保留论文需要表达的主线流程。"
+                ),
                 "密度要求：节点总数应控制在适合单页论文插图阅读的范围内，避免过密排布；当信息较多时，宁可适度抽象，也不要把文本挤满整张图。",
                 "文案要求：单个节点文字尽量精炼，优先使用短语级标签，不要在节点内堆叠过长的字段说明、参数列表或重复性的“生成ID/写入链上/返回结果”等细节。",
                 "边界要求：流程图主体之外不要再加论文页眉、页脚、顶端标题行、底部图题行或侧边泳道装饰标签；如果需要分区，只能在图内部使用简短中文分组标题。",
@@ -468,7 +501,7 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
                 "图形规范：绘制系统架构图或技术分层图。",
                 "采用分层结构，自上而下展示用户层、前端层、服务层、数据层或其他合理层次。",
                 "每层中的组件使用矩形框分组，连线清晰表达依赖和数据流向。",
-                "允许少量简洁的技术图标或框内英文技术名，但整体仍应以白底黑框、论文技术图风格为主，不要做成宣传海报。",
+                "允许少量不可替代的框内英文技术名，但整体仍应以白底黑框、论文技术图风格为主，不要做成宣传海报。",
             ]
         )
     else:
@@ -522,6 +555,7 @@ def _spec_hash(
     ]
     payload = {
         "schema_version": AI_IMAGE_SCHEMA_VERSION,
+        "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
         "provider": settings["provider"],
         "base_url": settings["base_url"],
         "response_format": settings["response_format"],
@@ -905,6 +939,19 @@ def ai_override_blocking_entries(config_path: Path) -> list[dict[str, Any]]:
                 }
             )
         if has_non_asset_blocker or entry["output_path"].exists():
+            if (
+                (not has_non_asset_blocker)
+                and entry["output_path"].exists()
+                and not entry.get("prompt_manifest_current", False)
+            ):
+                entries.append(
+                    {
+                        "figure_no": entry["figure_no"],
+                        "caption": entry["caption"],
+                        "expected_path": entry["path"],
+                        "reason": "stale-ai-image",
+                    }
+                )
             continue
         entries.append(
             {
@@ -920,6 +967,8 @@ def ai_override_blocking_entries(config_path: Path) -> list[dict[str, Any]]:
 def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
     settings = _image_generation_config(config, workspace_root)
     metadata = config.get("metadata", {}) or {}
+    prompt_manifest = _load_prompt_manifest(config, workspace_root)
+    prompt_entries = prompt_manifest.get("figures") or {}
     entries: dict[str, dict[str, Any]] = {}
     for spec in _enabled_ai_specs(config, workspace_root).values():
         figure_no = spec["figure_no"]
@@ -930,6 +979,7 @@ def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> 
         blocking_reason = ""
         prompt = ""
         spec_hash = ""
+        prompt_manifest_current = False
 
         if figure_no in BUILTIN_GENERATED_FIGURE_NUMBERS and not spec["override_builtin"]:
             blocking_reason = "builtin-conflict-without-override"
@@ -946,6 +996,11 @@ def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> 
             reference_guides = load_reference_guides_for_names(config, workspace_root, spec.get("reference_guides") or [])
             prompt = _build_prompt(metadata, spec, reference_guides)
             spec_hash = _spec_hash(settings, metadata, spec, prompt, reference_guides)
+            prompt_entry = prompt_entries.get(figure_no) if isinstance(prompt_entries, dict) else {}
+            prompt_manifest_current = _prompt_entry_is_current_asset(
+                prompt_entry if isinstance(prompt_entry, dict) else {},
+                spec_hash,
+            )
             if not output_path.exists():
                 blocking_reason = "missing-ai-image"
                 blocking_entries.append(
@@ -969,7 +1024,8 @@ def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> 
             "builtin_override": builtin_override,
             "spec_hash": spec_hash,
             "prompt": prompt,
-            "ready": not blocking_entries and output_path.exists(),
+            "prompt_manifest_current": prompt_manifest_current,
+            "ready": not blocking_entries and output_path.exists() and prompt_manifest_current,
             "blocking_reason": blocking_reason,
             "blocking_entries": blocking_entries,
         }
@@ -1026,7 +1082,7 @@ def run_prepare_ai_figures(
 
         if dry_run:
             status = "dry-run"
-        elif (not force) and output_path.exists() and existing_manifest.get("spec_hash") == spec_hash:
+        elif (not force) and output_path.exists() and _prompt_entry_is_current_asset(existing_manifest, spec_hash):
             status = "cached"
         else:
             image_bytes, revised_prompt = _request_generation(settings, api_key, spec, prompt)
@@ -1039,6 +1095,7 @@ def run_prepare_ai_figures(
             "caption": spec["caption"],
             "chapter": spec["chapter"],
             "intent": spec["intent"],
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
             "override_builtin": spec["override_builtin"],
             "model": spec["model"],
             "quality": spec["quality"],
@@ -1070,6 +1127,7 @@ def run_prepare_ai_figures(
 
     prompt_manifest_payload = {
         "schema_version": AI_IMAGE_SCHEMA_VERSION,
+        "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
         "provider": settings["provider"],
         "base_url": settings["base_url"],
         "output_dir": make_relative(settings["output_dir_path"], workspace_root),
@@ -1081,6 +1139,7 @@ def run_prepare_ai_figures(
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary = {
         "schema_version": AI_IMAGE_SCHEMA_VERSION,
+        "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
         "config_path": str(ctx["config_path"]),
         "provider": settings["provider"],
         "base_url": settings["base_url"],
@@ -1093,6 +1152,7 @@ def run_prepare_ai_figures(
 
     return {
         "config_path": str(ctx["config_path"]),
+        "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
         "output_dir": str(settings["output_dir_path"]),
         "prepared_figures": processed,
         "prompt_manifest_json": str(prompt_manifest_path),

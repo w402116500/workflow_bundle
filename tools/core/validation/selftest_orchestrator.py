@@ -6,7 +6,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 from PIL import Image
-from core.figures.ai_image_generation import default_ai_mainline_specs
+from core.figures.ai_image_generation import (
+    AI_FIGURE_PROMPT_CONTRACT_VERSION,
+    default_ai_mainline_specs,
+    resolved_ai_figure_entries,
+)
 
 
 def run_fixture_stage(
@@ -205,11 +209,18 @@ def run_fixture_stage(
             seeded_ai_output.parent.mkdir(parents=True, exist_ok=True)
             if not seeded_ai_output.exists():
                 Image.new("RGB", (960, 640), (255, 255, 255)).save(seeded_ai_output)
+        ai_entries = resolved_ai_figure_entries(config_payload, fixture_workspace)
+        for figure_no in sorted(default_specs):
+            entry = ai_entries.get(figure_no) or {}
+            rel_path, _ = ai_figure_output_paths_fn(config_payload, fixture_workspace, figure_no)
             manifest_figures[figure_no] = {
                 "figure_no": figure_no,
                 "caption": str(((config_payload.get("ai_figure_specs") or {}).get(figure_no) or {}).get("caption") or f"图{figure_no} AI 图"),
+                "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
                 "path": rel_path,
-                "status": "selftest-offline-seeded",
+                "prompt": str(entry.get("prompt") or ""),
+                "spec_hash": str(entry.get("spec_hash") or ""),
+                "status": "generated",
                 "override_builtin": True,
             }
         prompt_manifest_path = fixture_workspace / "docs" / "images" / "generated_ai" / "prompt_manifest.json"
@@ -218,6 +229,7 @@ def run_fixture_stage(
             prompt_manifest_path,
             {
                 "schema_version": 1,
+                "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
                 "provider": str(image_generation.get("provider", "") or ""),
                 "base_url": str(image_generation.get("base_url", "") or ""),
                 "output_dir": "docs/images/generated_ai",

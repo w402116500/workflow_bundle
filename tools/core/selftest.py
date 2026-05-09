@@ -8,7 +8,12 @@ from typing import Any
 
 from PIL import Image
 
-from core.figures.ai_image_generation import ai_figure_output_paths
+from core.figures.ai_image_generation import (
+    AI_FIGURE_PROMPT_CONTRACT_VERSION,
+    ai_figure_output_paths,
+    resolved_ai_figure_entries,
+)
+from core.figures.payloads import _build_use_case_payload
 from core.shared.bundle_version import bundle_version_info
 from core.docx.build import resolve_output_docx_path
 from core.docformat.facade import _load_document_format_profiles
@@ -111,19 +116,25 @@ def _prepare_offline_ai_mainline_assets(config_path: Path, workspace_root: Path)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     existing = read_json(manifest_path) if manifest_path.exists() else {"schema_version": 1, "figures": {}}
     figures = dict(existing.get("figures") or {})
+    ai_entries = resolved_ai_figure_entries(config, workspace_root)
     for figure_no in AI_MAINLINE_FIGURES:
         rel, _ = ai_figure_output_paths(config, workspace_root, figure_no)
+        entry = ai_entries.get(figure_no) or {}
         figures[figure_no] = {
             "figure_no": figure_no,
             "caption": str(((config.get("ai_figure_specs") or {}).get(figure_no) or {}).get("caption") or f"图{figure_no} AI 图"),
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
             "path": rel,
-            "status": "selftest-offline-seeded",
+            "prompt": str(entry.get("prompt") or ""),
+            "spec_hash": str(entry.get("spec_hash") or ""),
+            "status": "generated",
             "override_builtin": True,
         }
     write_json(
         manifest_path,
         {
             "schema_version": 1,
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
             "provider": str(image_generation.get("provider", "") or ""),
             "base_url": str(image_generation.get("base_url", "") or ""),
             "output_dir": "docs/images/generated_ai",
@@ -647,6 +658,16 @@ def _run_generic_general_system_fixture_stage(
         )
         _record_assertion(
             stage,
+            f"{stage_name}_chain_platform_empty_for_ordinary_system",
+            str(manifest.get("chain_platform") or "") == "" and str(ctx["config"].get("metadata", {}).get("chain_platform") or "") == "",
+            {
+                "manifest": manifest.get("chain_platform"),
+                "config": ctx["config"].get("metadata", {}).get("chain_platform"),
+            },
+            f"{stage_name} still carries a chain_platform default for an ordinary system",
+        )
+        _record_assertion(
+            stage,
             f"{stage_name}_no_chain_missing_inputs",
             not any("contracts" in item or "chaincode" in item for item in manifest.get("missing_inputs", [])),
             manifest.get("missing_inputs", []),
@@ -658,6 +679,17 @@ def _run_generic_general_system_fixture_stage(
             "blockchain_design" not in (material_pack.get("sections") or {}),
             list((material_pack.get("sections") or {}).keys()),
             f"{stage_name} material_pack still contains blockchain_design section",
+        )
+        deployment_summary = " ".join(
+            str(item)
+            for item in (((material_pack.get("sections") or {}).get("deployment_runtime") or {}).get("summary") or [])
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_deployment_summary_no_chain_setup",
+            not any(token in deployment_summary for token in ("链码部署", "合约或链码部署", "链上测试环境")),
+            deployment_summary,
+            f"{stage_name} deployment summary still carries chain-specific setup text",
         )
         _record_assertion(
             stage,
@@ -687,6 +719,34 @@ def _run_generic_general_system_fixture_stage(
             set(GENERAL_SYSTEM_MODULE_FAMILIES).issubset(set(code_module_keys)),
             code_module_keys,
             f"{stage_name} code evidence modules do not align with the neutral-system chapter-5 module contract",
+        )
+        no_chain_health_payload = _build_use_case_payload(
+            {"metadata": {"title": f"{fixture_title} 医疗患者系统"}},
+            {"title": f"{fixture_title} 医疗患者系统", "project_capabilities": {"blockchain": False}},
+            workspace_root,
+            {
+                "metadata": {"domain_key": "health_record"},
+                "roles": ["患者", "医生", "管理员"],
+                "core_modules": project_profile.get("core_modules", []),
+            },
+        )
+        no_chain_trace_payload = _build_use_case_payload(
+            {"metadata": {"title": f"{fixture_title} 供应链溯源系统"}},
+            {"title": f"{fixture_title} 供应链溯源系统", "project_capabilities": {"blockchain": False}},
+            workspace_root,
+            {
+                "metadata": {"domain_key": "traceability"},
+                "roles": ["生产方", "管理员", "用户"],
+                "core_modules": project_profile.get("core_modules", []),
+            },
+        )
+        no_chain_payload_text = f"{no_chain_health_payload} {no_chain_trace_payload}"
+        _record_assertion(
+            stage,
+            f"{stage_name}_figure_payload_domain_guard",
+            not any(token in no_chain_payload_text for token in ("健康档案", "链上身份绑定", "溯源码绑定", "公开追溯查询")),
+            no_chain_payload_text,
+            f"{stage_name} no-chain figure payload still resolves to a blockchain-specific domain template",
         )
         chapter4_sections = [
             str(item.get("title") or "")

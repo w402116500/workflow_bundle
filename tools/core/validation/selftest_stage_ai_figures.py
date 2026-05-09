@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image
+from core.figures.ai_image_generation import AI_FIGURE_PROMPT_CONTRACT_VERSION, resolved_ai_figure_entries
 
 
 def run_ai_figure_guide_override_checks(
@@ -322,6 +323,31 @@ def run_ai_figure_guide_override_checks(
             ((ai_manifest_entry.get("reference_guides") or [{}])[0].get("guide_name") == manual_guide_name),
             ((ai_manifest_entry.get("reference_guides") or [{}])[0].get("guide_name")),
         ),
+        (
+            "fixture_ai_prompt_white_bg_black_text_policy",
+            "白色背景、黑色字体、黑色线条" in str(ai_manifest_entry.get("prompt") or ""),
+            ai_manifest_entry.get("prompt"),
+        ),
+        (
+            "fixture_ai_prompt_reference_role_policy",
+            "参考图只作为布局、图法、节点密度、线框风格和连接线风格参考" in str(ai_manifest_entry.get("prompt") or ""),
+            ai_manifest_entry.get("prompt"),
+        ),
+        (
+            "fixture_ai_prepare_summary_contract_version",
+            str(ai_summary.get("prompt_contract_version") or "") == AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            ai_summary.get("prompt_contract_version"),
+        ),
+        (
+            "fixture_ai_prompt_manifest_contract_version",
+            str(ai_manifest.get("prompt_contract_version") or "") == AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            ai_manifest.get("prompt_contract_version"),
+        ),
+        (
+            "fixture_ai_prompt_contract_version",
+            str(ai_manifest_entry.get("prompt_contract_version") or "") == AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            ai_manifest_entry.get("prompt_contract_version"),
+        ),
     ):
         assertion = {"label": label, "ok": ok, "actual": actual}
         stage["assertions"].append(assertion)
@@ -360,10 +386,73 @@ def run_ai_figure_guide_override_checks(
             bool(minimal_manifest_entry.get("reference_images") or []),
             minimal_manifest_entry.get("reference_images") or [],
         ),
+        (
+            "fixture_ai_minimal_default_contract_version",
+            str(minimal_manifest_entry.get("prompt_contract_version") or "") == AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            minimal_manifest_entry.get("prompt_contract_version"),
+        ),
+        (
+            "fixture_ai_minimal_default_white_bg_black_text_policy",
+            "所有文字必须为纯黑色" in str(minimal_manifest_entry.get("prompt") or ""),
+            minimal_manifest_entry.get("prompt"),
+        ),
+        (
+            "fixture_ai_minimal_default_forbidden_caption_policy",
+            "不得在图内生成图题、图号、章节标题、页眉页脚" in str(minimal_manifest_entry.get("prompt") or ""),
+            minimal_manifest_entry.get("prompt"),
+        ),
     ):
         assertion = {"label": label, "ok": ok, "actual": actual}
         stage["assertions"].append(assertion)
         require_fn(assertion["ok"], "minimal AI default spec regression failed")
+
+    override_ai_config = read_json(config_path)
+    override_ai_config["ai_figure_specs"] = {
+        "4.3": {
+            "enabled": True,
+            "override_builtin": True,
+            "caption": "图4.3 核心业务流程图一",
+            "prompt_override": "绘制一张论文流程图，展示业务受理主流程。",
+        }
+    }
+    write_json(config_path, override_ai_config)
+    override_ai_prepare_cmd = [
+        python_executable,
+        str(cli_path),
+        "prepare-ai-figures",
+        "--config",
+        str(config_path),
+        "--fig",
+        "4.3",
+        "--dry-run",
+    ]
+    override_ai_prepare_result, _, _ = run_command_fn(
+        override_ai_prepare_cmd,
+        "12c-prepare-ai-figures-dry-run-prompt-override-contract",
+        logs_dir,
+    )
+    stage["commands"].append(override_ai_prepare_result)
+    require_fn(
+        override_ai_prepare_result["returncode"] == 0,
+        "fixture prepare-ai-figures failed for prompt_override contract policy",
+    )
+    override_manifest = read_json(ai_prompt_manifest_path)
+    override_manifest_entry = ((override_manifest.get("figures") or {}).get("4.3") or {})
+    for label, ok, actual in (
+        (
+            "fixture_ai_prompt_override_white_bg_black_text_policy",
+            "输出为白底黑字黑线" in str(override_manifest_entry.get("prompt") or ""),
+            override_manifest_entry.get("prompt"),
+        ),
+        (
+            "fixture_ai_prompt_override_no_old_reference_text_policy",
+            "不得复制参考图中的旧系统名称、旧模块名、旧图题" in str(override_manifest_entry.get("prompt") or ""),
+            override_manifest_entry.get("prompt"),
+        ),
+    ):
+        assertion = {"label": label, "ok": ok, "actual": actual}
+        stage["assertions"].append(assertion)
+        require_fn(assertion["ok"], "prompt_override should still receive the global AI figure contract")
 
     fixture_ai_config = read_json(config_path)
     fixture_ai_config["ai_figure_specs"] = {
@@ -428,6 +517,33 @@ def run_ai_figure_guide_override_checks(
 
     ai_output_path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (640, 360), (255, 255, 255)).save(ai_output_path)
+    refreshed_ai_config = read_json(config_path)
+    refreshed_ai_entries = resolved_ai_figure_entries(refreshed_ai_config, fixture_workspace)
+    refreshed_manifest = read_json(ai_prompt_manifest_path)
+    refreshed_manifest_figures = dict(refreshed_manifest.get("figures") or {})
+    for figure_no, refreshed_entry in refreshed_ai_entries.items():
+        if not refreshed_entry.get("builtin_override"):
+            continue
+        output_path = refreshed_entry.get("output_path")
+        if isinstance(output_path, Path):
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            if not output_path.exists():
+                Image.new("RGB", (640, 360), (255, 255, 255)).save(output_path)
+        refreshed_manifest_figures[figure_no] = {
+            "figure_no": figure_no,
+            "caption": str(refreshed_entry.get("caption") or f"图{figure_no} AI 图"),
+            "chapter": str(refreshed_entry.get("chapter") or ""),
+            "intent": str(refreshed_entry.get("intent") or ""),
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            "override_builtin": True,
+            "prompt": str(refreshed_entry.get("prompt") or ""),
+            "path": str(refreshed_entry.get("path") or ""),
+            "spec_hash": str(refreshed_entry.get("spec_hash") or ""),
+            "status": "generated",
+        }
+    refreshed_manifest["prompt_contract_version"] = AI_FIGURE_PROMPT_CONTRACT_VERSION
+    refreshed_manifest["figures"] = refreshed_manifest_figures
+    write_json(ai_prompt_manifest_path, refreshed_manifest)
 
     ai_register_cmd = [python_executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
     ai_register_result, _, _ = run_command_fn(

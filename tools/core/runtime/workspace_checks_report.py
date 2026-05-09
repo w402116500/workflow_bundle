@@ -124,6 +124,11 @@ def build_workspace_check_result(
                 rendered_ai_entries.append(
                     f"图{entry['figure_no']}: missing prepared AI asset at {entry['expected_path']}"
                 )
+            elif reason == "stale-ai-image":
+                rendered_ai_entries.append(
+                    f"图{entry['figure_no']}: prepared AI asset is stale for the current prompt/spec; "
+                    f"rerun prepare-ai-figures to refresh {entry['expected_path']}"
+                )
             elif reason == "missing-reference-guide":
                 rendered_ai_entries.append(
                     f"图{entry['figure_no']}: reference guide {guide_name or '<unknown>'} is missing; "
