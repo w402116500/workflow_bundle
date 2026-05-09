@@ -2,7 +2,7 @@
 
 这份文档专门解释 `workspace.json` 里的字段“是什么意思、做什么、谁会读、一般要不要改”。
 
-如果你想看一份完整可抄的配置形状，先看 [WORKFLOW_CONFIG_EXAMPLE.md](WORKFLOW_CONFIG_EXAMPLE.md) 和 [configs/examples/workspace-generic-blockchain.example.json](configs/examples/workspace-generic-blockchain.example.json)。
+如果你想看配置形状，先看 [WORKFLOW_CONFIG_EXAMPLE.md](WORKFLOW_CONFIG_EXAMPLE.md) 和 [templates/workspace-config.template.json](templates/workspace-config.template.json)。`configs/examples/workspace-generic-blockchain.example.json` 只作为区块链项目完整示例。
 
 ## 路径规则
 
@@ -25,7 +25,7 @@
 | `metadata.project_root` | 真实项目源码/材料根目录。 | `extract-code`、`extract`、图件构建 | 必改 |
 | `metadata.title` | 论文标题，也是默认构建输出名和图件标题的重要来源。 | `build`、`prepare-figures`、摘要 | 必改 |
 | `metadata.discipline` | 学科门类，用于模板、描述和部分默认文案。 | `intake`、写作侧材料 | 建议改 |
-| `metadata.chain_platform` | 链平台类型，如 `fabric`、`fisco`。 | `intake`、project profile、默认关键词 | 必改 |
+| `metadata.chain_platform` | 链平台类型；普通系统留空，区块链项目才填 `fabric`、`fisco` 等。 | `intake`、project profile、默认关键词 | 按项目能力填写 |
 
 ## `materials` 材料产物路径
 
@@ -194,12 +194,15 @@
 | `<fig>.enabled` | 是否启用该 AI 图号。 | `prepare-ai-figures` | drawio 家族正式主链图应启用 |
 | `<fig>.caption` | 该图的标准题注。 | AI manifest、最终 `figure_map` | 要填 |
 | `<fig>.chapter` | 所属章节文件。 | AI manifest、人工定位 | 建议填 |
-| `<fig>.intent` | 这张图想表达什么。 | prompt 构造 | 要填 |
+| `<fig>.intent` | 这张图想表达什么，是项目语义真源。 | prompt 构造 | 要填 |
 | `<fig>.diagram_type` | 图类型，如 `architecture`、`function_structure`。 | prompt 构造 | 强烈建议填 |
-| `<fig>.style_notes` | 风格和布局限制。 | prompt 构造 | 强烈建议填 |
+| `<fig>.style_notes` | 当前项目专属的风格、布局、节点和连线限制。 | prompt 构造 | 强烈建议填 |
 | `<fig>.override_builtin` | 是否覆盖默认确定性图。 | `prepare-ai-figures`、`prepare-figures` | drawio 家族正式主链图必须为 `true` |
-| `<fig>.reference_guides` | 依赖哪些 guide。 | `prepare-ai-figures` | 有 guide 时填 |
-| `<fig>.reference_images` | 直接给模型看的参考图。 | `prepare-ai-figures` | 可选 |
+| `<fig>.reference_guides` | 依赖哪些 guide，用于约束图法、符号、布局节奏和禁止项。 | `prepare-ai-figures` | 有 guide 时填 |
+| `<fig>.reference_images` | 直接给模型看的参考图，只能参考布局、图法、节点密度、线框风格和连线风格。 | `prepare-ai-figures` | 可选 |
+| `<fig>.prompt_override` | 单图完整提示词覆盖；工具仍会追加全局 AI 图合同，不能绕过白底黑字黑线、无图内题注、无旧参考文字残留等规则。 | `prepare-ai-figures` | 仅确需强收敛时填 |
+
+AI 生图通用合同见 `workflow/AI_FIGURE_CONTRACT.md`。`caption`、`intent`、`diagram_type` 与 `style_notes` 是内容真源，`reference_images` 不是内容真源，不能把旧系统名称、旧模块名或旧图题带入新图。
 
 ### `static_figure_specs`
 

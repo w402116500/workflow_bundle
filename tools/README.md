@@ -99,7 +99,10 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `prepare-ai-figures` 是 drawio 家族论文技术图的发布前置步骤，不再是可选旁路
 - 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类图，推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，并以 `gemini-3.1-flash-image-preview` 作为默认模型；如需继续走 OpenAI Image 兼容链，可把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`
-- `ai_figure_specs` 建议为每张图补齐 `diagram_type`、`style_notes` 与 `reference_guides`，把“图法规范”和“项目特化约束”拆开
+- `ai_figure_specs` 建议为每张图补齐 `diagram_type`、`intent`、`style_notes` 与 `reference_guides`，把“项目语义真源”和“图法规范”拆开；通用约束见 `workflow/AI_FIGURE_CONTRACT.md`
+- `reference_images` 只能约束布局、图法、节点密度、线框风格和连线风格，不能作为内容真源，不能把旧系统名、旧模块名或旧图题带入新图
+- `prepare-ai-figures` 会统一给默认 prompt 与 `prompt_override` 追加白色背景、黑色字体、黑色线条的通用生图合同；AI 技术图不能生成彩色、渐变或高饱和装饰色
+- 如果 prompt/spec/contract version 已变化但本地 AI PNG 仍是旧版本，`release-preflight` 与 `prepare-figures` 会按 stale AI asset 阻断，要求重新真实执行 `prepare-ai-figures`，不能用旧图缓存继续发布
 - `er` 图通常不纳入这轮 guide 驱动优化，继续优先走 `er_figure_specs + dbdia-er` 的确定性链路
 - Mermaid 文档输入已停用；`prepare-figures` 不再从项目文档中的 Mermaid fence 解析架构图、流程图或 E-R 图。旧工作区若仍保留 Mermaid fence，只会在 `check-workspace` 中收到迁移 warning。
 - `prepare-ai-figures` 生成的 PNG 不应内嵌图题、图号、章节标题、页眉页脚或 `Fig.` / `Figure`；这些题注应由论文正文与 DOCX 排版层统一插入

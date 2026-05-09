@@ -4,7 +4,8 @@
 
 - 首次理解或手工补配 workspace config 时，先读：
   - `workflow/WORKFLOW_CONFIG_EXAMPLE.md`
-  - `workflow/configs/examples/workspace-generic-blockchain.example.json`
+  - `workflow/templates/workspace-config.template.json`
+  - `workflow/configs/examples/workspace-generic-blockchain.example.json`（仅区块链项目参考）
 - 冷启动推荐顺序
   - `python3 workflow_bundle/tools/cli.py resume --config <workspace.json>`
   - 若输出 `workflow_signature_status: drifted`：`python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
@@ -90,6 +91,7 @@
 - `python3 workflow_bundle/tools/cli.py normalize-citations --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json> [--fig <图号>] [--force] [--dry-run]`
   - 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，这是正式主链前置步骤，不再只是可选旁路
+  - 会统一注入 `workflow/AI_FIGURE_CONTRACT.md` 所述的白底黑字黑线、无图内题注、参考图只做版式参考等合同约束
 - `python3 workflow_bundle/tools/cli.py check-workspace --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
@@ -121,7 +123,8 @@
 ## 默认配置
 
 - 当前活动工作区指针：`workflow_bundle/workflow/configs/active_workspace.json`
-- canonical workspace 示例：`workflow/configs/examples/workspace-generic-blockchain.example.json`
+- minimal workspace 模板：`workflow/templates/workspace-config.template.json`
+- blockchain workspace 示例：`workflow/configs/examples/workspace-generic-blockchain.example.json`
 - 示例工作区配置：`workflow/configs/current_workspace.json`（仅示例，不再作为当前项目默认值）
 - 项目清单：`workflow/configs/current_project_manifest.json`
 - 若配置仍指向 bundle 示例或 `workspace_root` 位于 `workflow_bundle/` 仓库内，`extract`、`scaffold`、`prepare-writing`、`prepare-figures` 等变更型命令会直接阻断

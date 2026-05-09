@@ -35,6 +35,8 @@ Generalized mainline complete; current-facing docs synchronized
   - [x] Differentiate ordinary-system flowchart template semantics for `4.3 / 4.4 / 4.5` so the three generated drawio-native Chapter 4 process figures no longer collapse to one generic order-flow shape
 - [x] Promote ordinary-system `3.1` from the thin basic use-case fallback to the role-aware complex candidate template path with auxiliary use cases and `include/extend` relations
 - [x] Retire drawio-family deterministic mainline execution and require `prepare-ai-figures` for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+- [x] Formalize the AI figure prompt/reference-image contract so drawio-family AI diagrams stay generic, white-background black-text, and project-semantics driven
+- [x] Complete a current-mainline old-project leakage audit and remove live ordinary-system leaks from intake defaults, writing packets, material packs, AI prompts, DOCX fallbacks, and traceability template wording
 
 ## Phases
 

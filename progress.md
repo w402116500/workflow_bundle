@@ -66,6 +66,11 @@
   - workspace configs that only supplied minimal `ai_figure_specs.<fig>` overrides, such as `enabled` and `override_builtin`, did not inherit default caption/intent/reference-image metadata
   - `tools/core/figures/ai_image_generation.py` now merges built-in AI-mainline defaults before normalizing user overrides
   - `tools/core/validation/selftest_stage_ai_figures.py` now covers this minimal-spec dry-run path
+- The deterministic E-R path now follows the `docs/dbdia_er_workflow_reference` display convention:
+  - generic `dbdia-er` output uses Chinese entity, attribute, and relationship labels
+  - SQL comments are preferred when available
+  - otherwise common English database identifiers are translated into Chinese display labels
+  - duplicate relationship labels are expanded in Chinese form so `dbdia` can render them safely
 - A second real GitHub ordinary-system acceptance has now passed end to end:
   - source repo: `xiejiahao-715/LibraryManagementSystem`
   - family: `library-management`
@@ -133,6 +138,15 @@
     - `system_architecture` user/frontend/backend/data items
     - `function_structure` left/right module groups
   - the practical result is that the mainline no longer hard-fails at the old reference slot ceiling when a real project exposes more modules or service boxes than the original campus-market sample
+- A repository-wide old-project leakage audit has now been completed for current default workflow paths:
+  - ordinary-system intake now writes an empty `chain_platform` instead of defaulting no-chain projects to `fabric`
+  - ordinary-system generated manifests/configs keep `project_capabilities.blockchain=false` and empty `detected_stack.chain_sdk`
+  - writing packets, material packs, AI prompt defaults, DOCX fallback keywords, and traceability-specific figure/test strings no longer leak Fabric/FISCO/health-record/tea-traceability defaults into ordinary-system artifacts
+  - the final generated ordinary-system artifact grep over all 7 general fixtures found no old-project terms such as Fabric/FISCO, chaincode, health-record, tea traceability, or stale chain wording
+- The old-project leakage follow-up review items are now closed:
+  - deployment summaries no longer mention contract/chaincode setup unless blockchain capability is enabled
+  - no-chain medical or traceability-like titles no longer route AI/deterministic payload helpers into health-record or traceability templates
+  - the retired Graphviz flowchart helper functions have been physically removed from `tools/core/figures/renderers.py`
 - Superseded status:
   - this drawio reference-template path has now been retired from the formal mainline
   - current drawio-family thesis diagrams use AI mainline assets prepared by `prepare-ai-figures`
@@ -1101,3 +1115,9 @@
   - validation is green:
     - `python3 tools/cli.py selftest`
     - `/tmp/workflow_bundle_selftest_m1whk1pn/selftest_summary.json`
+- The AI figure mainline now has a hard white-background black-text prompt policy:
+  - `prepare-ai-figures` appends the same `technical-diagram-v2-white-bg-black-text` contract to both default prompts and `prompt_override`
+  - reference images may guide layout, diagram method, node density, frame style, and line style only; current project semantics still come from `caption` / `intent` / `diagram_type` / `style_notes`
+  - the contract blocks color drift, in-image captions, page headers/footers, watermarks, and stale reference text such as old system names, old module names, or old figure titles
+  - regression coverage checks the reference-guide path, default minimal spec path, and `prompt_override` path so future AI diagram prompts do not silently bypass the contract
+  - `release-preflight` / `prepare-figures` now treat existing AI PNGs as stale unless `prompt_manifest.json` records the current non-dry-run `spec_hash` and prompt contract version, so old outputs cannot be reused after policy changes

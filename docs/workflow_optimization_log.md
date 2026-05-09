@@ -9,6 +9,65 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-09 (old-project leakage audit and cleanup)
+
+- Purpose: 全面检查当前默认工作流是否还会把旧区块链、健康档案或茶叶溯源项目语义混入普通系统项目，并修复会进入正式主链的高风险路径。
+- Changes:
+  - `tools/core/intake.py`
+    - 无链证据时 `chain_platform` 现在保持为空，不再默认写入 `fabric`
+    - 普通系统不再解析 Fabric chaincode path 或填入 Fabric chain SDK fallback
+  - `tools/core/shared/project_common.py`
+    - workspace config 生成支持空 `chain_platform`
+  - `tools/core/authoring/packet_builder.py` / `tools/core/authoring/packets.py` / `tools/core/authoring/chapter_profile.py`
+    - Chapter 1/4 写作提示按 `project_capabilities.blockchain` 切换，普通系统不再出现 blockchain suitability、blockchain/chaincode、chain-side effect 等默认提示
+    - traceability / health-record 专用合同仅在区块链能力明确开启时使用
+    - 茶叶溯源专名泛化为产品/供应链溯源表达
+  - `tools/core/extraction/*.py`
+    - 普通 material pack 不再 fallback 到 `Gin + GORM + MySQL + Fabric Gateway`
+    - 技术栈、测试环境、部署摘要和角色/测试表去除普通系统中的旧链路默认
+    - traceability 专用表述去除 tea/garden/farm/mspId 等旧项目槽位
+  - `tools/core/figures/ai_image_generation.py` / `tools/core/figures/payloads.py`
+    - 普通系统 AI flowchart prompt 不再包含“链上链下协同”
+    - traceability 图 payload 只有在区块链能力开启时才使用，并改成通用供应链角色/术语
+  - `tools/core/docx/build.py`
+    - 无 workspace config 时的默认关键词改为普通系统关键词，默认旧图题去链
+  - `workflow/templates/*.json` and current-facing workflow docs
+    - 普通系统模板保持空 `chain_platform` / 空 chain SDK / 空 contracts path
+    - blockchain example 被明确标为仅区块链项目参考
+- Validation:
+  - `python3 -m py_compile tools/core/figures/ai_image_generation.py tools/core/docx/build.py tools/core/authoring/packet_builder.py tools/core/authoring/chapter_packet_orchestrator.py`
+  - `python3 tools/cli.py selftest --summary`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_oxewqnys/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - `ordinary_system_validated_fixture_count: 7`
+  - generated ordinary-system artifact grep over all 7 general fixtures:
+    - no hits for Fabric/FISCO/Hyperledger, chaincode/contract/chain terms, health-record, tea/garden/farm/msp stale terms, or old chain fallback wording
+    - all 7 ordinary manifests/configs keep empty `chain_platform` and empty `detected_stack.chain_sdk`
+  - `git diff --check`
+
+## 2026-05-09 (old-project leakage final review fixes)
+
+- Purpose: 收掉旧项目混入审阅后剩余的边缘风险，避免普通系统在带测试文档、医疗类标题或历史图件 helper 时再次被拉回旧区块链/健康档案/溯源默认。
+- Changes:
+  - `tools/core/extraction/summaries.py`
+    - `extract_deployment()` 新增 `blockchain_enabled` 参数
+    - 普通系统测试前置条件不再出现合约/链码部署
+    - Fabric 通道/链码运行环境摘要只在区块链能力开启时输出
+  - `tools/core/figures/payloads.py`
+    - 图件 domain 推断统一受 `project_capabilities.blockchain` 约束
+    - 无链项目即使标题或角色命中 health / traceability 词，也回落到 `general_system`
+    - health-record 用例 payload 与 sequence / architecture 分支一致，也必须在区块链能力开启时才使用
+  - `tools/core/figures/renderers.py`
+    - 物理移除已退出正式主链的旧 Graphviz flowchart helper，避免维护者误以为旧 deterministic drawio-family 流程图仍可作为默认路径
+  - `workflow/WORKSPACE_SPEC.md`
+    - 清理“当前健康档案项目作为内置示例实例”的 current-facing 旧表述
+- Validation:
+  - `python3 -m py_compile tools/core/extract.py tools/core/extraction/summaries.py tools/core/extraction/section_inputs.py tools/core/figures/payloads.py tools/core/figures/renderers.py tools/core/selftest.py`
+  - `python3 tools/cli.py selftest --summary`
+  - `git diff --check`
+
 ## 2026-05-08 (AI figure mainline full-chain validation)
 
 - Purpose: 对当前正式生图链路做端到端验证，覆盖 AI prompt manifest、真实模型生图、`prepare-figures` 登记、发布前检查、DOCX 构建与发布校验。
@@ -33,6 +92,52 @@
   - `python3 tools/cli.py selftest --summary`
   - `python3 tools/cli.py selftest`
   - `python3 -m py_compile tools/core/figures/ai_image_generation.py tools/core/validation/selftest_stage_ai_figures.py`
+  - `git diff --check`
+
+## 2026-05-09 (dbdia-er Chinese display label normalization)
+
+- Purpose: 对齐 `docs/dbdia_er_workflow_reference` 的正式样例，使通用 `dbdia-er` 自动生成的 E-R 图展示层使用中文实体、属性和关系标签，而不是直接暴露 SQL 表名和字段名。
+- Changes:
+  - `tools/core/figures/specs.py`
+    - SQL 表/字段注释会作为中文展示名优先来源
+    - 无注释时，通过常见数据库英文标识词典把表名、字段名翻译为中文展示标签
+    - 关系两端使用中文实体标签
+    - 关系名使用中文语义词，如 `创建`、`包含`、`属于`、`关联`
+    - 当多个关系语义同名时，自动扩展为中文组合名，避免 `dbdia` 重复关系名报错
+  - `tools/core/validation/selftest_stage_figures.py`
+    - 新增通用 E-R DSL 应包含中文展示标签的回归断言
+- Validation:
+  - regenerated 4.2 `dbdia-er` preview source:
+    - entities: Chinese display labels
+    - attributes: Chinese display labels
+    - relationships: Chinese display labels
+    - relationship names: unique
+  - `python3 -m py_compile tools/core/figures/specs.py`
+
+## 2026-05-09 (AI figure reusable prompt contract)
+
+- Purpose: 将 AI 主链生图从“单次提示词 + 参考图”收口为可复用合同，避免模型从参考图或泛化提示中发散出彩色海报、UI 插画、高饱和装饰图，或把旧参考图文字带入新项目。
+- Changes:
+  - `tools/core/figures/ai_image_generation.py`
+    - 新增 `technical-diagram-v2-white-bg-black-text` prompt contract version
+    - 默认 prompt 与 `prompt_override` 都会追加同一合同
+    - 合同强制白底、黑字、黑线、无图内题注、无页眉页脚、无水印、无旧参考图文字残留
+    - 参考图只允许继承布局、图法、节点密度、线框风格和连线风格，不能作为内容真源
+    - `prompt_contract_version` 纳入 manifest 与 `spec_hash`；发布前检查与 `prepare-figures` 会要求 AI PNG 具备当前非 dry-run `spec_hash`，旧图缓存会被判定为 stale
+  - `tools/core/validation/selftest_stage_ai_figures.py`
+    - 新增 reference-guide、默认 prompt、最小默认 spec、`prompt_override` 合同回归断言
+  - `workflow/AI_FIGURE_CONTRACT.md`
+    - 新增 AI 生图五层约束、执行顺序、图型分工与验收清单
+  - `workflow/README.md`、`tools/README.md`、`workflow/06-ai-prompt-guide.md`、`workflow/WORKSPACE_SPEC.md`、`workflow/WORKSPACE_CONFIG_FIELD_REFERENCE.md`
+    - 同步说明 AI 技术图只能生成白底黑字黑线图，且参考图不是内容真源
+- Validation:
+  - `python3 -m py_compile tools/core/figures/ai_image_generation.py tools/core/validation/selftest_stage_ai_figures.py tools/core/selftest.py tools/core/validation/selftest_orchestrator.py`
+  - `python3 tools/cli.py selftest --summary`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_mbobxtvk/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - AI contract assertions for reference-guide prompt, minimal default spec, `prompt_override`, root manifest version and summary version all passed
   - `git diff --check`
 
 ## 2026-05-07 (current-facing docs final consistency close-out)

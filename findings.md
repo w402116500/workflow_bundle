@@ -76,6 +76,10 @@
   - minimal AI specs such as `{"enabled": true, "override_builtin": true}` previously masked the default built-in caption/intent/reference-image metadata
   - the normalization path now merges built-in AI defaults first, then applies user overrides
   - selftest now protects this minimal-spec dry-run behavior
+- Current E-R diagram convention is now explicit:
+  - generic `dbdia-er` generated source should display Chinese entity names, attribute names, and relationship names
+  - English SQL table/column identifiers are parser inputs, not final thesis figure labels
+  - `docs/dbdia_er_workflow_reference` remains the controlling style reference for this path
 - The only real blocker encountered during the full cutover was drawio instantiated-source rendering:
   - `fillColor=none` in instantiated drawio shapes broke direct Pillow rasterization until paint normalization was added
   - once fixed, both real GitHub ordinary-system workspaces regenerated 8 builtin figures and passed `release-verify`
@@ -100,6 +104,15 @@
 - Remaining proportion risk is now narrower:
   - the mainline should scale past the old slot ceiling
   - but content-density tuning for long labels and highly unbalanced groups is still a visual-quality problem, not fully solved by the current dynamic layout slice
+- Current old-project leakage risk is now materially reduced:
+  - high-risk leaks found in live paths were fixed rather than documented away
+  - fixed categories include no-chain `fabric` defaults, blockchain-first Chapter 1/4 prompts, ordinary material-pack Fabric Gateway fallback, FISCO/health-record DOCX fallback keywords, tea-traceability role/table wording, and ordinary AI flowchart chain wording
+  - explicit blockchain/FISCO/Fabric branches remain supported, but are now behind `project_capabilities.blockchain` or explicit chain platform evidence
+  - historical docs, explicit Fabric fixture assets, and blockchain example configs remain intentionally present and should not be treated as default workflow truth
+- Follow-up review fixes closed the remaining ordinary-system edge cases:
+  - deployment/runtime summaries now require `blockchain_enabled` before mentioning Fabric channels or contract/chaincode deployment
+  - no-chain health/traceability titles and explicit stale `domain_key` values now fall back to `general_system` for figure payloads
+  - obsolete Graphviz flowchart helpers were removed from the active renderer module
 
 ## Current-Facing Docs Sweep Result
 
@@ -1106,3 +1119,17 @@ If work continues, prioritize in this order:
   - latest summary: `/tmp/workflow_bundle_selftest_m1whk1pn/selftest_summary.json`
   - status: `0`
   - ordinary-system validated fixture count: `7`
+
+## AI Figure White-Background Black-Text Policy Finding
+
+- Decision:
+  - AI-generated thesis technical diagrams must follow a reusable `technical-diagram-v2-white-bg-black-text` prompt contract.
+- Reason:
+  - The formal reference family is white-background, black-line thesis graphics; allowing the image model to infer color, broad grayscale, reference-image text, or generic illustration conventions makes outputs drift toward poster, UI illustration, or stale project semantics.
+- Fix:
+  - `prepare-ai-figures` now appends a global contract to both generated default prompts and user-provided `prompt_override`.
+  - Reference images are treated as layout, diagram-method, node-density, frame-style, and line-style guidance only; current project content must come from `caption`, `intent`, `diagram_type`, `style_notes`, and project profile inputs.
+  - The contract forbids color, in-image captions, page headers/footers, watermarks, and stale reference text such as old system names, old module names, or old figure titles.
+  - Existing AI PNGs are not enough after prompt/spec/contract changes; preflight and `prepare-figures` require `prompt_manifest.json` to contain the current non-dry-run `spec_hash` and prompt contract version, otherwise the asset is reported as stale.
+- Regression:
+  - selftest checks the reference-guide path, default AI prompt path, minimal default spec path, and `prompt_override` path for the prompt contract text and manifest version.

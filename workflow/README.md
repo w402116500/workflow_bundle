@@ -80,6 +80,7 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `finalize-chapter` 之后会自动刷新 `docs/writing/citation_audit.md`，把全文引用按首次出现顺序重排，并对重复引用、单句多引用给出告警
 - `prepare-ai-figures` 会读取 `image_generation` 与 `ai_figure_specs`，把 AI 图片显式生成到 `docs/images/generated_ai/`，并刷新 `prompt_manifest` / prepare summary；它不再直接写 `workspace.json.figure_map`
 - `prepare-reference-guides` 会读取 `reference_extraction` 与 `reference_guide_specs`，把教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
+- AI 生图主链的通用合同见 [AI_FIGURE_CONTRACT.md](AI_FIGURE_CONTRACT.md)；后续 prompt、参考图和 guide 都应按该合同收口
 - 当前正式默认图件主链已调整为混合主链：
   - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
   - `dbdia-er`：`4.2` E-R 图
@@ -90,8 +91,10 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `prepare-ai-figures` 现在对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 不再只是旁路，而是正式主链前置步骤；这些图号必须先准备 AI PNG，后续 `prepare-figures` 才能继续统一登记 `figure_map`
 - 原 `drawio` deterministic 主链已退出上述图号的默认正式执行面；不再把 `use_case / architecture / flowchart / function_structure` 当成本地默认真源
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，使用 Gemini Generate Content 接口与 `gemini-3.1-flash-image-preview`；如需继续走 OpenAI Image 兼容链，可把 provider 改为 `zetatechs` 或 `zetatechs-openai-image`
-- `prepare-ai-figures` 不应继续只靠原始 `reference_images` 猜图法；如有教程图或样图，优先先抽成 `reference_guides`，再由图号消费 guide，`reference_images` 退化为辅助视觉参考
-- `prepare-ai-figures` 不应继续使用泛化“学术插画”提示词；建议在 `ai_figure_specs` 中显式补齐 `diagram_type`、`style_notes` 与 `reference_guides`，把目标收敛到白底、黑线、二维、论文技术图风格
+- `prepare-ai-figures` 不应继续只靠原始 `reference_images` 猜图法；如有教程图或样图，优先先抽成 `reference_guides`，再由图号消费 guide，`reference_images` 只能作为布局、图法、节点密度、线框风格和连线风格参考
+- `prepare-ai-figures` 不应继续使用泛化“学术插画”提示词；`ai_figure_specs` 中的 `diagram_type`、`intent`、`style_notes` 是内容真源，参考图不能覆盖当前项目语义
+- `prepare-ai-figures` 会统一给默认 prompt 与 `prompt_override` 追加通用生图合同；AI 图必须是白色背景、黑色字体、黑色线条，不能生成彩色图，不能复制参考图里的旧系统名称、旧模块名或旧图题
+- `release-preflight` 与 `prepare-figures` 会校验 AI PNG 是否对应当前 prompt/spec/contract version；如果只存在旧 PNG 或 dry-run manifest，会按 stale AI asset 阻断并要求重新真实执行 `prepare-ai-figures`
 - `er` 图通常不纳入这轮 guide 驱动优化，继续优先走 `er_figure_specs + dbdia-er` 的确定性链路
 - `prepare-ai-figures` 生成的 PNG 只应包含图主体，不能在图内重复写图号、图题、章节标题、页眉页脚或 `Fig.` / `Figure`；论文中的题注仍由正文 Markdown / DOCX 排版层负责
 - `prepare-ai-figures` 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已属于发布前必备步骤；若这些图号缺少 AI PNG，`prepare-figures` 会直接阻断

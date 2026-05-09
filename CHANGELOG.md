@@ -8,6 +8,10 @@
 ### Fixed
 
 - 修复 `ai_figure_specs` 只写最小覆盖项时未继承默认 AI 主链图配置的问题；现在 `enabled/override_builtin` 这类局部配置会自动合并默认 caption、intent、diagram_type 与参考图，避免 `prepare-ai-figures --dry-run` 因缺少 caption 阻断。
+- 规范通用 `dbdia-er` E-R 自动生成输出：生成器现在参考 `docs/dbdia_er_workflow_reference` 的中文 Chen 风格样例，把 SQL/entity 英文表名和字段名转换为中文实体、属性和关系展示标签，同时保持关系名唯一。
+- 收紧 AI 主链生图通用合同：`prepare-ai-figures` 现在会对默认 prompt 与 `prompt_override` 统一追加白色背景、黑色字体、黑色线条、无图内题注、参考图只做版式参考、不得复制旧参考文字等约束；`prompt_contract_version` 会进入 manifest 与 `spec_hash`，发布前检查也会阻断 prompt/spec/contract 已变化但 AI PNG 未重新真实准备的 stale 资产。
+- 完成旧项目混入审计收口：普通系统 intake 不再把无链项目写成 `chain_platform=fabric`，写作包、material pack、AI prompt、DOCX 默认关键词和溯源分支均去除会进入普通系统主链的 Fabric/FISCO/健康档案/茶叶溯源旧默认。
+- 修复旧项目混入审阅后的边缘回流点：部署摘要现在按 `blockchain_enabled` 输出合约/链码前置条件，图件 domain payload 不再让无链医疗/溯源标题触发专用健康档案或溯源模板，并移除已退出正式主链的旧 Graphviz flowchart helper。
 
 ## [0.8.0] - 2026-05-07
 

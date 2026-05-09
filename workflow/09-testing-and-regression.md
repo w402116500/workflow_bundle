@@ -79,6 +79,7 @@
 - 若某个内置图号在 `ai_figure_specs` 中声明了 `override_builtin=true`，但对应本地 PNG 尚未准备完成，`release-preflight` 必须直接失败，而不是静默回退到旧图
 - 当覆盖图已经准备完成时，后续 `prepare-figures` 必须保留 `figure_map` 中的 AI 条目，而不是重新覆盖为内置渲染结果
 - 抽查 AI PNG 时，图内不应出现图号、图题、章节标题、页眉页脚、`Fig.` / `Figure`、边缘竖排标签或其他非图主体装饰文字
+- 抽查 `prompt_manifest.json` 时，对应图号应记录当前 `prompt_contract_version`，prompt 应包含白底黑字黑线、参考图只做布局/图法参考、不得复制旧系统名/旧模块名/旧图题等合同约束
 - 若某张图因为额度不足或质量不合格需要退出 AI 主链，应先明确修改正式策略或关闭该图号的 AI 主链要求；当前 drawio 家族不应静默切回旧 `drawio` / `graphviz-dot` / `use_case` 确定性执行链
 
 ### 2.4 确定性图件与 E-R 回归

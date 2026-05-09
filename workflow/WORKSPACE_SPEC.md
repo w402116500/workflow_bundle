@@ -127,7 +127,7 @@
 说明：
 
 - 真实项目优先通过 `intake` 生成独立 workspace，再编辑其中的 `workflow/configs/workspace.json`。
-- `workflow/templates/workspace-config.template.json` 用于查看最小骨架，`workflow/configs/examples/workspace-generic-blockchain.example.json` 用于查看完整推荐形状。
+- `workflow/templates/workspace-config.template.json` 用于查看普通系统最小骨架，`workflow/configs/examples/workspace-generic-blockchain.example.json` 仅用于查看区块链项目完整示例。
 - `workflow/configs/current_workspace.json` 与 `workflow/configs/current_project_manifest.json` 仅保留为 bundle 示例实例；真实项目应通过 `intake` 生成独立 workspace，并使用该 workspace 下的 `workflow/configs/workspace.json` 与 `project_manifest.json`。
 - 对示例配置或 `workspace_root` 仍落在 `workflow_bundle/` 仓库内的配置，正式 CLI 的变更型命令会直接阻断，避免把项目化修改写回公共 bundle。
 - 大章节框架固定，当前默认为摘要、绪论、技术介绍、需求分析、系统设计、系统实现、系统测试、结论与展望、致谢、参考文献。
@@ -161,6 +161,8 @@
   - `enabled`
   - `override_builtin`
   - `reference_guides`
+  - `reference_images`
+  - `prompt_override`
   其中 `diagram_type` 推荐使用：
   - `use_case`
   - `function_structure`
@@ -168,15 +170,19 @@
   - `sequence`
   - `er`
   - `architecture`
+  `caption`、`chapter`、`intent`、`diagram_type` 与 `style_notes` 是 AI 图的项目语义真源；参考图和 guide 只能补充图法、布局和禁止项，不能覆盖当前项目内容。
   `style_notes` 用于补充对参考图风格、布局方式、线框样式、图标使用边界等具体要求。
   `reference_guides` 用于声明当前图号要消费哪些已抽取好的 guide；如果声明了 guide 但 guide JSON 不存在或相对当前 guide spec 已过期，`prepare-ai-figures` 会直接失败。
+  `reference_images` 只用于辅助模型理解布局、图法、节点密度、线框风格和连线风格；不得作为内容真源，也不得把旧系统名称、旧模块名、旧图题、页码、噪点或边缘装饰带入新图。
+  `prompt_override` 只用于替换单图项目化提示词，不是绕过全局合同的逃逸口；`prepare-ai-figures` 仍会追加白底黑字黑线、无图内题注、无旧参考文字残留等通用生图合同。
+  通用合同详见 `workflow/AI_FIGURE_CONTRACT.md`。
   对正式论文技术图，当前默认主链应理解为：
   - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
   - `dbdia-er`：`4.2`
   - `PlantUML`：`4.6`
-  对 AI 主链图号，建议显式补齐 `reference_images`，必要时再叠加 `reference_guides`；`4.2` 与 `4.6` 继续走本地确定性链路。
+  对 AI 主链图号，建议把可复用样图和说明冻结到 `docs/images/reference_guides_src/` 并抽成 `reference_guides`，`reference_images` 只作为辅助视觉参考；`4.2` 与 `4.6` 继续走本地确定性链路。
   AI 图默认应只生成图主体本身，不在 PNG 内嵌图号、图题、章节名、页眉页脚或 `Fig.` / `Figure`。论文题注由正文和导出流程统一插入。
-  `prepare-ai-figures` 只负责生成 AI PNG、prompt manifest 与 prepare summary；最终 `figure_map` 一律由后续 `prepare-figures` 统一解析并回写。
+  `prepare-ai-figures` 只负责生成 AI PNG、prompt manifest 与 prepare summary；最终 `figure_map` 一律由后续 `prepare-figures` 统一解析并回写。prompt manifest 会记录 `prompt_contract_version`，并把合同、prompt、guide、reference image hash 与 spec 纳入 `spec_hash`。
   对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，若缺失 `enabled=true + override_builtin=true` 的 AI spec 或缺失已生成 PNG，`prepare-figures` 会直接阻断。
 - `static_figure_specs` 用于按图号显式声明哪些图直接采用 workspace 内已验收的 PNG/JPG，而不是继续走 Mermaid、Pillow、PlantUML、dbdia 或 AI 生成。该字段是**输入配置**，适合冻结样图或人工验收图必须原样复用的场景。
   常用字段包括：
@@ -242,7 +248,7 @@
   "discipline": "计算机类",
   "project_type": "general-system",
   "project_root": "/abs/path/to/project",
-  "chain_platform": "fabric",
+  "chain_platform": "",
   "detection_confidence": "high",
   "source_paths": {
     "frontend": "",
@@ -263,7 +269,7 @@
     "frontend_framework": "vue",
     "backend_framework": "spring-boot",
     "database_kind": "mysql",
-    "chain_sdk": "fisco-java-sdk"
+    "chain_sdk": ""
   },
   "missing_inputs": []
 }
@@ -286,11 +292,11 @@
 
 ## 4. 当前仓库的实例化
 
-当前仓库不是纯框架仓库，而是“框架 + 示例实例”合并形态：
+当前仓库以可复用 workflow bundle 为主，同时保留少量示例配置和历史材料用于只读说明、回归对照与兼容检查：
 
 - 框架接口已在 `workflow/` 固化
-- 当前健康档案项目作为内置示例实例保留在 `docs/`、`code/`、`polished_v3/`
-- 当前官方流程入口已切换到 `workflow_bundle/`，根目录 `workflow/` 与 `tools/` 只保留兼容入口
+- `workflow/configs/current_workspace.json` 与 `workflow/configs/current_project_manifest.json` 仅作为 bundle 示例实例，不代表普通系统默认画像
+- 当前官方流程入口是 `workflow_bundle/tools/cli.py`
 
 后续接入新项目时，优先新增新的 `workspace config` 与 `project manifest`，不要直接把构建脚本再次写死到某一个项目路径。
 
