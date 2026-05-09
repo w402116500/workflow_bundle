@@ -7,6 +7,13 @@
 
 ### Fixed
 
+- 修复真实前后端分离开源项目中的 intake 路径误判：`*-vue/src/api` 不再被当成后端根，`*-java` / Maven / Spring Boot 根目录会被优先识别为后端，Vue 根目录会被识别为前端；同时前端 evidence 扫描覆盖 `api/components/layout/permission` 等 Vue 管理后台常见目录，避免真实项目代码证据为空。
+- 修复 Java entity fallback E-R 扫描在 `@TableId private ...`、`@TableField(exist=false) private ...` 等注解与字段同一行写法下的解析问题，确保主键字段可进入 4.2 E-R 真源并跳过非持久化展示字段。
+- 修复 `prepare-ai-figures` 在批量 Gemini 生图中断后只在最后落盘 manifest 的问题；现在每处理一张图都会 checkpoint `prompt_manifest.json` 与 summary，并通过真实非 dry-run 状态与图像质量门禁恢复中断批次，避免 dry-run/selftest 图被晋升为正式资产。
+- 修复 AI 生图判断层误收占位/异常小图的问题：`prepare-ai-figures`、`prepare-figures` 与 `release-preflight` 现在会实际检查 AI PNG 的体积、尺寸、近空白程度和像素方差；dry-run/selftest 占位图不再能被自动采纳为正式图，provider 返回 JPEG 字节时也会归一化为真正 PNG。
+- 修复 AI 主链有效 PNG 仍可能出现错域文字或乱码模块的问题：默认 AI prompt 现在会从项目源代码中推导语义白名单，并按当前项目域动态生成禁词，避免宿舍项目修复误伤图书管理等其他普通系统；`4.1` 架构图与 `5.1` 功能结构图会优先使用当前项目标签，Gemini 偶发返回空图时也会按可恢复错误自动重试。
+- 修复无数据库 SQL 的普通系统 `4.2` E-R 图兜底过弱的问题：当前会在后端实体不足时从前端 API 资源推导中文核心实体、属性和关系，并对 API 兜底 ER 做正文友好的实体/属性/关系收敛，避免生成 `实体/字段` 占位图或过高画布。
+- 修复 Gemini 图像生成与参考规范抽取报错可能把 `key=` 查询参数带入错误消息的问题；相关 endpoint 日志现在统一脱敏为 `key=<redacted>`。
 - 修复 `ai_figure_specs` 只写最小覆盖项时未继承默认 AI 主链图配置的问题；现在 `enabled/override_builtin` 这类局部配置会自动合并默认 caption、intent、diagram_type 与参考图，避免 `prepare-ai-figures --dry-run` 因缺少 caption 阻断。
 - 规范通用 `dbdia-er` E-R 自动生成输出：生成器现在参考 `docs/dbdia_er_workflow_reference` 的中文 Chen 风格样例，把 SQL/entity 英文表名和字段名转换为中文实体、属性和关系展示标签，同时保持关系名唯一。
 - 收紧 AI 主链生图通用合同：`prepare-ai-figures` 现在会对默认 prompt 与 `prompt_override` 统一追加白色背景、黑色字体、黑色线条、无图内题注、参考图只做版式参考、不得复制旧参考文字等约束；`prompt_contract_version` 会进入 manifest 与 `spec_hash`，发布前检查也会阻断 prompt/spec/contract 已变化但 AI PNG 未重新真实准备的 stale 资产。

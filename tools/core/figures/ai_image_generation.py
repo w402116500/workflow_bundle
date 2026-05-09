@@ -6,11 +6,15 @@ import io
 import json
 import os
 import re
+import statistics
+import time
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+
+from PIL import Image, UnidentifiedImageError
 
 from core.shared.project_common import CHAIN_LABELS, load_workspace_context, make_relative, read_json, write_json
 from core.figures.reference_guides import load_reference_guides_for_names, reference_guide_dependency_entries
@@ -18,6 +22,222 @@ from core.figures.reference_guides import load_reference_guides_for_names, refer
 
 AI_IMAGE_SCHEMA_VERSION = 1
 AI_FIGURE_PROMPT_CONTRACT_VERSION = "technical-diagram-v2-white-bg-black-text"
+AI_IMAGE_MIN_BYTES = 50_000
+AI_IMAGE_MIN_WIDTH = 900
+AI_IMAGE_MIN_HEIGHT = 600
+AI_IMAGE_MIN_DARK_PIXEL_RATIO = 0.002
+AI_IMAGE_MIN_LUMA_STDEV = 4.0
+AI_GENERATION_MAX_ATTEMPTS = 3
+AI_GENERATION_RETRY_DELAY_SEC = 2.0
+AI_IMAGE_BLOCKING_REASONS = {
+    "missing-ai-image",
+    "stale-ai-image",
+    "invalid-ai-image",
+    "low-quality-ai-image",
+}
+AI_GENERIC_FORBIDDEN_TEXT_MARKERS = (
+    "卫生康分",
+    "请单费",
+    "介护",
+    "电器记录",
+    "续续",
+    "...",
+    "…",
+    "其他",
+    "其它",
+    "省略",
+)
+AI_DOMAIN_FORBIDDEN_TEXT_MARKERS = {
+    "library": ("图书", "借阅", "续借", "归还", "书箱", "书籍", "图书管理员", "读者"),
+    "commerce": ("商品购买", "购物车", "商品", "商家"),
+}
+AI_DOMAIN_DETECTION_TOKENS = {
+    "library": ("library", "book", "borrow", "return", "reader", "catalog", "图书", "借阅", "归还", "读者"),
+    "commerce": ("commerce", "mall", "shop", "goods", "product", "cart", "payment", "商品", "购物", "商城", "商家"),
+    "dormitory": ("dorm", "dormitory", "accommodation", "bed", "宿舍", "床位", "调宿", "住宿"),
+}
+AI_API_RESOURCE_LABELS = {
+    "accommodation_order": "住宿申请",
+    "apply_change": "调宿申请",
+    "assing_bed": "宿舍分配",
+    "assign_bed": "宿舍分配",
+    "book": "图书",
+    "book_catalog": "图书目录",
+    "borrow": "借阅",
+    "borrow_audit_log": "借阅审计",
+    "borrow_order": "借阅记录",
+    "build": "楼栋",
+    "cart": "购物车",
+    "catalog": "目录",
+    "class": "班级",
+    "college": "学院",
+    "comment": "评论",
+    "customer": "客户",
+    "department": "部门",
+    "dorm_room": "宿舍",
+    "dormitory_feedback_log": "宿舍反馈",
+    "dormitory_room": "宿舍",
+    "feedback": "反馈",
+    "goods": "商品",
+    "inventory": "库存",
+    "into": "入住",
+    "leave": "离校",
+    "major": "专业",
+    "menu": "菜单",
+    "notice": "公告",
+    "order": "订单",
+    "order_item": "订单项",
+    "payment": "支付",
+    "product": "商品",
+    "reader": "读者",
+    "repair": "报修",
+    "repair_work_order": "报修工单",
+    "reservation": "预约",
+    "role": "角色",
+    "seat": "座位",
+    "slot": "时段",
+    "school_major": "专业",
+    "staff": "工作人员",
+    "storey": "楼层",
+    "student": "学生",
+    "stu_bed": "床位",
+    "teacher": "教师",
+    "user": "用户",
+    "work_order": "工单",
+}
+AI_API_RESOURCE_ALIASES = {
+    "auth": "user",
+    "bookcatalog": "book_catalog",
+    "book_catalog": "book_catalog",
+    "books": "book",
+    "borrowauditlog": "borrow_audit_log",
+    "borrow_audit_log": "borrow_audit_log",
+    "borroworder": "borrow_order",
+    "borrow_order": "borrow_order",
+    "applychange": "apply_change",
+    "apply_change": "apply_change",
+    "assingbed": "assing_bed",
+    "assing_bed": "assing_bed",
+    "assignbed": "assign_bed",
+    "assign_bed": "assign_bed",
+    "accommodationorder": "accommodation_order",
+    "accommodation_order": "accommodation_order",
+    "class": "class",
+    "classes": "class",
+    "dormroom": "dorm_room",
+    "dorm_room": "dorm_room",
+    "dormitoryfeedbacklog": "dormitory_feedback_log",
+    "dormitory_feedback_log": "dormitory_feedback_log",
+    "dormitoryroom": "dormitory_room",
+    "dormitory_room": "dormitory_room",
+    "login": "user",
+    "logout": "user",
+    "orders": "order",
+    "orderitem": "order_item",
+    "order_item": "order_item",
+    "products": "product",
+    "repairworkorder": "repair_work_order",
+    "repair_work_order": "repair_work_order",
+    "schoolmajor": "school_major",
+    "school_major": "school_major",
+    "signin": "user",
+    "signup": "user",
+    "stubed": "stu_bed",
+    "stu_bed": "stu_bed",
+    "workorder": "work_order",
+    "work_order": "work_order",
+}
+AI_API_RESOURCE_PRIORITY = {
+    "user": 10,
+    "role": 20,
+    "student": 30,
+    "teacher": 35,
+    "class": 40,
+    "college": 50,
+    "school_major": 60,
+    "reader": 65,
+    "book_catalog": 70,
+    "book": 75,
+    "borrow_order": 80,
+    "borrow": 85,
+    "borrow_audit_log": 90,
+    "product": 95,
+    "goods": 100,
+    "order": 105,
+    "order_item": 110,
+    "cart": 115,
+    "payment": 120,
+    "reservation": 125,
+    "seat": 130,
+    "slot": 135,
+    "build": 140,
+    "storey": 150,
+    "dorm_room": 160,
+    "dormitory_room": 160,
+    "stu_bed": 170,
+    "assign_bed": 180,
+    "assing_bed": 180,
+    "apply_change": 190,
+    "accommodation_order": 195,
+    "repair": 200,
+    "repair_work_order": 205,
+    "work_order": 210,
+    "notice": 220,
+    "feedback": 230,
+    "dormitory_feedback_log": 235,
+    "into": 240,
+    "leave": 250,
+    "menu": 260,
+}
+AI_FUNCTION_LABELS_BY_RESOURCE = {
+    "accommodation_order": ("住宿申请", "住宿审核", "住宿记录"),
+    "apply_change": ("调宿申请", "调宿审核", "调宿记录"),
+    "assing_bed": ("宿舍分配", "床位分配", "分配记录"),
+    "assign_bed": ("宿舍分配", "床位分配", "分配记录"),
+    "book": ("图书管理", "图书查询", "图书维护"),
+    "book_catalog": ("图书目录", "图书管理", "库存维护"),
+    "borrow": ("借阅登记", "归还处理", "借阅查询"),
+    "borrow_audit_log": ("借阅审计", "操作记录"),
+    "borrow_order": ("借阅登记", "归还处理", "借阅记录"),
+    "build": ("楼栋管理", "楼栋信息"),
+    "cart": ("购物车管理", "商品选择"),
+    "catalog": ("目录管理", "目录查询"),
+    "class": ("班级管理", "班级信息"),
+    "college": ("学院管理", "学院信息"),
+    "comment": ("评论管理", "评价反馈"),
+    "customer": ("客户管理", "客户信息"),
+    "department": ("部门管理", "部门信息"),
+    "dorm_room": ("宿舍管理", "宿舍信息", "宿舍查询"),
+    "dormitory_feedback_log": ("宿舍反馈", "反馈记录"),
+    "dormitory_room": ("宿舍管理", "宿舍信息", "宿舍查询"),
+    "feedback": ("反馈管理", "结果反馈"),
+    "goods": ("商品管理", "商品查询", "商品维护"),
+    "inventory": ("库存管理", "库存维护"),
+    "into": ("入住管理", "入住登记"),
+    "leave": ("离校管理", "离校登记"),
+    "major": ("专业管理", "专业信息"),
+    "menu": ("菜单管理", "权限菜单"),
+    "notice": ("公告管理", "公告发布", "公告查看"),
+    "order": ("订单管理", "订单处理", "订单查询"),
+    "order_item": ("订单明细", "明细管理"),
+    "payment": ("支付管理", "支付记录"),
+    "product": ("商品管理", "商品查询", "商品维护"),
+    "reader": ("读者管理", "读者信息"),
+    "repair": ("报修管理", "报修申请", "维修处理"),
+    "repair_work_order": ("报修工单", "维修派单", "维修处理"),
+    "reservation": ("预约管理", "预约申请", "预约审核"),
+    "role": ("角色管理", "权限管理"),
+    "school_major": ("专业管理", "专业信息"),
+    "seat": ("座位管理", "座位预约"),
+    "slot": ("时段管理", "时段配置"),
+    "staff": ("人员管理", "工作人员信息"),
+    "storey": ("楼层管理", "楼层信息"),
+    "student": ("学生管理", "学生信息", "学生查询"),
+    "stu_bed": ("床位管理", "床位信息"),
+    "teacher": ("教师管理", "教师信息"),
+    "user": ("账号管理", "用户管理", "登录认证"),
+    "work_order": ("工单管理", "工单处理", "工单记录"),
+}
 DEFAULT_IMAGE_GENERATION_CONFIG = {
     "enabled": False,
     "provider": "zetatechs-gemini",
@@ -98,12 +318,251 @@ def _default_ai_reference_image_map() -> dict[str, dict[str, str]]:
     }
 
 
+def _normalize_text_list(raw_items: Any, *, limit: int = 80) -> list[str]:
+    normalized: list[str] = []
+    if isinstance(raw_items, str):
+        raw_iterable: Any = [raw_items]
+    else:
+        raw_iterable = raw_items or []
+    for raw in raw_iterable:
+        text = str(raw or "").strip()
+        if not text or text in normalized:
+            continue
+        normalized.append(text)
+        if len(normalized) >= limit:
+            break
+    return normalized
+
+
+def _load_project_manifest_for_ai(config: dict[str, Any], workspace_root: Path) -> dict[str, Any]:
+    manifest_path = (workspace_root / config.get("project_manifest", "workflow/configs/project_manifest.json")).resolve()
+    if not manifest_path.exists():
+        return {}
+    try:
+        return read_json(manifest_path)
+    except Exception:
+        return {}
+
+
+def _resolve_project_member_for_ai(project_root: Path, raw_path: str | None) -> Path | None:
+    candidate = str(raw_path or "").strip()
+    if not candidate:
+        return None
+    path = Path(candidate)
+    return path.resolve() if path.is_absolute() else (project_root / path).resolve()
+
+
+def _normalize_ai_api_resource(raw_resource: str) -> str:
+    raw = str(raw_resource or "").strip().strip("/")
+    if not raw:
+        return ""
+    raw = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", raw)
+    key = re.sub(r"[^A-Za-z0-9_]+", "_", raw).strip("_").lower()
+    if not key:
+        return ""
+    compact = key.replace("_", "")
+    normalized = AI_API_RESOURCE_ALIASES.get(key) or AI_API_RESOURCE_ALIASES.get(compact) or key
+    if normalized.endswith("ies") and len(normalized) > 3:
+        normalized = normalized[:-3] + "y"
+    elif normalized.endswith("s") and normalized not in {"classes"} and len(normalized) > 1:
+        normalized = normalized[:-1]
+    return AI_API_RESOURCE_ALIASES.get(normalized, normalized)
+
+
+def _collect_resource(resources: list[str], seen: set[str], raw_resource: str) -> None:
+    resource = _normalize_ai_api_resource(raw_resource)
+    if not resource or resource in {"captcha", "common", "download", "export", "file", "import", "upload"}:
+        return
+    if resource in seen:
+        return
+    seen.add(resource)
+    resources.append(resource)
+
+
+def _sql_table_resources_for_ai(project_root: Path, raw_database_path: str | None) -> list[str]:
+    database_path = _resolve_project_member_for_ai(project_root, raw_database_path)
+    if database_path is None or not database_path.exists() or database_path.is_dir():
+        return []
+    try:
+        text = database_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return []
+    resources: list[str] = []
+    seen: set[str] = set()
+    for table_name in re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?", text, flags=re.IGNORECASE):
+        _collect_resource(resources, seen, table_name)
+    return resources
+
+
+def _backend_controller_resources_for_ai(project_root: Path, raw_backend_path: str | None) -> list[str]:
+    backend_dir = _resolve_project_member_for_ai(project_root, raw_backend_path)
+    if backend_dir is None or not backend_dir.exists() or not backend_dir.is_dir():
+        return []
+    resources: list[str] = []
+    seen: set[str] = set()
+    for source_file in sorted(backend_dir.rglob("*Controller.java")):
+        stem = re.sub(r"Controller$", "", source_file.stem)
+        raw = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", stem).lower()
+        _collect_resource(resources, seen, raw)
+    return resources
+
+
+def _project_resources_for_ai(manifest: dict[str, Any]) -> list[str]:
+    project_root = Path(manifest.get("project_root") or "").expanduser()
+    if not str(project_root):
+        return []
+    project_root = project_root.resolve()
+    source_paths = manifest.get("source_paths", {}) or {}
+    resources: list[str] = []
+    seen: set[str] = set()
+    for resource in _sql_table_resources_for_ai(project_root, source_paths.get("database")):
+        _collect_resource(resources, seen, resource)
+    for resource in _backend_controller_resources_for_ai(project_root, source_paths.get("backend")):
+        _collect_resource(resources, seen, resource)
+
+    frontend_dir = _resolve_project_member_for_ai(project_root, source_paths.get("frontend"))
+    if frontend_dir is not None and frontend_dir.exists():
+        scan_root = frontend_dir / "src" / "api"
+        if not scan_root.exists():
+            scan_root = frontend_dir
+
+        api_path_re = re.compile(r"""["'](/api/[A-Za-z0-9_/\-]+)["']""")
+        for source_file in sorted(scan_root.rglob("*")):
+            if source_file.suffix.lower() not in {".js", ".jsx", ".ts", ".tsx", ".vue"}:
+                continue
+            try:
+                text = source_file.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            for match in api_path_re.finditer(text):
+                path = str(match.group(1) or "").strip("/")
+                parts = [part for part in path.split("/") if part]
+                if len(parts) < 2 or parts[0] != "api":
+                    continue
+                _collect_resource(resources, seen, parts[1])
+
+    resources.sort(key=lambda item: (AI_API_RESOURCE_PRIORITY.get(item, 10_000), item))
+    return resources[:14]
+
+
+def _detected_ai_domains(title: str, resources: list[str]) -> set[str]:
+    haystack = " ".join([title, *resources]).lower()
+    detected: set[str] = set()
+    for domain, tokens in AI_DOMAIN_DETECTION_TOKENS.items():
+        if any(str(token).lower() in haystack for token in tokens):
+            detected.add(domain)
+    return detected
+
+
+def _default_forbidden_text_markers(title: str, resources: list[str]) -> list[str]:
+    detected_domains = _detected_ai_domains(title, resources)
+    markers: list[str] = list(AI_GENERIC_FORBIDDEN_TEXT_MARKERS)
+    for domain, domain_markers in AI_DOMAIN_FORBIDDEN_TEXT_MARKERS.items():
+        if domain in detected_domains:
+            continue
+        markers.extend(domain_markers)
+    return _normalize_text_list(markers, limit=80)
+
+
+def _default_ai_semantic_label_map(config: dict[str, Any], workspace_root: Path) -> dict[str, list[str]]:
+    metadata = config.get("metadata", {}) or {}
+    title = str(metadata.get("title", "") or "").strip() or "系统"
+    manifest = _load_project_manifest_for_ai(config, workspace_root)
+    resources = _project_resources_for_ai(manifest)
+    entity_labels = [AI_API_RESOURCE_LABELS.get(resource, resource) for resource in resources]
+    function_labels: list[str] = []
+    for resource in resources:
+        function_labels.extend(AI_FUNCTION_LABELS_BY_RESOURCE.get(resource, (AI_API_RESOURCE_LABELS.get(resource, resource),)))
+    entity_labels = _normalize_text_list(entity_labels, limit=40)
+    function_labels = _normalize_text_list(function_labels, limit=60)
+
+    architecture_labels = _normalize_text_list(
+        [
+            "普通用户",
+            "业务用户",
+            "业务管理员",
+            "系统管理员",
+            "浏览器",
+            "前端页面",
+            "Vue前端",
+            "Spring Boot服务",
+            "接口控制器",
+            "业务服务",
+            "数据访问",
+            "MySQL数据库",
+            "登录认证",
+            "账号管理服务",
+            "角色权限服务",
+            *[f"{label}服务" for label in function_labels[:12]],
+            "用户表",
+            "角色表",
+            *[f"{label}表" for label in entity_labels[:12]],
+        ],
+        limit=60,
+    )
+    function_structure_labels = _normalize_text_list(
+        [
+            title,
+            "系统管理",
+            "基础信息管理",
+            "业务处理",
+            "内容管理",
+            "查询统计",
+            *function_labels,
+        ],
+        limit=80,
+    )
+    use_case_labels = _normalize_text_list(
+        [
+            "普通用户",
+            "业务用户",
+            "业务管理员",
+            "系统管理员",
+            "登录系统",
+            "浏览信息",
+            "查询记录",
+            "提交申请",
+            "管理用户",
+            "管理基础信息",
+            "处理业务记录",
+            "发布通知",
+            *function_labels[:20],
+        ],
+        limit=60,
+    )
+    flow_labels = _normalize_text_list(
+        [
+            "开始",
+            "登录认证",
+            "提交申请",
+            "信息校验",
+            "保存记录",
+            "状态更新",
+            "结果反馈",
+            "结束",
+            *function_labels[:20],
+        ],
+        limit=60,
+    )
+    return {
+        "3.1": use_case_labels,
+        "4.1": architecture_labels,
+        "4.3": flow_labels,
+        "4.4": flow_labels,
+        "4.5": flow_labels,
+        "5.1": function_structure_labels,
+    }
+
+
 def default_ai_mainline_specs(config: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
     metadata = config.get("metadata", {}) or {}
     title = str(metadata.get("title", "") or "").strip() or "系统"
     chain_platform = str(metadata.get("chain_platform", "") or "").strip().lower()
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform.upper()) if chain_platform else "普通信息系统"
     ref_map = _default_ai_reference_image_map()
+    semantic_map = _default_ai_semantic_label_map(config, workspace_root)
+    project_resources = _project_resources_for_ai(_load_project_manifest_for_ai(config, workspace_root))
+    forbidden_text_markers = _default_forbidden_text_markers(title, project_resources)
     defaults: dict[str, dict[str, Any]] = {
         "3.1": {
             "figure_no": "3.1",
@@ -160,6 +619,8 @@ def default_ai_mainline_specs(config: dict[str, Any], workspace_root: Path) -> d
         spec["override_builtin"] = True
         spec["reference_guides"] = []
         spec["reference_images"] = [ref] if ref else []
+        spec["semantic_labels"] = semantic_map.get(figure_no, [])
+        spec["forbidden_text_markers"] = forbidden_text_markers
     return defaults
 
 
@@ -245,6 +706,8 @@ def _normalize_ai_spec(figure_no: str, raw_spec: dict[str, Any], defaults: dict[
         "prompt_override": str(spec.get("prompt_override", "") or "").strip(),
         "reference_guides": _normalize_reference_guide_names(spec.get("reference_guides") or []),
         "reference_images": _normalize_reference_images(spec.get("reference_images") or [], workspace_root),
+        "semantic_labels": _normalize_text_list(spec.get("semantic_labels") or [], limit=100),
+        "forbidden_text_markers": _normalize_text_list(spec.get("forbidden_text_markers") or [], limit=80),
     }
 
 
@@ -309,7 +772,99 @@ def _prompt_entry_is_current_asset(prompt_entry: dict[str, Any], spec_hash: str)
     if str(prompt_entry.get("prompt_contract_version", "") or "").strip() != AI_FIGURE_PROMPT_CONTRACT_VERSION:
         return False
     status = str(prompt_entry.get("status", "") or "").strip()
-    return bool(status and status not in {"dry-run", "selftest-offline-seeded"})
+    return status in {"generated", "updated", "cached"}
+
+
+def _inspect_ai_png_asset(path: Path) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "path": str(path),
+        "exists": path.exists(),
+        "ok": False,
+        "reason": "missing-ai-image",
+    }
+    if not path.exists():
+        return result
+
+    size_bytes = path.stat().st_size
+    result["size_bytes"] = size_bytes
+    if size_bytes < AI_IMAGE_MIN_BYTES:
+        result["reason"] = "low-quality-ai-image"
+        result["detail"] = f"file is too small: {size_bytes} bytes < {AI_IMAGE_MIN_BYTES}"
+        return result
+
+    try:
+        with Image.open(path) as image:
+            image.load()
+            result["format"] = str(image.format or "")
+            width, height = image.size
+            result["width"] = width
+            result["height"] = height
+            if width < AI_IMAGE_MIN_WIDTH or height < AI_IMAGE_MIN_HEIGHT:
+                result["reason"] = "low-quality-ai-image"
+                result["detail"] = (
+                    f"image dimensions are too small: {width}x{height} < "
+                    f"{AI_IMAGE_MIN_WIDTH}x{AI_IMAGE_MIN_HEIGHT}"
+                )
+                return result
+
+            sample = image.convert("L")
+            sample.thumbnail((256, 256))
+            pixels = list(sample.getdata())
+            if not pixels:
+                result["reason"] = "invalid-ai-image"
+                result["detail"] = "image has no readable pixels"
+                return result
+            dark_ratio = sum(1 for value in pixels if value < 245) / len(pixels)
+            luma_stdev = statistics.pstdev(pixels)
+            result["dark_pixel_ratio"] = round(dark_ratio, 6)
+            result["luma_stdev"] = round(luma_stdev, 3)
+            if dark_ratio < AI_IMAGE_MIN_DARK_PIXEL_RATIO:
+                result["reason"] = "low-quality-ai-image"
+                result["detail"] = (
+                    f"image is nearly blank: dark_pixel_ratio={dark_ratio:.6f} "
+                    f"< {AI_IMAGE_MIN_DARK_PIXEL_RATIO}"
+                )
+                return result
+            if luma_stdev < AI_IMAGE_MIN_LUMA_STDEV:
+                result["reason"] = "low-quality-ai-image"
+                result["detail"] = (
+                    f"image has too little visual variance: luma_stdev={luma_stdev:.3f} "
+                    f"< {AI_IMAGE_MIN_LUMA_STDEV}"
+                )
+                return result
+    except (OSError, UnidentifiedImageError) as exc:
+        result["reason"] = "invalid-ai-image"
+        result["detail"] = f"cannot read PNG: {exc}"
+        return result
+
+    result["ok"] = True
+    result["reason"] = ""
+    result["detail"] = ""
+    return result
+
+
+def _normalize_ai_image_to_png(path: Path) -> None:
+    if not path.exists():
+        return
+    try:
+        with Image.open(path) as image:
+            image.load()
+            image_format = str(image.format or "").upper()
+            if image_format == "PNG":
+                return
+            normalized = image.convert("RGB")
+            normalized.save(path, format="PNG")
+    except (OSError, UnidentifiedImageError) as exc:
+        raise RuntimeError(f"cannot normalize AI image to PNG at {path}: {exc}") from None
+
+
+def _require_valid_ai_png_asset(path: Path, figure_no: str) -> dict[str, Any]:
+    _normalize_ai_image_to_png(path)
+    inspection = _inspect_ai_png_asset(path)
+    if inspection["ok"]:
+        return inspection
+    detail = str(inspection.get("detail") or inspection.get("reason") or "invalid AI image")
+    raise RuntimeError(f"AI figure {figure_no} failed quality gate at {path}: {detail}")
 
 
 def _save_prompt_manifest(config: dict[str, Any], workspace_root: Path, manifest: dict[str, Any]) -> Path:
@@ -376,10 +931,33 @@ def _reference_image_prompt_block(spec: dict[str, Any]) -> str:
     return "参考图使用说明：" + " | ".join(reference_lines)
 
 
+def _semantic_label_prompt_block(spec: dict[str, Any]) -> str:
+    labels = _normalize_text_list(spec.get("semantic_labels") or [], limit=100)
+    forbidden = _normalize_text_list(spec.get("forbidden_text_markers") or [], limit=80)
+    if not labels and not forbidden:
+        return ""
+    parts: list[str] = []
+    if labels:
+        parts.append(
+            "项目语义白名单（强约束）：图内业务文本只能使用下列标签或由下列标签组成的极短短语；"
+            "不得自行创造未列出的业务名、实体名、模块名或角色名。"
+        )
+        parts.append("允许标签：" + "、".join(labels))
+        parts.append("使用方式：白名单是可选范围，不是要求全部放进图内；应按图型选择代表性标签，宁可少而清楚，不要过密拥挤。")
+    if forbidden:
+        parts.append("禁用文字：" + "、".join(forbidden))
+        parts.append("如果参考图或模型联想中出现以上禁用文字，必须完全忽略，不能在结果图中出现。")
+    parts.append("文本质量要求：不得生成错别字、乱码词、半截词、重复词、无意义词；所有框内标签必须完整居中且不压线。")
+    return "\n".join(parts)
+
+
 def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guides: list[dict[str, Any]] | None = None) -> str:
     reference_guides = reference_guides or []
     if spec["prompt_override"]:
         parts = [spec["prompt_override"]]
+        semantic_block = _semantic_label_prompt_block(spec)
+        if semantic_block:
+            parts.append(semantic_block)
         guide_block = _reference_guide_prompt_block(reference_guides)
         if guide_block:
             parts.append(guide_block)
@@ -429,6 +1007,9 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
         parts.append("已附参考图规范摘要，请优先继承这些已抽取的符号、布局、关系和禁止项，不要退化成只看示例图像素。")
     if spec.get("reference_images"):
         parts.append("已附参考图，请只继承其布局组织、线框风格与模块分组方式，不要照搬旧图中的标题、噪点、装饰或错误文字。")
+    semantic_block = _semantic_label_prompt_block(spec)
+    if semantic_block:
+        parts.append(semantic_block)
     parts.extend(
         [
             "总体版式：横向排版，主体居中，层次清楚，留白充足，适合直接插入 A4 论文页面。",
@@ -458,6 +1039,8 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
                 "顶层是系统名称，下一层是一级功能模块，再下一层是子功能点，全部使用矩形框。",
                 "连线要求：使用正交连线或垂直树形连线，关系明确，不要复杂弯曲装饰。",
                 "布局要求：整体左右均衡，模块间距一致，类似毕业论文中的标准功能架构图。",
+                "模块约束：同一个子功能标签最多出现一次；一级模块与子模块必须来自项目语义白名单，不得混入其他业务域。",
+                "可读性约束：子模块数量较多时优先分组和换行，不得把文字挤出框外或生成被裁切的右侧模块。",
             ]
         )
     elif diagram_type == "flowchart":
@@ -502,6 +1085,9 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
                 "采用分层结构，自上而下展示用户层、前端层、服务层、数据层或其他合理层次。",
                 "每层中的组件使用矩形框分组，连线清晰表达依赖和数据流向。",
                 "允许少量不可替代的框内英文技术名，但整体仍应以白底黑框、论文技术图风格为主，不要做成宣传海报。",
+                "语义约束：组件、表名和模块名只能来自项目语义白名单；不得出现禁用文字或与当前项目无关的其他系统业务。",
+                "完整性约束：禁止使用省略号、三个点、其他模块、其它模块、更多服务、占位框或空框；如果空间不足，减少框数量而不是用省略号代替。",
+                "服务层建议：优先明确展示登录认证、账号管理服务、角色权限服务以及项目语义白名单中的代表性业务服务。",
             ]
         )
     else:
@@ -571,6 +1157,8 @@ def _spec_hash(
         "override_builtin": spec["override_builtin"],
         "reference_guides": guide_payload,
         "reference_images": reference_payload,
+        "semantic_labels": spec.get("semantic_labels") or [],
+        "forbidden_text_markers": spec.get("forbidden_text_markers") or [],
         "project_title": metadata.get("title", ""),
         "chain_platform": metadata.get("chain_platform", ""),
         "prompt": prompt,
@@ -677,6 +1265,11 @@ def _openai_image_edits_endpoint(settings: dict[str, Any]) -> str:
 def _gemini_generate_content_endpoint(settings: dict[str, Any], api_key: str, model: str) -> str:
     root = _zetatechs_root_base_url(settings)
     return f"{root}/v1beta/models/{quote(model, safe='')}:generateContent?key={quote(api_key, safe='')}"
+
+
+def _redact_url_secret(url: str) -> str:
+    text = str(url or "")
+    return re.sub(r"([?&]key=)[^&]*", r"\1<redacted>", text)
 
 
 def _request_openai_image(settings: dict[str, Any], api_key: str, spec: dict[str, Any], prompt: str) -> tuple[bytes, str]:
@@ -883,7 +1476,8 @@ def _request_gemini_generate_content(settings: dict[str, Any], api_key: str, spe
             raw = response.read()
     except HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"gemini image generation failed ({exc.code}) on {endpoint}: {body}") from None
+        safe_endpoint = _redact_url_secret(endpoint)
+        raise RuntimeError(f"gemini image generation failed ({exc.code}) on {safe_endpoint}: {body}") from None
 
     body = json.loads(raw.decode("utf-8"))
     candidates = list(body.get("candidates") or [])
@@ -914,6 +1508,40 @@ def _request_generation(settings: dict[str, Any], api_key: str, spec: dict[str, 
     if spec.get("reference_images"):
         return _request_openai_image_edit(settings, api_key, spec, prompt)
     return _request_openai_image(settings, api_key, spec, prompt)
+
+
+def _is_retryable_generation_error(exc: Exception) -> bool:
+    if isinstance(exc, HTTPError):
+        return exc.code == 429 or 500 <= exc.code < 600
+    message = str(exc)
+    retryable_markers = (
+        "returned no inline image data",
+        "returned no candidates",
+        "timed out",
+        "temporarily unavailable",
+        "connection reset",
+        "remote end closed connection",
+    )
+    return any(marker in message.lower() for marker in retryable_markers)
+
+
+def _request_generation_with_retry(
+    settings: dict[str, Any],
+    api_key: str,
+    spec: dict[str, Any],
+    prompt: str,
+) -> tuple[bytes, str, int]:
+    last_exc: Exception | None = None
+    for attempt in range(1, AI_GENERATION_MAX_ATTEMPTS + 1):
+        try:
+            image_bytes, revised_prompt = _request_generation(settings, api_key, spec, prompt)
+            return image_bytes, revised_prompt, attempt
+        except Exception as exc:
+            last_exc = exc
+            if attempt >= AI_GENERATION_MAX_ATTEMPTS or not _is_retryable_generation_error(exc):
+                raise
+            time.sleep(AI_GENERATION_RETRY_DELAY_SEC * attempt)
+    raise RuntimeError(f"AI generation failed after retries: {last_exc}")
 
 
 def ai_override_blocking_entries(config_path: Path) -> list[dict[str, Any]]:
@@ -952,6 +1580,20 @@ def ai_override_blocking_entries(config_path: Path) -> list[dict[str, Any]]:
                         "reason": "stale-ai-image",
                     }
                 )
+            elif (
+                (not has_non_asset_blocker)
+                and entry["output_path"].exists()
+                and not entry.get("asset_quality_ok", False)
+            ):
+                entries.append(
+                    {
+                        "figure_no": entry["figure_no"],
+                        "caption": entry["caption"],
+                        "expected_path": entry["path"],
+                        "reason": entry.get("asset_quality_reason") or "low-quality-ai-image",
+                        "detail": entry.get("asset_quality_detail") or "",
+                    }
+                )
             continue
         entries.append(
             {
@@ -980,6 +1622,7 @@ def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> 
         prompt = ""
         spec_hash = ""
         prompt_manifest_current = False
+        asset_quality = _inspect_ai_png_asset(output_path)
 
         if figure_no in BUILTIN_GENERATED_FIGURE_NUMBERS and not spec["override_builtin"]:
             blocking_reason = "builtin-conflict-without-override"
@@ -1010,6 +1653,16 @@ def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> 
                         "reason": blocking_reason,
                     }
                 )
+            elif not asset_quality.get("ok"):
+                blocking_reason = str(asset_quality.get("reason") or "low-quality-ai-image")
+                blocking_entries.append(
+                    {
+                        "figure_no": figure_no,
+                        "expected_path": output_rel,
+                        "reason": blocking_reason,
+                        "detail": str(asset_quality.get("detail") or ""),
+                    }
+                )
 
         entries[figure_no] = {
             "figure_no": figure_no,
@@ -1024,8 +1677,14 @@ def resolved_ai_figure_entries(config: dict[str, Any], workspace_root: Path) -> 
             "builtin_override": builtin_override,
             "spec_hash": spec_hash,
             "prompt": prompt,
+            "semantic_labels": spec.get("semantic_labels") or [],
+            "forbidden_text_markers": spec.get("forbidden_text_markers") or [],
             "prompt_manifest_current": prompt_manifest_current,
-            "ready": not blocking_entries and output_path.exists() and prompt_manifest_current,
+            "asset_quality": asset_quality,
+            "asset_quality_ok": bool(asset_quality.get("ok")),
+            "asset_quality_reason": str(asset_quality.get("reason") or ""),
+            "asset_quality_detail": str(asset_quality.get("detail") or ""),
+            "ready": not blocking_entries and output_path.exists() and prompt_manifest_current and bool(asset_quality.get("ok")),
             "blocking_reason": blocking_reason,
             "blocking_entries": blocking_entries,
         }
@@ -1064,12 +1723,36 @@ def run_prepare_ai_figures(
     settings["output_dir_path"].mkdir(parents=True, exist_ok=True)
     prompt_manifest = _load_prompt_manifest(config, workspace_root)
     prompt_entries = dict(prompt_manifest.get("figures") or {})
+    prompt_manifest_path = _prompt_manifest_path(config, workspace_root)
+    summary_path = _prepare_summary_path(config, workspace_root)
 
     api_key = ""
-    if not dry_run:
-        api_key = _api_key(settings)
-
     processed: list[dict[str, Any]] = []
+
+    def write_checkpoint() -> None:
+        prompt_manifest_payload = {
+            "schema_version": AI_IMAGE_SCHEMA_VERSION,
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            "provider": settings["provider"],
+            "base_url": settings["base_url"],
+            "output_dir": make_relative(settings["output_dir_path"], workspace_root),
+            "figures": prompt_entries,
+        }
+        _save_prompt_manifest(config, workspace_root, prompt_manifest_payload)
+        summary_path.parent.mkdir(parents=True, exist_ok=True)
+        summary = {
+            "schema_version": AI_IMAGE_SCHEMA_VERSION,
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            "config_path": str(ctx["config_path"]),
+            "provider": settings["provider"],
+            "base_url": settings["base_url"],
+            "dry_run": dry_run,
+            "force": force,
+            "prepared_figures": processed,
+            "prompt_manifest_json": str(prompt_manifest_path),
+        }
+        write_json(summary_path, summary)
+
     for figure_no in sorted(specs):
         spec = specs[figure_no]
         reference_guides = list(spec.get("reference_guide_payloads") or [])
@@ -1079,15 +1762,20 @@ def run_prepare_ai_figures(
         existing_manifest = prompt_entries.get(figure_no, {})
         status = "generated"
         revised_prompt = str(existing_manifest.get("revised_prompt", "") or "").strip()
+        generation_attempts = 0
 
         if dry_run:
             status = "dry-run"
         elif (not force) and output_path.exists() and _prompt_entry_is_current_asset(existing_manifest, spec_hash):
+            _require_valid_ai_png_asset(output_path, figure_no)
             status = "cached"
         else:
-            image_bytes, revised_prompt = _request_generation(settings, api_key, spec, prompt)
+            if not api_key:
+                api_key = _api_key(settings)
+            image_bytes, revised_prompt, generation_attempts = _request_generation_with_retry(settings, api_key, spec, prompt)
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_bytes(image_bytes)
+            _require_valid_ai_png_asset(output_path, figure_no)
             status = "updated" if output_path.exists() and existing_manifest else "generated"
 
         prompt_entry = {
@@ -1116,39 +1804,18 @@ def run_prepare_ai_figures(
                 }
                 for ref in spec.get("reference_images") or []
             ],
+            "semantic_labels": spec.get("semantic_labels") or [],
+            "forbidden_text_markers": spec.get("forbidden_text_markers") or [],
             "prompt": prompt,
             "revised_prompt": revised_prompt,
             "path": output_rel,
             "spec_hash": spec_hash,
             "status": status,
+            "generation_attempts": generation_attempts,
         }
         prompt_entries[figure_no] = prompt_entry
         processed.append(prompt_entry)
-
-    prompt_manifest_payload = {
-        "schema_version": AI_IMAGE_SCHEMA_VERSION,
-        "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
-        "provider": settings["provider"],
-        "base_url": settings["base_url"],
-        "output_dir": make_relative(settings["output_dir_path"], workspace_root),
-        "figures": prompt_entries,
-    }
-    prompt_manifest_path = _save_prompt_manifest(config, workspace_root, prompt_manifest_payload)
-
-    summary_path = _prepare_summary_path(config, workspace_root)
-    summary_path.parent.mkdir(parents=True, exist_ok=True)
-    summary = {
-        "schema_version": AI_IMAGE_SCHEMA_VERSION,
-        "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
-        "config_path": str(ctx["config_path"]),
-        "provider": settings["provider"],
-        "base_url": settings["base_url"],
-        "dry_run": dry_run,
-        "force": force,
-        "prepared_figures": processed,
-        "prompt_manifest_json": str(prompt_manifest_path),
-    }
-    write_json(summary_path, summary)
+        write_checkpoint()
 
     return {
         "config_path": str(ctx["config_path"]),

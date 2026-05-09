@@ -269,7 +269,21 @@ def _list_frontend_files(frontend_dir: Path | None) -> list[Path]:
         if _is_ignored_source_path(path, frontend_dir):
             continue
         rel = "/".join(path.relative_to(frontend_dir).parts).lower()
-        if any(token in rel for token in ["pages/", "views/", "router/", "stores/", "services/", "constants/"]):
+        if any(
+            token in rel
+            for token in [
+                "pages/",
+                "views/",
+                "router/",
+                "stores/",
+                "services/",
+                "constants/",
+                "api/",
+                "components/",
+                "layout/",
+                "permission",
+            ]
+        ):
             candidates.append(path)
     return candidates
 

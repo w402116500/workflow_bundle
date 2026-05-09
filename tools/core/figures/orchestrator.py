@@ -358,7 +358,14 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
 
     override_blockers = ai_override_blocking_entries(context["config_path"])
     if override_blockers:
-        rendered = ", ".join(f"{item['figure_no']} -> {item['expected_path']}" for item in override_blockers)
+        rendered = ", ".join(
+            (
+                f"{item['figure_no']} -> {item['expected_path']} "
+                f"({item.get('reason') or 'blocked'}"
+                f"{': ' + str(item.get('detail')) if item.get('detail') else ''})"
+            )
+            for item in override_blockers
+        )
         raise RuntimeError(f"missing AI override figure assets; run prepare-ai-figures first: {rendered}")
 
     missing_required_ai = _missing_required_ai_entries(config, manifest, workspace_root)

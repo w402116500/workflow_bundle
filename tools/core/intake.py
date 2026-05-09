@@ -115,20 +115,146 @@ def _find_first_matching_file(project_root: Path, patterns: list[str]) -> Path |
     return None
 
 
+def _iter_files(root: Path, project_root: Path, suffixes: set[str] | None = None, limit: int = 600):
+    count = 0
+    for path in sorted(root.rglob("*")):
+        if count >= limit:
+            break
+        if not path.is_file() or _is_ignored(path, project_root):
+            continue
+        if suffixes is not None and path.suffix.lower() not in suffixes:
+            continue
+        count += 1
+        yield path
+
+
+def _has_file_with_suffix(root: Path, project_root: Path, suffixes: set[str]) -> bool:
+    return any(True for _ in _iter_files(root, project_root, suffixes, limit=200))
+
+
+def _has_text_under(root: Path, project_root: Path, suffixes: set[str], tokens: list[str]) -> bool:
+    lowered_tokens = [token.lower() for token in tokens if token]
+    if not lowered_tokens:
+        return False
+    for path in _iter_files(root, project_root, suffixes, limit=300):
+        text = _read_small_text(path).lower()
+        if any(token in text for token in lowered_tokens):
+            return True
+    return False
+
+
+def _marker_candidate_dirs(project_root: Path) -> set[Path]:
+    candidates: set[Path] = set()
+    marker_names = {"package.json", "pom.xml", "build.gradle", "build.gradle.kts", "go.mod"}
+    for path in project_root.rglob("*"):
+        if not path.is_file() or _is_ignored(path, project_root):
+            continue
+        if path.name in marker_names:
+            candidates.add(path.parent)
+        if path.name.endswith("Controller.java"):
+            for parent in path.parents:
+                if parent == project_root.parent:
+                    break
+                if parent == project_root or (parent / "pom.xml").exists() or (parent / "build.gradle").exists():
+                    candidates.add(parent)
+                    break
+    for candidate in _find_candidate_dirs(
+        project_root,
+        ["frontend", "web", "ui", "client", "backend", "server", "api", "app"],
+    ):
+        candidates.add(candidate)
+    return {path for path in candidates if path.exists() and not _is_ignored(path, project_root)}
+
+
+def _package_text(candidate: Path) -> str:
+    package_file = candidate / "package.json"
+    return _read_small_text(package_file).lower() if package_file.exists() else ""
+
+
+def _score_frontend_candidate(candidate: Path, project_root: Path) -> int:
+    name = candidate.name.lower()
+    package_text = _package_text(candidate)
+    score = 0
+    if package_text:
+        if any(token in package_text for token in ('"vue"', '"@vue/', "vue-router", "element-ui", "ant-design-vue")):
+            score += 80
+        elif any(token in package_text for token in ('"react"', '"next"', '"vite"', '"@angular/')):
+            score += 70
+        elif any(token in package_text for token in ("webpack", "axios", "babel", "eslint-plugin-vue")):
+            score += 35
+    if _has_file_with_suffix(candidate, project_root, {".vue"}):
+        score += 35
+    if _has_file_with_suffix(candidate, project_root, {".tsx", ".jsx"}):
+        score += 20
+    if any((candidate / rel).exists() for rel in ("src/main.js", "src/main.ts", "src/App.vue", "public/index.html")):
+        score += 20
+    if any(token in name for token in ("frontend", "web", "ui", "client", "vue", "react")):
+        score += 18
+    if (candidate / "pom.xml").exists() or (candidate / "go.mod").exists():
+        score -= 70
+    return score
+
+
+def _score_backend_candidate(candidate: Path, project_root: Path) -> int:
+    name = candidate.name.lower()
+    package_text = _package_text(candidate)
+    score = 0
+    pom_text = _read_small_text(candidate / "pom.xml").lower() if (candidate / "pom.xml").exists() else ""
+    gradle_text = ""
+    for gradle_name in ("build.gradle", "build.gradle.kts"):
+        gradle_file = candidate / gradle_name
+        if gradle_file.exists():
+            gradle_text += "\n" + _read_small_text(gradle_file).lower()
+    if pom_text:
+        score += 45
+        if "spring-boot" in pom_text or "mybatis" in pom_text:
+            score += 35
+    if gradle_text:
+        score += 35
+        if "spring-boot" in gradle_text:
+            score += 35
+    if (candidate / "go.mod").exists():
+        score += 35
+        if _has_text_under(candidate, project_root, {".go"}, ["gin-gonic/gin", "gin.default()", "gin.new()"]):
+            score += 35
+    if _has_text_under(candidate, project_root, {".java"}, ["@SpringBootApplication", "@RestController", "@Controller"]):
+        score += 45
+    if any(True for _ in _iter_files(candidate, project_root, {".java"}, limit=300) if _.name.endswith("Controller.java")):
+        score += 25
+    if package_text and any(token in package_text for token in ('"express"', '"@nestjs/', '"koa"', '"fastify"')):
+        score += 60
+    elif package_text and _score_frontend_candidate(candidate, project_root) >= 60:
+        score -= 90
+    if _has_text_under(candidate, project_root, {".js", ".ts"}, ["express(", "koa(", "fastify(", "nestjs"]):
+        score += 35
+    if any(token in name for token in ("backend", "server", "java", "service")):
+        score += 18
+    elif name == "api":
+        score += 8
+    return score
+
+
+def _select_best_candidate(project_root: Path, score_fn, *, minimum_score: int) -> Path | None:
+    scored: list[tuple[int, int, str, Path]] = []
+    for candidate in _marker_candidate_dirs(project_root):
+        score = score_fn(candidate, project_root)
+        if score < minimum_score:
+            continue
+        try:
+            depth = len(candidate.relative_to(project_root).parts)
+        except Exception:
+            depth = len(candidate.parts)
+        scored.append((score, -depth, str(candidate), candidate))
+    if not scored:
+        return None
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    return scored[0][3]
+
+
 def detect_source_paths(project_root: Path, chain_platform: str) -> dict[str, str]:
-    frontend = None
-    backend = None
+    frontend = _select_best_candidate(project_root, _score_frontend_candidate, minimum_score=45)
+    backend = _select_best_candidate(project_root, _score_backend_candidate, minimum_score=35)
     chain_path = None
-
-    for candidate in _find_candidate_dirs(project_root, ["frontend", "web", "ui", "client"]):
-        if list(candidate.rglob("*.vue")) or list(candidate.rglob("*.tsx")) or (candidate / "package.json").exists():
-            frontend = candidate
-            break
-
-    for candidate in _find_candidate_dirs(project_root, ["backend", "server", "api"]):
-        if list(candidate.rglob("*Controller.java")) or list(candidate.rglob("*.go")) or list(candidate.rglob("*.js")):
-            backend = candidate
-            break
 
     if chain_platform == "fisco":
         for candidate in _find_candidate_dirs(project_root, ["contracts", "contract"]):

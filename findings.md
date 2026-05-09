@@ -80,6 +80,20 @@
   - generic `dbdia-er` generated source should display Chinese entity names, attribute names, and relationship names
   - English SQL table/column identifiers are parser inputs, not final thesis figure labels
   - `docs/dbdia_er_workflow_reference` remains the controlling style reference for this path
+- A real split-layout intake risk has now been confirmed and fixed:
+  - projects with a Vue frontend directory and a Java backend directory can also contain `frontend/src/api`
+  - treating any directory named `api` as a backend candidate is unsafe, because it can hide the real Spring Boot backend and starve extract/code-evidence/E-R fallback stages
+  - intake now scores frontend/backend roots from stronger project markers (`package.json`, Vue/React dependencies, `pom.xml`, Gradle, `go.mod`, Spring annotations, controllers) instead of relying mainly on directory names
+  - selftest now includes a minimal `*-vue` + `*-java` split-layout fixture so this failure mode is guarded
+- Java entity fallback parsing has a real-world formatting edge:
+  - many small Spring Boot/MyBatis-Plus projects put annotations and fields on separate lines, but compact examples and generated code may write `@TableId private Long id;` on one line
+  - the E-R fallback parser must process annotations and field declarations on the same line, otherwise it can drop the primary key or accidentally treat the following field as primary
+  - the parser now handles same-line `@TableId` and same-line `@TableField(exist=false)` before building the generic 4.2 E-R source
+- A real AI-figure recovery risk has now been confirmed and fixed:
+  - batch `prepare-ai-figures` can be interrupted after some PNGs are written but before the final manifest write
+  - without per-figure checkpointing, those PNGs are later indistinguishable from stale artifacts
+  - the current behavior checkpoints after each figure and can adopt an existing PNG when its manifest entry has the same prompt contract/spec hash but still says dry-run/selftest
+  - API-key-bearing Gemini URLs must never be emitted in runtime errors; both image generation and reference-guide extraction now redact `key=`
 - The only real blocker encountered during the full cutover was drawio instantiated-source rendering:
   - `fillColor=none` in instantiated drawio shapes broke direct Pillow rasterization until paint normalization was added
   - once fixed, both real GitHub ordinary-system workspaces regenerated 8 builtin figures and passed `release-verify`
@@ -1138,3 +1152,54 @@ If work continues, prioritize in this order:
   - Existing AI PNGs are not enough after prompt/spec/contract changes; preflight and `prepare-figures` require `prompt_manifest.json` to contain the current non-dry-run `spec_hash` and prompt contract version, otherwise the asset is reported as stale.
 - Regression:
   - selftest checks the reference-guide path, default AI prompt path, minimal default spec path, and `prompt_override` path for the prompt contract text and manifest version.
+
+## AI Figure Quality Gate Finding
+
+- Symptom:
+  - The fresh real dormitory-management workspace initially contained six `generated_ai` files that were all `960x640` and only about 7-8 KB, but their manifest entries were marked `adopted`.
+  - This let `prepare-figures` and release steps treat seeded placeholder-style images as formal AI diagram assets.
+- Root cause:
+  - The previous recovery path allowed an existing image with a dry-run/selftest-compatible manifest hash to be promoted to `adopted`.
+  - The readiness check trusted manifest status and `spec_hash` but did not inspect the actual image bytes.
+- Fix:
+  - `prepare-ai-figures` now validates generated/cached images by file size, dimensions, dark-pixel ratio, and luminance variance.
+  - Existing dry-run/selftest images are no longer adopted as formal assets without a real generation run.
+  - Provider responses saved with `.png` names are normalized to real PNG if the returned bytes are JPEG.
+  - `release-preflight` and `prepare-figures` now report `low-quality-ai-image`/`invalid-ai-image` blockers instead of silently accepting bad assets.
+- Real-workspace validation:
+  - Workspace: `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed`
+  - Regenerated AI figures: `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - Final AI PNG size: `1264x848`
+  - `release-preflight`, `release-build`, and `release-verify` all passed after regeneration.
+- Regression:
+  - Full `python3 tools/cli.py selftest` passed with summary `/tmp/workflow_bundle_selftest_f9qeaveh/selftest_summary.json`.
+
+## AI Figure Semantic And ER Fallback Finding
+
+- Symptom:
+  - Real dormitory-management generated figures `4.1` and `5.1` were valid large PNGs but still contained wrong-domain or malformed text.
+  - The same workspace `4.2` E-R diagram fell back to placeholder-style entities such as `实体/字段` or to a tiny incomplete backend entity subset when no SQL schema was present.
+- Root cause:
+  - The previous AI quality gate only proved image validity, not project-semantic validity.
+  - The default AI prompt let the image model infer labels too freely from reference images and prior domains.
+  - Generic E-R generation preferred sparse backend entity classes over richer frontend API evidence and then normalized output back to a fixed reference canvas, producing poor thesis-page proportions.
+- Fix:
+  - AI default specs now derive a project semantic allowlist from SQL table names, backend controller names, and frontend API routes, then inject it into prompts for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`.
+  - AI prompts now use domain-aware forbidden terms: dormitory projects still forbid 图书/借阅/归还 leakage, but library-management projects keep those terms as valid current-domain semantics.
+  - The previous dormitory-specific fallback labels such as 宿舍管理员、床位分配服务、调宿申请服务 are no longer default global labels; they appear only when current project evidence actually indicates a dormitory/accommodation domain.
+  - Gemini image generation now retries recoverable empty-image/API transient failures instead of leaving a batch half-refreshed.
+  - Generic `4.2` E-R fallback now can derive core Chinese entities/attributes/relationships from SQL, backend controllers, and frontend API resources when stronger schema evidence is insufficient.
+  - Dynamic fallback E-R output no longer forces normalization back to the archived reference PNG canvas, so cropped output keeps a usable thesis-page aspect ratio.
+- Real-workspace validation:
+  - Workspace: `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed`
+  - `4.1`: regenerated as a宿舍系统架构图 with current-project labels.
+  - `5.1`: regenerated as a宿舍功能结构图 without old book/borrow/return leakage.
+  - `4.2`: regenerated from frontend API core entities including 学生、楼栋、楼层、宿舍、床位、调宿申请、报修.
+  - `release-preflight`, `release-build`, and `release-verify` all passed after regeneration.
+- Regression:
+  - `python3 tools/cli.py selftest --summary` passed with ordinary-system validated fixture count `10`.
+  - Added domain-direction assertions:
+    - `general_library_fixture` must allow 图书/借阅 semantics and must not leak dormitory-specific prompt labels.
+    - `general_dormitory_fixture` must keep 宿舍/报修 semantics and must continue blocking library-domain leakage.
+  - Latest domain-aware prompt regression: `python3 tools/cli.py selftest --summary` passed at `2026-05-10 00:57:37 +0800`.
+  - Full selftest summary `/tmp/workflow_bundle_selftest_y3t7xsy_/selftest_summary.json` recorded status `0`.

@@ -5,12 +5,36 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
-from PIL import Image
+from PIL import Image, ImageDraw
 from core.figures.ai_image_generation import (
     AI_FIGURE_PROMPT_CONTRACT_VERSION,
     default_ai_mainline_specs,
     resolved_ai_figure_entries,
 )
+
+
+def _write_offline_ai_fixture_image(path: Path, figure_no: str, size: tuple[int, int] = (1200, 800)) -> None:
+    width, height = size
+    image = Image.new("RGB", size, (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    margin = 80
+    draw.rectangle((margin, margin, width - margin, height - margin), outline=(0, 0, 0), width=4)
+    draw.line((margin, 180, width - margin, 180), fill=(0, 0, 0), width=3)
+    for index in range(4):
+        x0 = margin + 90 + index * 250
+        y0 = 270
+        x1 = x0 + 170
+        y1 = y0 + 90
+        draw.rectangle((x0, y0, x1, y1), outline=(0, 0, 0), width=3)
+        draw.line((x0 + 85, 180, x0 + 85, y0), fill=(0, 0, 0), width=3)
+        for child_index in range(3):
+            cy0 = 450 + child_index * 75
+            cy1 = cy0 + 42
+            draw.rectangle((x0 + 15, cy0, x1 - 15, cy1), outline=(0, 0, 0), width=2)
+            draw.line((x0 + 85, y1, x0 + 85, cy0), fill=(0, 0, 0), width=2)
+    draw.text((margin + 20, margin + 25), f"AI fixture {figure_no}", fill=(0, 0, 0))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, format="PNG", compress_level=0)
 
 
 def run_fixture_stage(
@@ -206,9 +230,8 @@ def run_fixture_stage(
         manifest_figures: dict[str, dict[str, Any]] = {}
         for figure_no in sorted(default_specs):
             rel_path, seeded_ai_output = ai_figure_output_paths_fn(config_payload, fixture_workspace, figure_no)
-            seeded_ai_output.parent.mkdir(parents=True, exist_ok=True)
             if not seeded_ai_output.exists():
-                Image.new("RGB", (960, 640), (255, 255, 255)).save(seeded_ai_output)
+                _write_offline_ai_fixture_image(seeded_ai_output, figure_no)
         ai_entries = resolved_ai_figure_entries(config_payload, fixture_workspace)
         for figure_no in sorted(default_specs):
             entry = ai_entries.get(figure_no) or {}

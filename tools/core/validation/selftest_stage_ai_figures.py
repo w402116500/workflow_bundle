@@ -1,10 +1,40 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
-from core.figures.ai_image_generation import AI_FIGURE_PROMPT_CONTRACT_VERSION, resolved_ai_figure_entries
+from PIL import Image, ImageDraw
+from core.figures.ai_image_generation import (
+    AI_FIGURE_PROMPT_CONTRACT_VERSION,
+    resolved_ai_figure_entries,
+    _redact_url_secret as redact_ai_url_secret,
+)
+from core.figures.reference_guides import _redact_url_secret as redact_reference_url_secret
+
+
+def _write_offline_ai_fixture_image(path: Path, figure_no: str, size: tuple[int, int] = (1200, 800)) -> None:
+    width, height = size
+    image = Image.new("RGB", size, (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    margin = 80
+    draw.rectangle((margin, margin, width - margin, height - margin), outline=(0, 0, 0), width=4)
+    draw.line((margin, 180, width - margin, 180), fill=(0, 0, 0), width=3)
+    for index in range(4):
+        x0 = margin + 90 + index * 250
+        y0 = 270
+        x1 = x0 + 170
+        y1 = y0 + 90
+        draw.rectangle((x0, y0, x1, y1), outline=(0, 0, 0), width=3)
+        draw.line((x0 + 85, 180, x0 + 85, y0), fill=(0, 0, 0), width=3)
+        for child_index in range(3):
+            cy0 = 450 + child_index * 75
+            cy1 = cy0 + 42
+            draw.rectangle((x0 + 15, cy0, x1 - 15, cy1), outline=(0, 0, 0), width=2)
+            draw.line((x0 + 85, y1, x0 + 85, cy0), fill=(0, 0, 0), width=2)
+    draw.text((margin + 20, margin + 25), f"AI fixture {figure_no}", fill=(0, 0, 0))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, format="PNG", compress_level=0)
 
 
 def run_ai_figure_guide_override_checks(
@@ -22,6 +52,24 @@ def run_ai_figure_guide_override_checks(
     read_json,
     ai_figure_output_paths_fn,
 ) -> None:
+    for label, actual in (
+        (
+            "fixture_ai_error_url_redaction",
+            redact_ai_url_secret("https://api.example/v1beta/models/demo:generateContent?key=demo-secret-key&alt=json"),
+        ),
+        (
+            "fixture_reference_error_url_redaction",
+            redact_reference_url_secret("https://api.example/v1beta/models/demo:generateContent?key=demo-secret-key"),
+        ),
+    ):
+        assertion = {
+            "label": label,
+            "ok": "demo-secret-key" not in actual and "key=<redacted>" in actual,
+            "actual": actual,
+        }
+        stage["assertions"].append(assertion)
+        require_fn(assertion["ok"], "Gemini endpoint error messages must redact API keys")
+
     fixture_ai_config = read_json(config_path)
     fixture_ai_image_generation = dict(fixture_ai_config.get("image_generation") or {})
     fixture_ai_image_generation["enabled"] = True
@@ -334,6 +382,21 @@ def run_ai_figure_guide_override_checks(
             ai_manifest_entry.get("prompt"),
         ),
         (
+            "fixture_ai_prompt_semantic_allowlist_policy",
+            "项目语义白名单（强约束）" in str(ai_manifest_entry.get("prompt") or ""),
+            ai_manifest_entry.get("prompt"),
+        ),
+        (
+            "fixture_ai_prompt_forbidden_cross_domain_policy",
+            "购物车" in str(ai_manifest_entry.get("prompt") or "") and "商品购买" in str(ai_manifest_entry.get("prompt") or ""),
+            ai_manifest_entry.get("prompt"),
+        ),
+        (
+            "fixture_ai_prepare_dry_run_attempts_zero",
+            int(ai_manifest_entry.get("generation_attempts") or 0) == 0,
+            ai_manifest_entry.get("generation_attempts"),
+        ),
+        (
             "fixture_ai_prepare_summary_contract_version",
             str(ai_summary.get("prompt_contract_version") or "") == AI_FIGURE_PROMPT_CONTRACT_VERSION,
             ai_summary.get("prompt_contract_version"),
@@ -352,6 +415,55 @@ def run_ai_figure_guide_override_checks(
         assertion = {"label": label, "ok": ok, "actual": actual}
         stage["assertions"].append(assertion)
         require_fn(assertion["ok"], "fixture AI reference-guide prompt manifest regression failed")
+
+    _, adopt_output_path = ai_figure_output_paths_fn(fixture_ai_config, fixture_workspace, "5.1")
+    adopt_output_path.parent.mkdir(parents=True, exist_ok=True)
+    api_key_env = str((fixture_ai_config.get("image_generation") or {}).get("api_key_env") or "NEWAPI_API_KEY")
+    previous_api_key = os.environ.pop(api_key_env, None)
+    try:
+        ai_adopt_cmd = [
+            python_executable,
+            str(cli_path),
+            "prepare-ai-figures",
+            "--config",
+            str(config_path),
+            "--fig",
+            "5.1",
+        ]
+        ai_adopt_result, _, _ = run_command_fn(
+            ai_adopt_cmd,
+            "12a-prepare-ai-figures-adopt-existing-dry-run-asset",
+            logs_dir,
+        )
+    finally:
+        if previous_api_key is not None:
+            os.environ[api_key_env] = previous_api_key
+    stage["commands"].append(ai_adopt_result)
+    require_fn(
+        ai_adopt_result["returncode"] != 0,
+        "fixture prepare-ai-figures must not adopt an existing dry-run asset without a real API key",
+    )
+    adopt_entries = resolved_ai_figure_entries(read_json(config_path), fixture_workspace)
+    adopt_ready_entry = adopt_entries.get("5.1") or {}
+    adopt_ready_actual = {
+        "ready": bool(adopt_ready_entry.get("ready")),
+        "prompt_manifest_current": bool(adopt_ready_entry.get("prompt_manifest_current")),
+        "path": str(adopt_ready_entry.get("path") or ""),
+        "output_path": str(adopt_ready_entry.get("output_path") or ""),
+        "blocking_reason": str(adopt_ready_entry.get("blocking_reason") or ""),
+        "asset_quality_detail": str(adopt_ready_entry.get("asset_quality_detail") or ""),
+    }
+    for label, ok, actual in (
+        ("fixture_ai_reject_dry_run_adoption_status", ai_adopt_result["returncode"] != 0, ai_adopt_result["returncode"]),
+        (
+            "fixture_ai_reject_dry_run_ready_entry",
+            not bool(adopt_ready_entry.get("ready")) and not bool(adopt_ready_entry.get("prompt_manifest_current")),
+            adopt_ready_actual,
+        ),
+    ):
+        assertion = {"label": label, "ok": ok, "actual": actual}
+        stage["assertions"].append(assertion)
+        require_fn(assertion["ok"], "dry-run AI asset rejection regression failed")
 
     minimal_ai_config = read_json(config_path)
     minimal_ai_config["ai_figure_specs"] = {"3.1": {"enabled": True, "override_builtin": True}}
@@ -517,6 +629,27 @@ def run_ai_figure_guide_override_checks(
 
     ai_output_path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (640, 360), (255, 255, 255)).save(ai_output_path)
+    low_quality_ai_config = read_json(config_path)
+    low_quality_ai_entries = resolved_ai_figure_entries(low_quality_ai_config, fixture_workspace)
+    low_quality_entry = low_quality_ai_entries.get("5.1") or {}
+    low_quality_actual = {
+        "ready": bool(low_quality_entry.get("ready")),
+        "blocking_reason": str(low_quality_entry.get("blocking_reason") or ""),
+        "asset_quality_detail": str(low_quality_entry.get("asset_quality_detail") or ""),
+    }
+    for label, ok, actual in (
+        (
+            "fixture_ai_low_quality_asset_blocked",
+            not bool(low_quality_entry.get("ready"))
+            and str(low_quality_entry.get("blocking_reason") or "") == "low-quality-ai-image",
+            low_quality_actual,
+        ),
+    ):
+        assertion = {"label": label, "ok": ok, "actual": actual}
+        stage["assertions"].append(assertion)
+        require_fn(assertion["ok"], "low-quality AI asset should not be accepted")
+
+    _write_offline_ai_fixture_image(ai_output_path, "5.1")
     refreshed_ai_config = read_json(config_path)
     refreshed_ai_entries = resolved_ai_figure_entries(refreshed_ai_config, fixture_workspace)
     refreshed_manifest = read_json(ai_prompt_manifest_path)
@@ -526,9 +659,8 @@ def run_ai_figure_guide_override_checks(
             continue
         output_path = refreshed_entry.get("output_path")
         if isinstance(output_path, Path):
-            output_path.parent.mkdir(parents=True, exist_ok=True)
             if not output_path.exists():
-                Image.new("RGB", (640, 360), (255, 255, 255)).save(output_path)
+                _write_offline_ai_fixture_image(output_path, figure_no)
         refreshed_manifest_figures[figure_no] = {
             "figure_no": figure_no,
             "caption": str(refreshed_entry.get("caption") or f"图{figure_no} AI 图"),

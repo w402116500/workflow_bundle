@@ -38,6 +38,9 @@ Generalized mainline complete; current-facing docs synchronized
 - [x] Formalize the AI figure prompt/reference-image contract so drawio-family AI diagrams stay generic, white-background black-text, and project-semantics driven
 - [x] Complete a current-mainline old-project leakage audit and remove live ordinary-system leaks from intake defaults, writing packets, material packs, AI prompts, DOCX fallbacks, and traceability template wording
 - [x] Promote the previous ordinary-system pending edge families into fixture-backed regression coverage: analytics-heavy, cross-department approval, and non-campus public-service
+- [x] Validate the current workflow against a fresh real GitHub split-layout ordinary-system project and close the intake/source-path plus AI recovery defects it exposed
+- [x] Review and repair the latest real-workspace `4.1 / 4.2 / 5.1` figure quality issues with semantic AI prompts and frontend-API E-R fallback
+- [x] Fix the follow-up AI prompt overfit audit so dormitory-specific labels and library-domain forbidden terms are domain-aware rather than global defaults
 
 ## Phases
 
@@ -389,3 +392,4 @@ Generalized mainline complete; current-facing docs synchronized
 - As of the latest 2026-05-04 close-out, Phase 23 is complete: `tools/core/figure_assets_orchestration.py` owns the remaining resolved-entry/runtime/output-adoption helper cluster, `tools/core/figure_assets.py` remains the stable orchestrator/export surface, and no `prepare-figures` / `figure_map` / runtime-blocker / Chapter 5 screenshot contract changes were introduced in this phase.
 - As of the latest 2026-05-04 planning recut, the next formal maintenance step is Phase 24: a repository-structure reorganization blueprint plus minimal package scaffolding, before any broader code/file moves.
 - As of the latest 2026-05-08 AI-mainline cleanup, the drawio-family executable path is no longer formal: `drawio-desktop` bootstrap/export code has been removed from the active renderer layer, `vendor/drawio_desktop/` is ignored/cleaned, and drawio-family thesis diagrams now resolve only through prepared AI PNGs or explicit `static_figure_specs`.
+- As of the latest 2026-05-09 AI quality-gate cleanup, placeholder-style AI PNGs are no longer valid release assets: the real dormitory-management workspace regenerated `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` through Gemini, `prepare-figures -> release-preflight -> release-build -> release-verify` passed, and full selftest is green at `/tmp/workflow_bundle_selftest_f9qeaveh/selftest_summary.json`.

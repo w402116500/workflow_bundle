@@ -307,7 +307,8 @@ def render_reference_source_png(
             svg_render_width_px=effective_width,
             render_options=render_options,
         )
-        _normalize_to_reference_canvas(output_path, reference_size)
+        if (render_options or {}).get("normalize_to_reference_canvas", True) is not False:
+            _normalize_to_reference_canvas(output_path, reference_size)
         return
     if suffix == ".puml":
         render_plantuml_source_png(
@@ -317,7 +318,8 @@ def render_reference_source_png(
             plantuml_lib_dir=plantuml_lib_dir,
             svg_render_width_px=effective_width,
         )
-        _normalize_to_reference_canvas(output_path, reference_size)
+        if (render_options or {}).get("normalize_to_reference_canvas", True) is not False:
+            _normalize_to_reference_canvas(output_path, reference_size)
         return
     raise RuntimeError(f"unsupported reference source format: {source_path}")
 

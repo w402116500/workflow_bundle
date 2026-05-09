@@ -9,6 +9,75 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-09 (real GitHub split-layout acceptance and AI recovery hardening)
+
+- Purpose: 用一个真实 GitHub 普通系统开源项目复验当前 generalized mainline，覆盖前后端分离布局、AI 主链图恢复、确定性 `dbdia-er`/`PlantUML` 图生成与 release 链路。
+- Source:
+  - GitHub project family: dormitory management system
+  - Layout characteristics:
+    - Vue 管理后台目录使用 `*-vue`
+    - Spring Boot 后端目录使用 `*-java`
+    - 前端包含 `src/api`
+    - 后端包含 MyBatis-Plus entity
+- Issues found:
+  - `intake` 会把 Vue 项目的 `src/api` 误判为 backend，导致真实 Spring Boot 后端、Java entity、API controller 与代码证据没有进入材料包。
+  - 由于 backend 误判，默认 `4.2` E-R 图没有可用 SQL/entity 真源，`prepare-figures` 只生成了 AI 图和 `4.6`，`release-preflight` 因 `4.2` 缺失被阻断。
+  - Gemini 批量 AI 生图在外部服务异常/额度不足后，已生成 PNG 存在，但 manifest 仍停留在 dry-run，后续被发布前检查判定为 stale。
+  - Gemini HTTP 403 报错原始 endpoint 中包含 `key=` 查询参数，存在日志泄露风险。
+- Changes:
+  - `tools/core/intake.py`
+    - 新增 marker/score-based source path selection
+    - `package.json` + Vue/React 证据优先判定前端根
+    - `pom.xml` / Gradle / `go.mod` / Spring Controller 证据优先判定后端根
+    - 降低 Vue `src/api` 被误判成后端的可能
+  - `tools/core/extraction/sources.py`
+    - 前端页面/组件 evidence 扫描覆盖 `layout/components` 等常见 Vue 管理后台目录
+  - `tools/core/extraction/code_evidence.py`
+    - 前端代码证据选择覆盖 `api/`、`components/`、`layout/`、`permission` 等真实 Vue 管理后台常见目录
+  - `tools/core/figures/ai_image_generation.py`
+    - `prepare-ai-figures` 每处理一张图就 checkpoint prompt manifest 和 summary
+    - 后续 AI 质量门禁收口后，dry-run/selftest PNG 不再允许晋升为正式资产；正式缓存必须来自当前非 dry-run manifest 并通过图像质量检查
+    - cached 路径不再提前要求 API key
+    - Gemini endpoint 错误消息脱敏 `key=<redacted>`
+  - `tools/core/figures/specs.py`
+    - Java entity fallback E-R parser 支持注解与字段同一行的写法
+    - `@TableId private ...` 会正确标记主键字段
+    - `@TableField(exist=false) private ...` 会正确跳过非持久化展示字段
+  - `tools/core/figures/reference_guides.py`
+    - 参考规范抽取的 Gemini endpoint 错误消息同样脱敏 `key=<redacted>`
+  - `tools/core/selftest.py`
+    - 新增 split-layout intake detection regression，覆盖 `student-dormitory-vue` + `student-dormitory-java` 这类真实开源项目布局
+  - `tools/core/validation/selftest_stage_ai_figures.py`
+    - 新增 existing dry-run AI asset rejection regression
+    - 新增 Gemini endpoint redaction regression
+- Validation:
+  - clean real-project rerun after fix:
+    - `source_paths.frontend = dormitory-vue`
+    - `source_paths.backend = dormitory-java`
+    - `detected_stack.frontend_framework = vue`
+    - `detected_stack.backend_framework = spring-boot`
+    - code evidence entries increased from 0 to 46
+  - deterministic figures:
+    - `4.2` rendered from Java entity fallback
+    - `4.6` rendered from PlantUML
+  - drawio-family AI figures:
+    - external AI quota was exhausted during the real run, so true live generation could not complete
+    - downstream release-chain smoke used explicitly seeded placeholder PNGs adopted through the current manifest path
+  - full downstream chain on the clean real-project workspace:
+    - `prepare-figures`
+    - `release-preflight`
+    - `release-build`
+    - `release-verify`
+    - `release-verify` reported 8 expected figure captions and 0 missing captions
+  - repository checks:
+    - `python3 -m py_compile tools/core/intake.py tools/core/extraction/sources.py tools/core/extraction/code_evidence.py tools/core/figures/ai_image_generation.py tools/core/figures/reference_guides.py tools/core/selftest.py tools/core/validation/selftest_stage_ai_figures.py`
+    - `python3 tools/cli.py selftest --summary`
+    - `python3 tools/cli.py selftest`
+      - `summary_json: /tmp/workflow_bundle_selftest_hjq_y3nn/selftest_summary.json`
+      - `fixture_status: 0`
+      - `ordinary_system_coverage_status: 0`
+      - `ordinary_system_validated_fixture_count: 10`
+
 ## 2026-05-09 (ordinary-system edge-family coverage expansion)
 
 - Purpose: 把此前 `ordinary_system_pending_edge_families` 中保留的三类长尾边界，从“提示后续关注”推进为 fixture-backed regression coverage，降低普通系统泛化合同在分析型、复杂审批型、非校园公共服务型项目上的不确定性。
@@ -4837,3 +4906,93 @@
   - 强制删除并重绘 `/tmp/workflow_bundle_acceptance_supermarket_workspace/docs/images/generated/fig4-6-sequence-diagram.png`
   - 修复后 PNG 中文恢复正常
   - `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_acceptance_supermarket_workspace/workflow/configs/workspace.json` 通过
+
+## 2026-05-09 (AI figure quality gate and real regeneration)
+
+- Purpose: 修复 AI 主链把异常小图、占位白图或 dry-run/selftest 图误当作正式 `adopted` 资产的问题，并在真实 ordinary-system workspace 上重新走一次充值后的 Gemini 生图链路。
+- Root cause:
+  - 真实 dormitory-management workspace 中 `docs/images/generated_ai/` 下的六张 AI 图只有 `960x640` 且约 7-8 KB。
+  - 旧判断层主要信任 `prompt_manifest.json` 的 `status/spec_hash`，没有检查图像文件本身。
+  - 旧恢复分支允许 dry-run/selftest 兼容 manifest 对已有 PNG 做 `adopted` 晋升，这会掩盖外部额度不足或占位图残留。
+- Changes:
+  - `tools/core/figures/ai_image_generation.py`
+    - 新增 AI PNG 质量门禁：文件体积、尺寸、近空白比例、亮度方差。
+    - 删除 dry-run/selftest 资产自动晋升为正式 `adopted` 的路径。
+    - 对 provider 返回 JPEG 但落盘 `.png` 的情况做 PNG 归一化。
+    - `resolved_ai_figure_entries(...)` 现在会把 `low-quality-ai-image` / `invalid-ai-image` 作为正式 blocker。
+  - `tools/core/figures/orchestrator.py`
+    - `prepare-figures` 的 AI blocker 错误现在带上 blocker reason 与 detail。
+  - `tools/core/runtime/workspace_checks_report.py`
+    - `release-preflight` 输出 AI blocker 时带上质量门禁细节。
+  - selftest fixture:
+    - 离线 AI fixture 图改为结构化黑白技术图，并以无压缩 PNG 写出，避免继续用纯白小图掩盖正式门禁。
+    - 新增低质量 AI 图应被阻断的回归断言。
+- Real workspace validation:
+  - workspace: `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed`
+  - `python3 tools/cli.py prepare-ai-figures --config ... --force`
+    - 重新生成 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+    - 输出均为真实 `1264x848` PNG。
+  - `python3 tools/cli.py prepare-figures --config ...`
+    - `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 均登记为 `renderer=ai-image`
+    - `4.2 / 4.6` 继续保留 deterministic `reference-source`
+  - `python3 tools/cli.py release-preflight --config ...`
+    - `Blocking AI figure override issues: none`
+  - `python3 tools/cli.py release-build --config ...`
+    - DOCX 刷新到 `word_output/thesis-workspace.docx`
+    - `word_output/processed_images/` 中六张 AI 图均刷新为 `1264x848`
+  - `python3 tools/cli.py release-verify --config ...`
+    - 通过，expected figure captions: 8，missing figure captions: 0
+- Regression:
+  - `python3 tools/cli.py selftest`
+  - summary: `/tmp/workflow_bundle_selftest_f9qeaveh/selftest_summary.json`
+  - fixture_status: `0`
+  - ordinary_system_coverage_status: `0`
+  - ordinary_system_validated_fixture_count: `10`
+
+## 2026-05-09 (AI figure semantic guard and frontend-API ER fallback)
+
+- Purpose: 修复充值后真实 dormitory-management workspace 中 `4.1 / 4.2 / 5.1` 的可视质量问题，避免“有效 PNG 但语义不对”或“无 SQL 时 ER 图退回占位实体”。
+- Root cause:
+  - AI 图质量门禁只能判断图片是否真实有效，不能判断图中文字是否属于当前项目。
+  - 默认 AI prompt 还允许模型从参考图或训练先验中联想旧业务域，导致架构图/功能结构图出现图书、借阅、归还或乱码模块。
+  - `4.2` 没有数据库 SQL 时，旧 generic ER 优先使用稀疏 backend entity 或 material-pack 占位实体，未利用 Vue `src/api` 中更完整的业务资源。
+  - dynamic ER 渲染后又按 reference PNG 画布回填，导致正文插图比例过高、空白过多。
+- Changes:
+  - `tools/core/figures/ai_image_generation.py`
+    - 默认 AI 主链 specs 现在从当前项目 SQL 表名、backend controller 名和 frontend API 资源中推导 `semantic_labels`。
+    - prompt 中新增“项目语义白名单”与域感知禁用词；宿舍项目仍禁止图书/借阅/归还等旧域词进入图内，但图书管理项目不再被全局禁用这些合法业务词。
+    - 清除宿舍修复过拟合：宿舍管理员、床位分配服务、调宿申请服务等标签不再作为全局默认值，只能由当前项目资源推导出来。
+    - `4.1` 架构图和 `5.1` 功能结构图新增图型专用约束，要求组件/模块只能来自当前项目语义并避免重复、截断和过密。
+    - Gemini 返回空图、空 candidates、429 或 5xx 等可恢复失败时自动重试，避免批量生图被一次 provider 空响应打断。
+  - `tools/core/figures/specs.py`
+    - generic ER 新增 ordinary-system resource fallback：从 SQL 表名、backend controller 名和 `/api/<resource>` 推导中文核心实体、属性和关系。
+    - 无 SQL 且 frontend API 证据明显更完整时，优先采用 frontend API core ER，而不是被少量 backend entity 抢占。
+    - 前端 API ER 兜底只选正文友好的核心闭环实体，并限制属性/关系密度，避免输出过密大图。
+    - 占位实体名如 `实体/字段` 不再进入默认 ER 兜底。
+  - `tools/core/figures/renderers.py`
+    - reference-source 新增 `normalize_to_reference_canvas=false` 支持。
+    - generic dynamic ER 默认关闭 reference-canvas 回填，保留裁切后的正文友好比例。
+  - selftest:
+    - 新增 split-layout fixture 的 frontend API ER fallback 断言。
+    - AI prompt manifest 断言现在覆盖语义白名单与跨域禁用词策略。
+    - 新增 `general_library_fixture` / `general_dormitory_fixture` 双向域约束：图书项目不得被宿舍默认词污染，宿舍项目仍要阻断图书旧域词。
+- Real workspace validation:
+  - workspace: `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed`
+  - regenerated:
+    - `docs/images/generated_ai/fig4-1-ai.png`
+    - `docs/images/generated/fig4-2-er-diagram.png`
+    - `docs/images/generated_ai/fig5-1-ai.png`
+  - `4.1` 新图回到宿舍系统分层架构语义。
+  - `5.1` 新图回到宿舍系统功能结构语义，不再出现旧图书/归还/乱码模块。
+  - `4.2` 新图来自核心中文 API 实体：学生、楼栋、楼层、宿舍、床位、调宿申请、报修。
+  - `4.2` 输出从 reference-canvas 回填后的 `1665x2428` 修正为裁切后的 `1665x1364`。
+- Validation:
+  - `python3 tools/cli.py prepare-ai-figures --config /tmp/workflow_bundle_real_project_dormitory_workspace_fixed/workflow/configs/workspace.json --fig 4.1 --fig 5.1 --force`
+  - `python3 tools/cli.py prepare-ai-figures --config /tmp/workflow_bundle_real_project_dormitory_workspace_fixed/workflow/configs/workspace.json --fig 3.1 --fig 4.3 --fig 4.4 --fig 4.5 --force`
+  - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_real_project_dormitory_workspace_fixed/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-preflight --config /tmp/workflow_bundle_real_project_dormitory_workspace_fixed/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-build --config /tmp/workflow_bundle_real_project_dormitory_workspace_fixed/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_real_project_dormitory_workspace_fixed/workflow/configs/workspace.json`
+  - `python3 tools/cli.py selftest --summary`
+  - latest domain-aware prompt regression: `python3 tools/cli.py selftest --summary` passed at `2026-05-10 00:57:37 +0800`
+  - full selftest summary `/tmp/workflow_bundle_selftest_y3t7xsy_/selftest_summary.json` recorded `status=0`.

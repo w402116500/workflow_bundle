@@ -316,6 +316,11 @@ def _gemini_generate_content_endpoint(settings: dict[str, Any], api_key: str, mo
     return f"{root}/v1beta/models/{quote(model, safe='')}:generateContent?key={quote(api_key, safe='')}"
 
 
+def _redact_url_secret(url: str) -> str:
+    text = str(url or "")
+    return re.sub(r"([?&]key=)[^&]*", r"\1<redacted>", text)
+
+
 def _request_reference_extraction(settings: dict[str, Any], api_key: str, spec: dict[str, Any], prompt: str) -> str:
     if settings["provider"] not in SUPPORTED_REFERENCE_PROVIDERS:
         raise RuntimeError(f"unsupported reference_extraction.provider: {settings['provider']}")
@@ -345,7 +350,8 @@ def _request_reference_extraction(settings: dict[str, Any], api_key: str, spec: 
             raw = response.read()
     except HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"reference guide extraction failed ({exc.code}) on {endpoint}: {body}") from None
+        safe_endpoint = _redact_url_secret(endpoint)
+        raise RuntimeError(f"reference guide extraction failed ({exc.code}) on {safe_endpoint}: {body}") from None
 
     body = json.loads(raw.decode("utf-8"))
     candidates = list(body.get("candidates") or [])

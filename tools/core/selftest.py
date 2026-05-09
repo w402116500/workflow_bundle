@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from core.figures.ai_image_generation import (
     AI_FIGURE_PROMPT_CONTRACT_VERSION,
@@ -18,7 +18,9 @@ from core.shared.bundle_version import bundle_version_info
 from core.docx.build import resolve_output_docx_path
 from core.docformat.facade import _load_document_format_profiles
 from core.figures.orchestrator import _build_generic_er_dsl, figure_runtime_blocking_entries
+from core.figures.specs import _backend_entity_class_details, _frontend_api_entity_details
 from core.figures.reference_library import load_reference_library_records, summarize_reference_library
+from core.intake import detect_source_paths, detect_stack
 from core.shared.project_common import MATERIAL_SECTION_ORDER, load_workspace_context, read_json, write_json
 from core.runtime_state import ACTIVE_WORKSPACE_POINTER_PATH
 from core.validation.selftest_assertions import (
@@ -97,6 +99,30 @@ GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
 AI_MAINLINE_FIGURES = ("3.1", "4.1", "4.3", "4.4", "4.5", "5.1")
 
 
+def _write_offline_ai_fixture_image(path: Path, figure_no: str, size: tuple[int, int] = (1200, 800)) -> None:
+    width, height = size
+    image = Image.new("RGB", size, (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    margin = 80
+    draw.rectangle((margin, margin, width - margin, height - margin), outline=(0, 0, 0), width=4)
+    draw.line((margin, 180, width - margin, 180), fill=(0, 0, 0), width=3)
+    for index in range(4):
+        x0 = margin + 90 + index * 250
+        y0 = 270
+        x1 = x0 + 170
+        y1 = y0 + 90
+        draw.rectangle((x0, y0, x1, y1), outline=(0, 0, 0), width=3)
+        draw.line((x0 + 85, 180, x0 + 85, y0), fill=(0, 0, 0), width=3)
+        for child_index in range(3):
+            cy0 = 450 + child_index * 75
+            cy1 = cy0 + 42
+            draw.rectangle((x0 + 15, cy0, x1 - 15, cy1), outline=(0, 0, 0), width=2)
+            draw.line((x0 + 85, y1, x0 + 85, cy0), fill=(0, 0, 0), width=2)
+    draw.text((margin + 20, margin + 25), f"AI fixture {figure_no}", fill=(0, 0, 0))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, format="PNG", compress_level=0)
+
+
 def _prepare_offline_ai_mainline_assets(config_path: Path, workspace_root: Path) -> None:
     config = read_json(config_path)
     image_generation = dict(config.get("image_generation") or {})
@@ -109,9 +135,8 @@ def _prepare_offline_ai_mainline_assets(config_path: Path, workspace_root: Path)
         spec["override_builtin"] = True
         ai_specs[figure_no] = spec
         _, output_path = ai_figure_output_paths(config, workspace_root, figure_no)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
         if not output_path.exists():
-            Image.new("RGB", (960, 640), (255, 255, 255)).save(output_path)
+            _write_offline_ai_fixture_image(output_path, figure_no)
     config["ai_figure_specs"] = ai_specs
     write_json(config_path, config)
 
@@ -1006,6 +1031,47 @@ def _run_generic_general_system_fixture_stage(
         stage["commands"].append(writing_clear_result)
         _require(writing_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-writing review request")
         _prepare_offline_ai_mainline_assets(config_path, workspace_root)
+        ai_entries = resolved_ai_figure_entries(read_json(config_path), workspace_root)
+        prompt_4_1 = str((ai_entries.get("4.1") or {}).get("prompt") or "")
+        semantic_4_1 = [str(item) for item in ((ai_entries.get("4.1") or {}).get("semantic_labels") or [])]
+        forbidden_4_1 = [str(item) for item in ((ai_entries.get("4.1") or {}).get("forbidden_text_markers") or [])]
+        if stage_name == "general_library_fixture":
+            _record_assertion(
+                stage,
+                "general_library_ai_prompt_allows_library_terms",
+                any("图书" in label for label in semantic_4_1) and any("借阅" in label for label in semantic_4_1),
+                {"semantic_labels": semantic_4_1[:40], "forbidden_text_markers": forbidden_4_1[:40]},
+                "library fixture AI prompt did not keep library-domain labels in the semantic allowlist",
+            )
+            _record_assertion(
+                stage,
+                "general_library_ai_prompt_does_not_forbid_library_terms",
+                not any(term in forbidden_4_1 for term in ("图书", "借阅", "归还")),
+                forbidden_4_1,
+                "library fixture AI prompt incorrectly forbids legitimate library-domain terms",
+            )
+            _record_assertion(
+                stage,
+                "general_library_ai_prompt_has_no_dormitory_leakage",
+                not any(term in prompt_4_1 for term in ("宿舍管理员", "床位分配服务", "调宿申请服务", "申请调宿")),
+                prompt_4_1,
+                "library fixture AI prompt leaked dormitory-specific default labels",
+            )
+        elif stage_name == "general_dormitory_fixture":
+            _record_assertion(
+                stage,
+                "general_dormitory_ai_prompt_allows_dormitory_terms",
+                any("宿舍" in label for label in semantic_4_1) and any("报修" in label for label in semantic_4_1),
+                {"semantic_labels": semantic_4_1[:40], "forbidden_text_markers": forbidden_4_1[:40]},
+                "dormitory fixture AI prompt did not keep dormitory-domain labels in the semantic allowlist",
+            )
+            _record_assertion(
+                stage,
+                "general_dormitory_ai_prompt_forbids_library_leakage",
+                all(term in forbidden_4_1 for term in ("图书", "借阅", "归还")),
+                forbidden_4_1,
+                "dormitory fixture AI prompt no longer blocks library-domain leakage terms",
+            )
         prepare_figures_cmd = [
             sys.executable,
             str(_bundle_cli_path()),
@@ -1369,6 +1435,160 @@ def _run_reference_library_stage(out_root: Path) -> dict[str, Any]:
     return stage
 
 
+def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
+    stage: dict[str, Any] = {
+        "name": "intake_detection",
+        "assertions": [],
+        "status": 0,
+        "error": "",
+    }
+    edge_project = out_root / "split_layout_detection_fixture_project"
+    try:
+        frontend_root = edge_project / "student-dormitory-vue"
+        backend_root = edge_project / "student-dormitory-java"
+        (frontend_root / "src" / "api").mkdir(parents=True, exist_ok=True)
+        (frontend_root / "src" / "layout").mkdir(parents=True, exist_ok=True)
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "controller").mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "entity").mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        (frontend_root / "package.json").write_text(
+            json.dumps(
+                {
+                    "dependencies": {
+                        "vue": "2.6.10",
+                        "vue-router": "3.0.6",
+                        "axios": "0.18.1",
+                        "element-ui": "2.13.2",
+                    }
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (frontend_root / "src" / "api" / "major.js").write_text(
+            "import request from '@/utils/request'\nexport function listMajor() { return request({ url: '/api/major/list' }) }\n",
+            encoding="utf-8",
+        )
+        (frontend_root / "src" / "api" / "dormRoom.js").write_text(
+            "import request from '@/utils/request'\n"
+            "export function listDormRoom() { return request({ url: '/api/dormRoom/list' }) }\n"
+            "export function listRepair() { return request({ url: '/api/repair/list' }) }\n",
+            encoding="utf-8",
+        )
+        (frontend_root / "src" / "layout" / "index.vue").write_text("<template><div>layout</div></template>\n", encoding="utf-8")
+        (backend_root / "pom.xml").write_text(
+            "\n".join(
+                [
+                    "<project>",
+                    "  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>2.4.4</version></parent>",
+                    "  <dependencies>",
+                    "    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>",
+                    "    <dependency><groupId>com.baomidou</groupId><artifactId>mybatis-plus-boot-starter</artifactId><version>3.4.2</version></dependency>",
+                    "  </dependencies>",
+                    "</project>",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "DemoApplication.java").write_text(
+            "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication\npublic class DemoApplication {}\n",
+            encoding="utf-8",
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "controller" / "MajorController.java").write_text(
+            "package com.example.web.major.controller;\n"
+            "import org.springframework.web.bind.annotation.GetMapping;\n"
+            "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            "import org.springframework.web.bind.annotation.RestController;\n"
+            "@RestController\n@RequestMapping(\"/api/major\")\n"
+            "public class MajorController {\n"
+            "  @GetMapping(\"/list\") public String list() { return \"ok\"; }\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "entity" / "SchoolMajor.java").write_text(
+            "package com.example.web.major.entity;\n"
+            "import com.baomidou.mybatisplus.annotation.TableField;\n"
+            "import com.baomidou.mybatisplus.annotation.TableId;\n"
+            "import com.baomidou.mybatisplus.annotation.TableName;\n"
+            "@TableName(\"school_major\")\n"
+            "public class SchoolMajor {\n"
+            "  @TableId private Long majorId;\n"
+            "  private Long collageId;\n"
+            "  private String majorName;\n"
+            "  @TableField(exist = false) private String collageName;\n"
+            "}\n",
+            encoding="utf-8",
+        )
+
+        source_paths = detect_source_paths(edge_project, "")
+        stack = detect_stack(edge_project, source_paths, "")
+        entity_details = _backend_entity_class_details(edge_project, source_paths.get("backend"))
+        frontend_entity_details = _frontend_api_entity_details(edge_project, source_paths.get("frontend"))
+        school_major = next((item for item in entity_details if item.get("table") == "school_major"), {})
+        column_names = [str(item.get("name") or "") for item in school_major.get("columns") or []]
+        frontend_entity_labels = [str(item.get("label") or "") for item in frontend_entity_details]
+
+        for label, ok, actual, message in (
+            (
+                "split_layout_frontend_root",
+                source_paths.get("frontend") == "student-dormitory-vue",
+                source_paths,
+                "split frontend root detection regressed",
+            ),
+            (
+                "split_layout_backend_root",
+                source_paths.get("backend") == "student-dormitory-java",
+                source_paths,
+                "split backend root detection regressed",
+            ),
+            (
+                "split_layout_no_vue_api_as_backend",
+                source_paths.get("backend") != "student-dormitory-vue/src/api",
+                source_paths,
+                "Vue src/api was incorrectly selected as backend",
+            ),
+            (
+                "split_layout_frontend_stack",
+                stack.get("frontend_framework") == "vue",
+                stack,
+                "split frontend stack detection regressed",
+            ),
+            (
+                "split_layout_backend_stack",
+                stack.get("backend_framework") == "spring-boot",
+                stack,
+                "split backend stack detection regressed",
+            ),
+            (
+                "split_layout_entity_er_source",
+                "majorId" in column_names and "majorName" in column_names and "collageName" not in column_names,
+                {"entity_details": entity_details, "columns": column_names},
+                "split backend entity scan cannot support generic E-R fallback",
+            ),
+            (
+                "split_layout_frontend_api_er_fallback",
+                "宿舍" in frontend_entity_labels and "报修" in frontend_entity_labels and "专业" in frontend_entity_labels,
+                {"frontend_entity_details": frontend_entity_details, "labels": frontend_entity_labels},
+                "frontend API route scan cannot support generic E-R fallback when database/backend entities are missing",
+            ),
+        ):
+            _record_assertion(stage, label, ok, actual, message)
+    except SelftestFailure as exc:
+        stage["status"] = 1
+        stage["error"] = str(exc)
+    except Exception as exc:
+        stage["status"] = 1
+        stage["error"] = str(exc)
+    return stage
+
+
 def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
     return _run_workspace_stage_impl(
         config_path,
@@ -1411,6 +1631,13 @@ def run_selftest(workspace_config: Path | None = None, out_root: Path | None = N
         finalize_summary_fn=_finalize_selftest_summary,
         failure_cls=SelftestFailure,
     )
+    intake_detection_stage = _run_intake_detection_stage(Path(result["out_root"]))
+    result["intake_detection"] = intake_detection_stage
+    _write_selftest_summary_checkpoint(result)
+    if intake_detection_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = intake_detection_stage["error"] or "intake detection selftest failed"
+        _write_selftest_summary_checkpoint(result)
     general_system_fixture_stage = _run_general_system_fixture_stage(Path(result["out_root"]))
     result["general_system_fixture"] = general_system_fixture_stage
     _write_selftest_summary_checkpoint(result)

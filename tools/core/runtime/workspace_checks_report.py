@@ -145,8 +145,10 @@ def build_workspace_check_result(
                     f"rerun prepare-reference-guides to rebuild {entry['expected_path']}"
                 )
             else:
+                detail = str(entry.get("detail") or "").strip()
+                suffix = f"; {detail}" if detail else ""
                 rendered_ai_entries.append(
-                    f"图{entry['figure_no']}: AI override is blocked ({reason or 'unknown'}) at {entry['expected_path']}"
+                    f"图{entry['figure_no']}: AI override is blocked ({reason or 'unknown'}) at {entry['expected_path']}{suffix}"
                 )
         _append_simple_block(lines, "Blocking AI figure override issues", rendered_ai_entries)
     else:

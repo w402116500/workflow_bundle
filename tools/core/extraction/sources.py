@@ -41,7 +41,7 @@ def extract_frontend_pages(project_root: Path, frontend_dir: Path | None) -> tup
     for path in sorted(frontend_dir.rglob("*")):
         if path.suffix.lower() not in {".vue", ".tsx", ".jsx"}:
             continue
-        if "views" not in path.parts and "pages" not in path.parts:
+        if not any(part in path.parts for part in ("views", "pages", "layout", "components")):
             continue
         name = path.stem
         pages.append(name)

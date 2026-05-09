@@ -73,6 +73,40 @@
   - SQL comments are preferred when available
   - otherwise common English database identifiers are translated into Chinese display labels
   - duplicate relationship labels are expanded in Chinese form so `dbdia` can render them safely
+- A new real GitHub dormitory-management acceptance exposed and closed a split-layout intake defect:
+  - before the fix, Vue `src/api` could be selected as backend, so Spring Boot controllers/entities and code evidence were missed
+  - after the fix, the same project resolves as `frontend=dormitory-vue`, `backend=dormitory-java`, `frontend_framework=vue`, `backend_framework=spring-boot`
+  - code evidence entries increased from 0 to 46 on the clean rerun
+  - deterministic `4.2` now renders from Java entity fallback, and `4.6` renders from PlantUML
+  - Java entity fallback now handles annotations and fields written on the same line, including `@TableId private ...` and `@TableField(exist=false) private ...`
+  - `release-preflight -> release-build -> release-verify` passed on the clean rerun; AI drawio-family PNGs were seeded placeholders because the external AI account was out of quota during this acceptance
+- AI figure preparation is now more resilient:
+  - batch runs checkpoint `prompt_manifest.json` and summary after each figure instead of only at the end
+  - existing dry-run/selftest PNGs are no longer adopted as formal assets
+  - cached paths still require a current non-dry-run manifest entry and a valid image-quality gate
+  - Gemini endpoint errors redact `key=` values before surfacing logs
+- Latest full selftest after the real-project split-layout and AI recovery hardening pass:
+  - `summary_json: /tmp/workflow_bundle_selftest_hjq_y3nn/selftest_summary.json`
+  - `fixture_status: 0`
+  - `ordinary_system_coverage_status: 0`
+  - `ordinary_system_validated_fixture_count: 10`
+- The follow-up review of generated `4.1 / 4.2 / 5.1` figures is now closed:
+  - `4.1` and `5.1` now use AI prompt semantic allowlists derived from current-project SQL/backend/frontend resources plus domain-aware forbidden terms
+  - a follow-up audit found and fixed an overfit dormitory default: library-management prompts now keep 图书/借阅/归还 as valid semantics instead of globally forbidding them, while dormitory prompts still block library-domain leakage
+  - new regression assertions protect both directions:
+    - `general_library_fixture` must include library-domain labels and must not include dormitory-specific prompt leakage
+    - `general_dormitory_fixture` must include dormitory-domain labels and must still forbid library-domain leakage
+  - Gemini empty-image responses are retried as recoverable provider failures
+  - `4.2` now falls back to frontend API core entities when SQL/backend entity evidence is insufficient, and the dynamic ER output is not padded back to the archived reference canvas
+  - validated real workspace: `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed`
+  - repaired assets:
+    - `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed/docs/images/generated_ai/fig4-1-ai.png`
+    - `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed/docs/images/generated/fig4-2-er-diagram.png`
+    - `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed/docs/images/generated_ai/fig5-1-ai.png`
+  - `release-preflight -> release-build -> release-verify` passed after regeneration
+  - `python3 tools/cli.py selftest --summary` passed with `ordinary_system_validated_fixture_count: 10`
+  - latest domain-aware prompt regression: `python3 tools/cli.py selftest --summary` passed at `2026-05-10 00:57:37 +0800`
+  - full selftest summary `/tmp/workflow_bundle_selftest_y3t7xsy_/selftest_summary.json` recorded `status: 0`
 - A second real GitHub ordinary-system acceptance has now passed end to end:
   - source repo: `xiejiahao-715/LibraryManagementSystem`
   - family: `library-management`
@@ -1123,3 +1157,9 @@
   - the contract blocks color drift, in-image captions, page headers/footers, watermarks, and stale reference text such as old system names, old module names, or old figure titles
   - regression coverage checks the reference-guide path, default minimal spec path, and `prompt_override` path so future AI diagram prompts do not silently bypass the contract
   - `release-preflight` / `prepare-figures` now treat existing AI PNGs as stale unless `prompt_manifest.json` records the current non-dry-run `spec_hash` and prompt contract version, so old outputs cannot be reused after policy changes
+- The AI figure readiness layer now also rejects placeholder-style or invalid image files:
+  - the real dormitory-management workspace initially had six `960x640` / 7-8 KB `generated_ai` files marked as adopted, which was incorrect
+  - `prepare-ai-figures`, `prepare-figures`, and `release-preflight` now validate real image bytes by size, dimensions, near-blank ratio, luminance variance, and PNG format normalization
+  - dry-run/selftest images can no longer be promoted to formal `adopted` assets without a real generation run
+  - after quota refill, `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed` regenerated all six AI-mainline figures as true `1264x848` PNGs, then passed `prepare-figures`, `release-preflight`, `release-build`, and `release-verify`
+  - full `python3 tools/cli.py selftest` is green again with `/tmp/workflow_bundle_selftest_f9qeaveh/selftest_summary.json`

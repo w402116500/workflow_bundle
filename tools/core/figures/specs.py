@@ -30,6 +30,15 @@ def _default_static_output_name(figure_no: str) -> str:
 
 
 ER_EXACT_LABELS = {
+    "accommodation_order": "住宿申请",
+    "apply_change": "调宿申请",
+    "assing_bed": "宿舍分配",
+    "assign_bed": "宿舍分配",
+    "book": "图书",
+    "book_catalog": "图书目录",
+    "borrow": "借阅",
+    "borrow_audit_log": "借阅审计",
+    "borrow_order": "借阅记录",
     "workflow_template": "流程模板",
     "approval_order": "审批订单",
     "approval_node_record": "审批节点记录",
@@ -37,6 +46,34 @@ ER_EXACT_LABELS = {
     "work_order": "工单",
     "part_replacement": "配件更换",
     "monitor_record": "监测记录",
+    "build": "楼栋",
+    "class": "班级",
+    "college": "学院",
+    "dorm_room": "宿舍",
+    "dormitory_feedback_log": "宿舍反馈",
+    "dormitory_room": "宿舍",
+    "feedback": "反馈",
+    "inventory": "库存",
+    "into": "入住",
+    "leave": "离校",
+    "major": "专业",
+    "major_list": "专业列表",
+    "menu": "菜单",
+    "notice": "公告",
+    "order_item": "订单项",
+    "payment": "支付",
+    "product": "商品",
+    "reader": "读者",
+    "repair": "报修",
+    "repair_work_order": "报修工单",
+    "reservation": "预约",
+    "role": "角色",
+    "school_major": "专业",
+    "storey": "楼层",
+    "student": "学生",
+    "stu_bed": "床位",
+    "teacher": "教师",
+    "user": "用户",
 }
 ER_TOKEN_LABELS = {
     "access": "访问",
@@ -47,11 +84,23 @@ ER_TOKEN_LABELS = {
     "amount": "金额",
     "applicant": "申请人",
     "approval": "审批",
+    "assign": "分配",
+    "assing": "分配",
     "audit": "审计",
     "avatar": "头像",
     "batch": "批次",
+    "bed": "床位",
+    "book": "图书",
+    "borrow": "借阅",
+    "borrower": "借阅人",
+    "build": "楼栋",
+    "catalog": "目录",
     "category": "分类",
+    "change": "变更",
+    "class": "班级",
+    "classes": "班级",
     "code": "编码",
+    "college": "学院",
     "comment": "评论",
     "config": "配置",
     "content": "内容",
@@ -66,6 +115,7 @@ ER_TOKEN_LABELS = {
     "description": "描述",
     "detail": "明细",
     "device": "设备",
+    "dorm": "宿舍",
     "email": "邮箱",
     "feedback": "反馈",
     "file": "文件",
@@ -75,10 +125,15 @@ ER_TOKEN_LABELS = {
     "id": "ID",
     "image": "图片",
     "info": "信息",
+    "inventory": "库存",
+    "into": "入住",
     "item": "条目",
+    "leave": "离校",
     "level": "级别",
     "log": "日志",
+    "major": "专业",
     "message": "消息",
+    "menu": "菜单",
     "mobile": "手机号",
     "monitor": "监测",
     "name": "名称",
@@ -97,22 +152,33 @@ ER_TOKEN_LABELS = {
     "product": "商品",
     "publish": "发布",
     "publisher": "发布者",
+    "path": "路径",
     "quantity": "数量",
+    "reader": "读者",
     "record": "记录",
     "remark": "备注",
+    "reason": "原因",
     "replacement": "更换",
+    "repair": "报修",
     "role": "角色",
+    "room": "宿舍",
     "score": "评分",
+    "school": "学校",
     "setting": "设置",
+    "sex": "性别",
     "sort": "排序",
     "source": "来源",
     "status": "状态",
+    "storey": "楼层",
+    "story": "楼层",
+    "student": "学生",
+    "teacher": "教师",
     "system": "系统",
     "target": "目标",
     "template": "模板",
     "time": "时间",
     "title": "标题",
-    "total": "总",
+    "total": "总数",
     "type": "类型",
     "update": "更新",
     "updated": "更新",
@@ -196,6 +262,40 @@ def _unique_chinese_label(text: str, fallback: str, used: set[str], preferred: s
 
 
 def _er_relationship_label(target_label: str, current_label: str) -> str:
+    pair = (target_label, current_label)
+    domain_relationships = {
+        ("角色", "用户"): "授权",
+        ("图书", "借阅记录"): "借出",
+        ("图书目录", "借阅记录"): "关联图书",
+        ("图书", "借阅"): "借出",
+        ("读者", "借阅记录"): "发起借阅",
+        ("用户", "借阅记录"): "发起借阅",
+        ("借阅记录", "借阅审计"): "记录操作",
+        ("商品", "订单项"): "包含商品",
+        ("订单", "订单项"): "包含明细",
+        ("订单", "支付"): "支付",
+        ("用户", "订单"): "下单",
+        ("座位", "预约"): "被预约",
+        ("用户", "预约"): "提交预约",
+        ("楼栋", "楼层"): "包含楼层",
+        ("楼栋", "宿舍"): "包含宿舍",
+        ("楼层", "宿舍"): "设置宿舍",
+        ("宿舍", "床位"): "设置床位",
+        ("学生", "床位"): "分配床位",
+        ("学生", "调宿申请"): "提交调宿",
+        ("宿舍", "住宿申请"): "关联住宿",
+        ("宿舍", "调宿申请"): "关联调宿",
+        ("学生", "报修"): "提交报修",
+        ("宿舍", "报修"): "关联报修",
+        ("宿舍", "报修工单"): "关联报修",
+        ("宿舍", "宿舍反馈"): "关联反馈",
+        ("学生", "入住"): "登记入住",
+        ("宿舍", "入住"): "关联入住",
+        ("学生", "离校"): "登记离校",
+        ("用户", "公告"): "发布",
+    }
+    if pair in domain_relationships:
+        return domain_relationships[pair]
     text = f"{target_label}{current_label}"
     if "用户" in text:
         if any(token in text for token in ("商品", "内容", "模板", "公告")):
@@ -240,7 +340,17 @@ def _normalize_dbdia_render_options(raw_options: Any, figure_no: str) -> dict[st
     if not isinstance(raw_options, dict):
         raise RuntimeError(f"er_figure_specs.{figure_no}.render_options must be an object")
 
-    allowed_keys = {"rankdir", "splines", "fontsize", "nodesep", "ranksep", "pad", "margin", "svg_width"}
+    allowed_keys = {
+        "rankdir",
+        "splines",
+        "fontsize",
+        "nodesep",
+        "ranksep",
+        "pad",
+        "margin",
+        "svg_width",
+        "normalize_to_reference_canvas",
+    }
     unknown_keys = sorted(set(raw_options) - allowed_keys)
     if unknown_keys:
         raise RuntimeError(
@@ -260,6 +370,9 @@ def _normalize_dbdia_render_options(raw_options: Any, figure_no: str) -> dict[st
         if not splines:
             raise RuntimeError(f"er_figure_specs.{figure_no}.render_options.splines must not be empty")
         normalized["splines"] = splines
+
+    if "normalize_to_reference_canvas" in raw_options:
+        normalized["normalize_to_reference_canvas"] = bool(raw_options.get("normalize_to_reference_canvas"))
 
     for key in ("fontsize", "svg_width"):
         if key not in raw_options:
@@ -645,16 +758,18 @@ def _backend_entity_class_details(project_root: Path, backend_path: str | None) 
             line = raw_line.strip()
             if not line:
                 continue
-            if table_field_false_re.search(line):
-                skip_next_field = True
-                continue
-            if table_id_re.search(line):
-                pending_primary = True
-                continue
+            has_table_field_false = bool(table_field_false_re.search(line))
+            has_table_id = bool(table_id_re.search(line))
             field_match = field_re.search(line)
+            if has_table_field_false and not field_match:
+                skip_next_field = True
+                pending_primary = False
+                continue
+            if has_table_id:
+                pending_primary = True
             if not field_match:
                 continue
-            if skip_next_field:
+            if skip_next_field or has_table_field_false:
                 skip_next_field = False
                 pending_primary = False
                 continue
@@ -677,6 +792,285 @@ def _backend_entity_class_details(project_root: Path, backend_path: str | None) 
             details.append({"table": resolved_table_name, "columns": columns})
 
     return details
+
+
+FRONTEND_API_RESOURCE_ALIASES = {
+    "auth": "user",
+    "bookcatalog": "book_catalog",
+    "book_catalog": "book_catalog",
+    "books": "book",
+    "borrowauditlog": "borrow_audit_log",
+    "borrow_audit_log": "borrow_audit_log",
+    "borroworder": "borrow_order",
+    "borrow_order": "borrow_order",
+    "accommodationorder": "accommodation_order",
+    "accommodation_order": "accommodation_order",
+    "applychange": "apply_change",
+    "apply_change": "apply_change",
+    "assingbed": "assing_bed",
+    "assing_bed": "assing_bed",
+    "assignbed": "assign_bed",
+    "assign_bed": "assign_bed",
+    "class": "class",
+    "classes": "class",
+    "dormroom": "dorm_room",
+    "dorm_room": "dorm_room",
+    "dormitoryfeedbacklog": "dormitory_feedback_log",
+    "dormitory_feedback_log": "dormitory_feedback_log",
+    "dormitoryroom": "dormitory_room",
+    "dormitory_room": "dormitory_room",
+    "login": "user",
+    "logout": "user",
+    "orders": "order",
+    "orderitem": "order_item",
+    "order_item": "order_item",
+    "products": "product",
+    "repairworkorder": "repair_work_order",
+    "repair_work_order": "repair_work_order",
+    "schoolmajor": "school_major",
+    "school_major": "school_major",
+    "signin": "user",
+    "signup": "user",
+    "stubed": "stu_bed",
+    "stu_bed": "stu_bed",
+    "workorder": "work_order",
+    "work_order": "work_order",
+}
+FRONTEND_API_RESOURCE_PRIORITY = {
+    "user": 10,
+    "role": 20,
+    "student": 30,
+    "teacher": 35,
+    "class": 40,
+    "college": 50,
+    "school_major": 60,
+    "reader": 65,
+    "book_catalog": 70,
+    "book": 75,
+    "borrow_order": 80,
+    "borrow": 85,
+    "borrow_audit_log": 90,
+    "product": 95,
+    "goods": 100,
+    "order": 105,
+    "order_item": 110,
+    "cart": 115,
+    "payment": 120,
+    "reservation": 125,
+    "seat": 130,
+    "slot": 135,
+    "build": 140,
+    "storey": 150,
+    "dorm_room": 160,
+    "dormitory_room": 160,
+    "stu_bed": 170,
+    "assign_bed": 180,
+    "assing_bed": 180,
+    "apply_change": 190,
+    "accommodation_order": 195,
+    "repair": 200,
+    "repair_work_order": 205,
+    "work_order": 210,
+    "notice": 220,
+    "feedback": 230,
+    "dormitory_feedback_log": 235,
+    "into": 240,
+    "leave": 250,
+    "menu": 260,
+}
+FRONTEND_API_ER_PREFERRED_RESOURCES = (
+    "user",
+    "role",
+    "reader",
+    "book_catalog",
+    "book",
+    "borrow_order",
+    "borrow",
+    "borrow_audit_log",
+    "product",
+    "goods",
+    "order",
+    "order_item",
+    "payment",
+    "reservation",
+    "seat",
+    "slot",
+    "student",
+    "build",
+    "storey",
+    "dorm_room",
+    "dormitory_room",
+    "stu_bed",
+    "apply_change",
+    "accommodation_order",
+    "repair",
+    "repair_work_order",
+    "work_order",
+    "notice",
+    "feedback",
+)
+FRONTEND_API_ER_MAX_ENTITIES = 7
+FRONTEND_API_ER_MIN_CLOSED_CORE_ENTITIES = 5
+FRONTEND_API_ER_MAX_COLUMNS = 3
+FRONTEND_API_ER_MAX_RELATIONSHIPS = 8
+FRONTEND_API_RESOURCE_COLUMNS = {
+    "user": ["user_id", "user_name", "role_id", "phone", "status"],
+    "role": ["role_id", "role_name", "remark", "status"],
+    "reader": ["reader_id", "reader_name", "phone", "status"],
+    "teacher": ["teacher_id", "teacher_name", "phone", "status"],
+    "book": ["book_id", "book_name", "category_id", "inventory_count", "status"],
+    "book_catalog": ["book_id", "book_name", "category_name", "inventory_count", "status"],
+    "borrow": ["borrow_id", "book_id", "reader_id", "borrow_status", "return_time"],
+    "borrow_order": ["order_id", "book_id", "reader_id", "order_status", "return_time"],
+    "borrow_audit_log": ["log_id", "order_id", "operation_type", "operator_role"],
+    "product": ["product_id", "product_name", "category_id", "price", "status"],
+    "goods": ["goods_id", "goods_name", "category_id", "price", "status"],
+    "cart": ["cart_id", "user_id", "product_id", "quantity"],
+    "order": ["order_id", "user_id", "order_status", "total_amount"],
+    "order_item": ["item_id", "order_id", "product_id", "quantity"],
+    "payment": ["payment_id", "order_id", "amount", "status"],
+    "reservation": ["reservation_id", "user_id", "seat_id", "reserve_time", "status"],
+    "seat": ["seat_id", "seat_no", "area_name", "status"],
+    "slot": ["slot_id", "start_time", "end_time", "status"],
+    "student": ["student_id", "student_name", "class_id", "phone", "status"],
+    "class": ["class_id", "class_name", "major_id", "college_id"],
+    "college": ["college_id", "college_name"],
+    "major": ["major_id", "major_name", "college_id", "status"],
+    "school_major": ["major_id", "college_id", "major_name"],
+    "build": ["build_id", "build_name", "sex", "total", "status"],
+    "storey": ["storey_id", "build_id", "storey_name", "room_count"],
+    "dorm_room": ["room_id", "build_id", "storey_id", "room_no", "bed_count"],
+    "dormitory_room": ["room_id", "building_name", "room_no", "room_status"],
+    "stu_bed": ["bed_id", "student_id", "room_id", "status"],
+    "assign_bed": ["assign_id", "student_id", "room_id", "bed_id", "status"],
+    "assing_bed": ["assign_id", "student_id", "room_id", "bed_id", "status"],
+    "apply_change": ["change_id", "student_id", "room_id", "reason", "status"],
+    "accommodation_order": ["order_id", "room_id", "requester_role", "order_status"],
+    "repair": ["repair_id", "student_id", "room_id", "content", "status"],
+    "repair_work_order": ["work_order_id", "room_id", "repair_category", "work_status"],
+    "work_order": ["work_order_id", "user_id", "content", "work_status"],
+    "feedback": ["feedback_id", "user_id", "content", "status"],
+    "dormitory_feedback_log": ["log_id", "related_order_id", "feedback_type", "operator_role"],
+    "notice": ["notice_id", "title", "content", "user_id", "publish_time"],
+    "into": ["into_id", "student_id", "room_id", "into_time", "status"],
+    "leave": ["leave_id", "student_id", "leave_time", "reason", "status"],
+    "menu": ["menu_id", "menu_name", "parent_id", "path"],
+}
+FRONTEND_API_RESOURCE_SKIP = {
+    "captcha",
+    "common",
+    "download",
+    "export",
+    "file",
+    "import",
+    "upload",
+}
+
+
+def _normalize_frontend_api_resource(raw_resource: str) -> str:
+    import re
+
+    raw = str(raw_resource or "").strip().strip("/")
+    if not raw:
+        return ""
+    raw = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", raw)
+    key = re.sub(r"[^A-Za-z0-9_]+", "_", raw).strip("_").lower()
+    if not key:
+        return ""
+    compact = key.replace("_", "")
+    normalized = FRONTEND_API_RESOURCE_ALIASES.get(key) or FRONTEND_API_RESOURCE_ALIASES.get(compact) or key
+    if normalized.endswith("ies") and len(normalized) > 3:
+        normalized = normalized[:-3] + "y"
+    elif normalized.endswith("s") and normalized not in {"classes"} and len(normalized) > 1:
+        normalized = normalized[:-1]
+    return FRONTEND_API_RESOURCE_ALIASES.get(normalized, normalized)
+
+
+def _frontend_api_resource_names(project_root: Path, frontend_path: str | None) -> list[str]:
+    import re
+
+    resources: list[str] = []
+    seen: set[str] = set()
+
+    def collect(raw_resource: str) -> None:
+        resource = _normalize_frontend_api_resource(raw_resource)
+        if not resource or resource in FRONTEND_API_RESOURCE_SKIP or resource in seen:
+            return
+        seen.add(resource)
+        resources.append(resource)
+
+    for database_file in sorted(project_root.rglob("*.sql")):
+        text = read_text_safe(database_file)
+        for table_name in re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?", text, flags=re.IGNORECASE):
+            collect(table_name)
+
+    for source_file in sorted(project_root.rglob("*Controller.java")):
+        stem = re.sub(r"Controller$", "", source_file.stem)
+        collect(re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", stem).lower())
+
+    frontend_dir = _resolve_project_member(project_root, frontend_path)
+    if frontend_dir is None or not frontend_dir.exists():
+        resources.sort(key=lambda item: (FRONTEND_API_RESOURCE_PRIORITY.get(item, 10_000), item))
+        return resources[:14]
+
+    scan_root = frontend_dir / "src" / "api"
+    if not scan_root.exists():
+        scan_root = frontend_dir
+    api_path_re = re.compile(r"""["'](/api/[A-Za-z0-9_/\-]+)["']""")
+    for source_file in sorted(scan_root.rglob("*")):
+        if source_file.suffix.lower() not in {".js", ".jsx", ".ts", ".tsx", ".vue"}:
+            continue
+        text = read_text_safe(source_file)
+        for match in api_path_re.finditer(text):
+            path = str(match.group(1) or "").strip("/")
+            parts = [part for part in path.split("/") if part]
+            if len(parts) < 2 or parts[0] != "api":
+                continue
+            collect(parts[1])
+
+    resources.sort(key=lambda item: (FRONTEND_API_RESOURCE_PRIORITY.get(item, 10_000), item))
+    return resources[:14]
+
+
+def _select_frontend_er_resources(resources: list[str]) -> list[str]:
+    selected: list[str] = []
+    for resource in FRONTEND_API_ER_PREFERRED_RESOURCES:
+        if resource in resources and resource not in selected:
+            selected.append(resource)
+    if len(selected) >= FRONTEND_API_ER_MIN_CLOSED_CORE_ENTITIES:
+        return selected[:FRONTEND_API_ER_MAX_ENTITIES]
+    for resource in resources:
+        if resource in selected:
+            continue
+        selected.append(resource)
+        if len(selected) >= FRONTEND_API_ER_MAX_ENTITIES:
+            break
+    return selected[:FRONTEND_API_ER_MAX_ENTITIES]
+
+
+def _frontend_api_entity_details(project_root: Path, frontend_path: str | None) -> list[dict[str, Any]]:
+    details: list[dict[str, Any]] = []
+    for resource in _select_frontend_er_resources(_frontend_api_resource_names(project_root, frontend_path)):
+        columns = FRONTEND_API_RESOURCE_COLUMNS.get(resource)
+        if not columns:
+            columns = [f"{resource}_id", f"{resource}_name", "status", "create_time"]
+        detail_columns: list[dict[str, Any]] = []
+        for index, column_name in enumerate(columns[:FRONTEND_API_ER_MAX_COLUMNS]):
+            detail_columns.append({"name": column_name, "is_primary": index == 0 or column_name.endswith("_id") and index == 0})
+        label = _translate_identifier_label(resource, "")
+        if not label:
+            continue
+        details.append({"table": resource, "label": label, "columns": detail_columns})
+    return details
+
+
+def _is_placeholder_er_name(raw_name: str) -> bool:
+    import re
+
+    name = str(raw_name or "").strip()
+    if not name:
+        return True
+    return bool(re.fullmatch(r"(实体|实体\d+|字段|字段\d+|entity\d*|field\d*|table\d*)", name, flags=re.IGNORECASE))
 
 
 def _table_aliases(table_name: str) -> list[str]:
@@ -751,7 +1145,12 @@ def _generic_er_relationship_name(target_label: str, current_label: str) -> str:
     return _sanitize_dbdia_identifier(_er_relationship_label(target_label, current_label), fallback="关联")
 
 
-def _build_generic_er_dsl(table_details: list[dict[str, Any]], fallback_table_names: list[str]) -> str:
+def _build_generic_er_dsl(
+    table_details: list[dict[str, Any]],
+    fallback_table_names: list[str],
+    *,
+    max_relationships: int | None = None,
+) -> str:
     entity_lines: list[str] = []
     table_names: list[str] = []
     entity_labels: dict[str, str] = {}
@@ -807,6 +1206,10 @@ def _build_generic_er_dsl(table_details: list[dict[str, Any]], fallback_table_na
             relation_base = _generic_er_relationship_name(target_label, current_label)
             relation_name = _unique_relationship_label(relation_base, target_label, current_label, used_relation_labels)
             relation_lines.append(f"{target_label} --- 1 --- < {relation_name} > --- N --- {current_label}")
+            if max_relationships is not None and len(relation_lines) >= max_relationships:
+                break
+        if max_relationships is not None and len(relation_lines) >= max_relationships:
+            break
 
     return "\n".join([*entity_lines, *([""] if relation_lines else []), *relation_lines]).strip()
 
@@ -819,11 +1222,27 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
     database_file = _resolve_project_member(project_root, source_paths.get("database"))
     table_details = _parse_sql_table_details(database_file)
     fallback_table_names = _material_pack_database_table_names(config, workspace_root)
+    fallback_table_names = [name for name in fallback_table_names if not _is_placeholder_er_name(name)]
+    frontend_details = _frontend_api_entity_details(project_root, source_paths.get("frontend"))
+    used_frontend_fallback = False
     if not table_details:
         table_details = _backend_entity_class_details(project_root, source_paths.get("backend"))
+    if not table_details:
+        table_details = frontend_details
+        used_frontend_fallback = bool(frontend_details)
+    elif not (database_file and database_file.exists()) and len(frontend_details) >= max(4, len(table_details) * 2):
+        table_details = frontend_details
+        used_frontend_fallback = True
     if not fallback_table_names:
         fallback_table_names = _material_pack_er_placeholder_entities(config, workspace_root)
-    dsl = _build_generic_er_dsl(table_details, fallback_table_names)
+        fallback_table_names = [name for name in fallback_table_names if not _is_placeholder_er_name(name)]
+    if frontend_details and len(table_details) >= 4:
+        fallback_table_names = []
+    dsl = _build_generic_er_dsl(
+        table_details,
+        fallback_table_names,
+        max_relationships=FRONTEND_API_ER_MAX_RELATIONSHIPS if used_frontend_fallback else None,
+    )
     if not dsl:
         return None
 
@@ -850,4 +1269,5 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
         source_paths=source_paths_for_hash,
         diagram_type="er_diagram",
         reference_record=reference_record,
+        render_options={"normalize_to_reference_canvas": False},
     )
