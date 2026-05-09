@@ -25,6 +25,8 @@
 - `python3 tools/cli.py selftest --summary` is now available as a fast, read-only coverage diagnostic:
   - no full fixture/release regression run
   - prints the widened ordinary-system project-family and module-family contract directly
+- The widened ordinary-system fixture contract now covers 10 project families and has no currently listed pending edge family in `selftest --summary`:
+  - the previous analytics-heavy, cross-department approval, and non-campus public-service boundary families have been promoted into fixture-backed coverage
 - widened `general_system` now also has a workflow-facing applicability note:
   - `docs/workflow_generalization_strategy/14-ordinary-system-applicability-and-boundaries.md`
   - it explains which real ordinary-system families should be treated as direct-fit vs near-boundary inputs

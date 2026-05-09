@@ -9,6 +9,31 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-09 (ordinary-system edge-family coverage expansion)
+
+- Purpose: 把此前 `ordinary_system_pending_edge_families` 中保留的三类长尾边界，从“提示后续关注”推进为 fixture-backed regression coverage，降低普通系统泛化合同在分析型、复杂审批型、非校园公共服务型项目上的不确定性。
+- Changes:
+  - 新增 3 个普通系统 fixture：
+    - `workflow/fixtures/general_analytics_demo/`
+    - `workflow/fixtures/general_cross_approval_demo/`
+    - `workflow/fixtures/general_public_service_demo/`
+  - 扩展普通系统角色识别：
+    - 运营员 / 客服 / 市民 / 申请人 / 部门负责人 / 会签人
+    - operations / support / citizen / applicant / department manager / countersigner
+  - `tools/core/selftest.py`
+    - ordinary-system fixture coverage 从 7 族扩展到 10 族
+    - `ordinary_system_pending_edge_families` 现在为空数组
+  - `docs/workflow_generalization_strategy/13-ordinary-system-validation-coverage-matrix.md`
+    - 覆盖矩阵同步为 10 族
+  - `docs/workflow_generalization_strategy/14-ordinary-system-applicability-and-boundaries.md`
+    - 原三类 pending edge 改为已覆盖直连族
+    - 剩余边界收缩到推荐/搜索、BI/算法建模、IoT/移动端协同等更外层项目族
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/extraction/specs.py tools/core/extraction/summaries.py tools/core/authoring/chapter_profile.py`
+  - `python3 tools/cli.py selftest --summary`
+    - `ordinary_system_validated_fixture_count: 10`
+    - `ordinary_system_pending_edge_families: []`
+
 ## 2026-05-09 (old-project leakage audit and cleanup)
 
 - Purpose: 全面检查当前默认工作流是否还会把旧区块链、健康档案或茶叶溯源项目语义混入普通系统项目，并修复会进入正式主链的高风险路径。

@@ -11,6 +11,12 @@ ROLE_PATTERNS = [
     "操作员",
     "审核员",
     "审计员",
+    "运营员",
+    "客服",
+    "市民",
+    "申请人",
+    "部门负责人",
+    "会签人",
     "生产方",
     "加工厂",
     "质检机构",
@@ -32,6 +38,15 @@ ROLE_PATTERNS = [
     "operator",
     "reviewer",
     "auditor",
+    "operations",
+    "customer service",
+    "support",
+    "citizen",
+    "applicant",
+    "department manager",
+    "department head",
+    "countersigner",
+    "co-signer",
 ]
 
 ROLE_ALIAS_GROUPS = [
@@ -44,6 +59,12 @@ ROLE_ALIAS_GROUPS = [
     ("操作员", ["操作员", "operator"]),
     ("审核员", ["审核员", "reviewer"]),
     ("审计员", ["审计员", "auditor"]),
+    ("运营员", ["运营员", "运营端", "运营人员", "operations", "operator"]),
+    ("客服", ["客服", "客服端", "customer service", "support"]),
+    ("市民", ["市民", "市民端", "citizen", "public user"]),
+    ("申请人", ["申请人", "申请端", "applicant"]),
+    ("部门负责人", ["部门负责人", "部门主管", "department manager", "department head"]),
+    ("会签人", ["会签人", "会签", "countersigner", "co-signer"]),
     ("医院", ["医院", "hospital"]),
     ("生产方", ["生产方", "producer", "manufacturer", "farmer"]),
     ("加工厂", ["加工厂", "processor"]),
@@ -56,7 +77,7 @@ ROLE_ALIAS_GROUPS = [
 
 ROLE_DOMAIN_ORDERS = {
     "health_record": ["患者", "医生", "管理员"],
-    "general_system": ["管理员", "教师", "学生", "用户", "操作员", "审核员", "审计员"],
+    "general_system": ["管理员", "教师", "学生", "用户", "操作员", "审核员", "审计员", "运营员", "客服", "市民", "申请人", "部门负责人", "会签人"],
     "traceability": ["管理员", "生产方", "加工厂", "质检机构", "物流商", "经销商", "消费者", "监管方"],
 }
 

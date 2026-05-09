@@ -155,6 +155,11 @@
 - The next low-friction workflow-facing diagnostic layer is now:
   - `python3 tools/cli.py selftest --summary`
 - This keeps ordinary-system coverage inspection fast and read-only, without forcing a full selftest long run just to see the current widened contract scope.
+- The previous edge-family list has now been promoted into fixture-backed coverage:
+  - analytics-heavy backoffice
+  - multi-step cross-department approval
+  - non-campus public service
+- Current `ordinary_system_pending_edge_families` is expected to be an empty list.
 - Coverage proof alone is not enough for real-project intake decisions.
 - The widened `general_system` contract now also needs a human-facing applicability note that answers:
   - which project families are direct fit

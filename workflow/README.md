@@ -85,7 +85,7 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
   - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
   - `dbdia-er`：`4.2` E-R 图
   - `PlantUML`：`4.6` 时序图
-- widened `general_system` 当前已经通过 7 类普通系统项目族回归验证；如需判断某个真实新项目是否适合直接走这条 ordinary-system generalized mainline，先读：
+- widened `general_system` 当前已经通过 10 类普通系统项目族回归验证；如需判断某个真实新项目是否适合直接走这条 ordinary-system generalized mainline，先读：
   - `docs/workflow_generalization_strategy/13-ordinary-system-validation-coverage-matrix.md`
   - `docs/workflow_generalization_strategy/14-ordinary-system-applicability-and-boundaries.md`
 - `prepare-ai-figures` 现在对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 不再只是旁路，而是正式主链前置步骤；这些图号必须先准备 AI PNG，后续 `prepare-figures` 才能继续统一登记 `figure_map`

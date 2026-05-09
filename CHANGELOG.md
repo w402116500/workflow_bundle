@@ -12,6 +12,7 @@
 - 收紧 AI 主链生图通用合同：`prepare-ai-figures` 现在会对默认 prompt 与 `prompt_override` 统一追加白色背景、黑色字体、黑色线条、无图内题注、参考图只做版式参考、不得复制旧参考文字等约束；`prompt_contract_version` 会进入 manifest 与 `spec_hash`，发布前检查也会阻断 prompt/spec/contract 已变化但 AI PNG 未重新真实准备的 stale 资产。
 - 完成旧项目混入审计收口：普通系统 intake 不再把无链项目写成 `chain_platform=fabric`，写作包、material pack、AI prompt、DOCX 默认关键词和溯源分支均去除会进入普通系统主链的 Fabric/FISCO/健康档案/茶叶溯源旧默认。
 - 修复旧项目混入审阅后的边缘回流点：部署摘要现在按 `blockchain_enabled` 输出合约/链码前置条件，图件 domain payload 不再让无链医疗/溯源标题触发专用健康档案或溯源模板，并移除已退出正式主链的旧 Graphviz flowchart helper。
+- 扩大 ordinary-system 边界族回归覆盖：新增 analytics-heavy、跨部门多级审批、非校园公共服务 3 个 fixture，并扩展普通系统角色识别到运营员、客服、市民、申请人、部门负责人和会签人；`selftest --summary` 的已验证项目族从 7 类增加到 10 类，当前 `ordinary_system_pending_edge_families` 为空。
 
 ## [0.8.0] - 2026-05-07
 
@@ -53,12 +54,8 @@
   - `content`
   - `query`
   - `security`
-- deterministic figure mainline 已正式收口为：
-  - `drawio`：功能结构图、系统架构图、流程图
-  - `dbdia-er`：E-R 图
-  - `PlantUML`：时序图
-  - 用例图继续保留为 candidate
-- AI figures 现已明确降级为 explicit optional side lane，而不是正式技术图默认主链。
+- deterministic figure mainline 在 v0.8.0 发布时曾收口到 reference-library path；后续 Unreleased 已把 drawio 家族正式切到 AI mainline，仅保留 `dbdia-er` 与 `PlantUML` 作为确定性图链。
+- AI figures 在 v0.8.0 发布时仍是 explicit optional side lane；后续 Unreleased 已把 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 提升为正式 AI 主链。
 - `prepare-figures` 已开始把 stable builtin 图绑定到 `reference_library` 合同，并写回：
   - `reference_library_id`
   - `reference_template_input`

@@ -129,7 +129,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `version` 会输出当前 bundle 的 semver 版本、建议使用的 semver tag、该 tag 是否已存在、当前 commit、dirty 状态和最近 semver tag，便于做正式发版
 - `selftest` 会先跑 bundle 内 fixture 冷启动回归，并在可选的真实 workspace 上执行 Linux 发布回归；结果汇总到 `selftest_summary.json`
 - `selftest` 现在使用隔离的 active-workspace 指针执行 fixture/workspace 回归，不再污染全局 `workflow/configs/active_workspace.json`
-- `selftest --summary` 提供 widened ordinary-system coverage 的只读摘要视图，适合快速查看当前已验证的普通系统项目族、稳定模块族和待补边界，不运行完整回归
+- `selftest --summary` 提供 widened ordinary-system coverage 的只读摘要视图，适合快速查看当前已验证的普通系统项目族、稳定模块族和边界覆盖状态，不运行完整回归
 - `refresh-handoff` 会把当前 workspace 的章节状态、发布状态、阻塞项和下一步命令收敛到 `docs/workflow/handoff.json` / `handoff.md`
 - `resume` 会基于 active workspace 指针和 handoff 输出新的 AI 对话应当读取的最小文件集，而不是假定之前的聊天上下文仍然有效
 - `sync-workflow-assets` 会把 workspace 本地 `workflow/*.md`、`workflow/references/command-map.md` 和 `workflow/skills/*` 同步到当前 bundle 版本，并把 bundle 签名落到 `docs/workflow/workflow_assets_state.json`

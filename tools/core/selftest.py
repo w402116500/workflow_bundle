@@ -81,6 +81,9 @@ GENERAL_RESERVATION_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / 
 GENERAL_DORMITORY_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_dormitory_demo"
 GENERAL_DASHBOARD_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_dashboard_demo"
 GENERAL_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_approval_demo"
+GENERAL_ANALYTICS_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_analytics_demo"
+GENERAL_CROSS_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_cross_approval_demo"
+GENERAL_PUBLIC_SERVICE_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_public_service_demo"
 GENERAL_SYSTEM_MODULE_FAMILIES = ["identity", "service", "content", "query", "security"]
 GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
     "identity-test-table",
@@ -217,6 +220,39 @@ GENERAL_SYSTEM_FIXTURE_COVERAGE = [
             "template and approval-node maintenance",
             "submit, approve, reject, and resubmit flow",
             "approval-first progress query and result feedback",
+        ],
+    },
+    {
+        "stage_name": "general_analytics_fixture",
+        "fixture_slug": "general_analytics_demo",
+        "fixture_title": "Workflow Bundle General Analytics Fixture",
+        "project_family": "analytics-heavy-backoffice",
+        "coverage_focus": [
+            "analytics-heavy information system beyond dashboard publishing",
+            "indicator catalogs, warnings, and report export",
+            "decision-support ordinary workflow",
+        ],
+    },
+    {
+        "stage_name": "general_cross_approval_fixture",
+        "fixture_slug": "general_cross_approval_demo",
+        "fixture_title": "Workflow Bundle General Cross Approval Fixture",
+        "project_family": "multi-step-cross-department-approval",
+        "coverage_focus": [
+            "multi-step approval system with role escalation",
+            "parallel countersign and cross-department routing",
+            "approval progress query and resubmission feedback",
+        ],
+    },
+    {
+        "stage_name": "general_public_service_fixture",
+        "fixture_slug": "general_public_service_demo",
+        "fixture_title": "Workflow Bundle General Public Service Fixture",
+        "project_family": "non-campus-public-service",
+        "coverage_focus": [
+            "non-campus public-service systems with weaker teacher-student role symmetry",
+            "citizen, customer-service, and operations roles",
+            "service request assignment, handling, and evaluation",
         ],
     },
 ]
@@ -578,6 +614,60 @@ def _run_general_approval_fixture_stage(out_root: Path) -> dict[str, Any]:
             "template and approval-node maintenance",
             "submit, approve, reject, and resubmit flow",
             "approval-first progress query and result feedback",
+        ],
+    )
+
+
+def _run_general_analytics_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_ANALYTICS_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_analytics_fixture_workspace",
+        pointer_name="active_workspace.general_analytics_fixture.json",
+        stage_name="general_analytics_fixture",
+        fixture_title="Workflow Bundle General Analytics Fixture",
+        required_roles={"管理员", "运营员", "审计员"},
+        project_family="analytics-heavy-backoffice",
+        coverage_focus=[
+            "analytics-heavy information system beyond dashboard publishing",
+            "indicator catalogs, warnings, and report export",
+            "decision-support ordinary workflow",
+        ],
+    )
+
+
+def _run_general_cross_approval_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_CROSS_APPROVAL_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_cross_approval_fixture_workspace",
+        pointer_name="active_workspace.general_cross_approval_fixture.json",
+        stage_name="general_cross_approval_fixture",
+        fixture_title="Workflow Bundle General Cross Approval Fixture",
+        required_roles={"管理员", "申请人", "审核员", "部门负责人", "会签人"},
+        project_family="multi-step-cross-department-approval",
+        coverage_focus=[
+            "multi-step approval system with role escalation",
+            "parallel countersign and cross-department routing",
+            "approval progress query and resubmission feedback",
+        ],
+    )
+
+
+def _run_general_public_service_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_PUBLIC_SERVICE_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_public_service_fixture_workspace",
+        pointer_name="active_workspace.general_public_service_fixture.json",
+        stage_name="general_public_service_fixture",
+        fixture_title="Workflow Bundle General Public Service Fixture",
+        required_roles={"管理员", "市民", "客服", "运营员"},
+        project_family="non-campus-public-service",
+        coverage_focus=[
+            "non-campus public-service systems with weaker teacher-student role symmetry",
+            "citizen, customer-service, and operations roles",
+            "service request assignment, handling, and evaluation",
         ],
     )
 
@@ -1174,10 +1264,12 @@ def _run_generic_general_system_fixture_stage(
 
 def _ordinary_system_coverage_summary(result: dict[str, Any]) -> dict[str, Any]:
     stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
-    stage_status = {
-        stage_name: int((result.get(stage_name) or {}).get("status") or 0)
-        for stage_name in stage_names
-    }
+    stage_status: dict[str, int | None] = {}
+    for stage_name in stage_names:
+        if stage_name not in result:
+            stage_status[stage_name] = None
+            continue
+        stage_status[stage_name] = int((result.get(stage_name) or {}).get("status") or 0)
     all_passed = all(status == 0 for status in stage_status.values())
     covered_families = [entry["project_family"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
     return {
@@ -1188,11 +1280,7 @@ def _ordinary_system_coverage_summary(result: dict[str, Any]) -> dict[str, Any]:
         "stable_test_table_contract": list(GENERAL_SYSTEM_TEST_TABLE_FAMILIES),
         "fixture_stages": GENERAL_SYSTEM_FIXTURE_COVERAGE,
         "stage_status": stage_status,
-        "pending_edge_families": [
-            "analytics-heavy information system beyond dashboard publishing",
-            "multi-step approval system with role escalation and cross-department routing",
-            "non-campus public-service systems with weaker teacher-student role symmetry",
-        ],
+        "pending_edge_families": [],
     }
 
 
@@ -1204,11 +1292,7 @@ def ordinary_system_coverage_contract_summary() -> dict[str, Any]:
         "stable_module_families": list(GENERAL_SYSTEM_MODULE_FAMILIES),
         "stable_test_table_contract": list(GENERAL_SYSTEM_TEST_TABLE_FAMILIES),
         "fixture_stages": GENERAL_SYSTEM_FIXTURE_COVERAGE,
-        "pending_edge_families": [
-            "analytics-heavy information system beyond dashboard publishing",
-            "multi-step approval system with role escalation and cross-department routing",
-            "non-campus public-service systems with weaker teacher-student role symmetry",
-        ],
+        "pending_edge_families": [],
     }
 
 
@@ -1375,6 +1459,27 @@ def run_selftest(workspace_config: Path | None = None, out_root: Path | None = N
     if general_approval_fixture_stage["status"] != 0:
         result["status"] = 1
         result["error"] = general_approval_fixture_stage["error"] or "general-approval fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_analytics_fixture_stage = _run_general_analytics_fixture_stage(Path(result["out_root"]))
+    result["general_analytics_fixture"] = general_analytics_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_analytics_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_analytics_fixture_stage["error"] or "general-analytics fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_cross_approval_fixture_stage = _run_general_cross_approval_fixture_stage(Path(result["out_root"]))
+    result["general_cross_approval_fixture"] = general_cross_approval_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_cross_approval_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_cross_approval_fixture_stage["error"] or "general-cross-approval fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_public_service_fixture_stage = _run_general_public_service_fixture_stage(Path(result["out_root"]))
+    result["general_public_service_fixture"] = general_public_service_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_public_service_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_public_service_fixture_stage["error"] or "general-public-service fixture selftest failed"
         _write_selftest_summary_checkpoint(result)
     _write_selftest_summary_checkpoint(result)
     return result

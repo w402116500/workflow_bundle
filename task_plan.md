@@ -37,6 +37,7 @@ Generalized mainline complete; current-facing docs synchronized
 - [x] Retire drawio-family deterministic mainline execution and require `prepare-ai-figures` for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
 - [x] Formalize the AI figure prompt/reference-image contract so drawio-family AI diagrams stay generic, white-background black-text, and project-semantics driven
 - [x] Complete a current-mainline old-project leakage audit and remove live ordinary-system leaks from intake defaults, writing packets, material packs, AI prompts, DOCX fallbacks, and traceability template wording
+- [x] Promote the previous ordinary-system pending edge families into fixture-backed regression coverage: analytics-heavy, cross-department approval, and non-campus public-service
 
 ## Phases
 
