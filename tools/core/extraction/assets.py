@@ -6,12 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from core.extraction.screenshots import prettify_image_title as _prettify_image_title
-from core.extraction.specs import (
-    DATABASE_FIELD_TABLE_PRIORITY,
-    NON_TEST_ARTIFACT_DOC_KEYWORDS,
+from core.extraction.compatibility_domain_packs import (
     ROLE_DOMAIN_ORDERS,
     TRACEABILITY_MODULE_MAPPING_SPECS,
     TRACEABILITY_SECURITY_SPECS,
+)
+from core.extraction.specs import (
+    DATABASE_FIELD_TABLE_PRIORITY,
+    NON_TEST_ARTIFACT_DOC_KEYWORDS,
     STRONG_TEST_DOC_CONTENT_MARKERS,
     WEAK_TEST_DOC_CONTENT_MARKERS,
 )

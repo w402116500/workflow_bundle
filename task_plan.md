@@ -81,17 +81,17 @@ Workflow/workspace semantic isolation implementation
 ### Phase 29: Evidence, Screenshot, And Domain-Pack Isolation
 - [x] Gate Chapter 5 legacy health/traceability screenshot profile rules behind explicit builtin-domain-pack selection.
 - [x] Gate code-evidence health-record and traceability module specs behind explicit builtin-domain-pack or workspace semantic profile selection.
-- [ ] Move traceability design-table and security-risk specs out of generic extraction assets and behind explicit profile selection.
+- [x] Move traceability design-table and security-risk specs out of generic extraction specs into an explicit compatibility-domain pack module.
 - [x] Ensure no implicit title-only detection can activate a legacy domain pack without workspace capability/profile confirmation.
 - [x] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
-- **Status:** implemented for runtime gating; physical extraction of legacy packs and compatibility warnings remain planned.
+- **Status:** implemented for runtime gating and the first extraction-pack physical split; deeper screenshot/chapter/figure compatibility-pack migration remains.
 
 ### Phase 30: Workspace Generation And Migration
 - [x] During `extract`, emit a workspace-local semantic profile draft from extracted SQL/API/code/docs evidence when no effective profile exists.
 - [x] Mark generated semantic profiles as `pending_review` until the user or workflow reviewer accepts them.
 - [x] Update workspace templates to show semantic profile configuration without making ordinary users hand-write large configs.
 - [ ] Migrate bundled fixtures to carry explicit semantic profiles, so selftest still covers library, dormitory, repair, reservation, analytics, approval, public-service, exam, health-record, and traceability cases without global defaults.
-- [ ] Add compatibility notes for existing workspaces generated before semantic-profile isolation.
+- [x] Add compatibility notes for existing workspaces generated before semantic-profile isolation.
 - **Status:** in progress
 
 ### Phase 31: Isolation Regression Matrix

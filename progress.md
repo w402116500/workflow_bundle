@@ -1239,3 +1239,18 @@
   - Validation passed:
     - `python3 -m py_compile tools/core/shared/semantic_profile.py tools/core/extract.py tools/cli.py tools/core/runtime/workspace_checks_execution.py tools/core/runtime/workspace_checks_report.py tools/core/workspace_checks.py tools/core/selftest.py`
     - targeted `_run_intake_detection_stage(...)` probe with 20 assertions
+  - Committed as `02bb700 workflow: warn on builtin domain packs`.
+- Next physical-migration slice completed:
+  - Added `tools/core/extraction/compatibility_domain_packs.py`.
+  - Moved legacy role ordering plus traceability module-mapping/security-risk specs out of generic `tools/core/extraction/specs.py`.
+  - `tools/core/extract.py` and `tools/core/extraction/assets.py` now explicitly import those compatibility-domain packs.
+  - Behavior is intentionally unchanged; this makes the legacy extraction-pack callers visible and keeps the generic specs file closer to neutral extraction rules.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extraction/assets.py tools/core/extract.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
+    - `python3 tools/cli.py selftest --summary`
+    - `python3 tools/cli.py selftest`
+      - summary: `/tmp/workflow_bundle_selftest_smb1hb81/selftest_summary.json`
+      - fixture_status: `0`
+      - ordinary_system_coverage_status: `0`
+      - ordinary_system_validated_fixture_count: `10`

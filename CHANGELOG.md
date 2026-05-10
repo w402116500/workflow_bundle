@@ -22,6 +22,7 @@
 - 修复自动生成语义 profile 静默进入正式链路的问题：`extract` 生成的 `docs/writing/semantic_profile.json` 会标记为 `pending_review`，CLI 会自动挂起 `project_profile_pending_review`；执行 `review-state clear` 后才会把该 profile 标记为 `reviewed`。
 - 修复 `extract` 中语义 profile 与代码证据不同步的问题：现在先根据 SQL/API/页面/角色/流程证据生成或读取工作区 profile，再刷新 `code_evidence_pack`，保证 Chapter 5 代码证据模块来自当前工作区语义而不是旧默认域。
 - 修复旧领域包兼容开关不可见的问题：当 workspace 显式设置 `semantics.enable_builtin_domain_packs=true` 时，`extract`、`check-workspace` 和 release preflight 报告会输出兼容 warning，提示该开关仅用于历史健康档案/溯源工作区或 fixture。
+- 继续收口旧领域包物理边界：旧健康档案/溯源角色顺序、溯源模块映射表和安全风险表已从通用 `extraction/specs.py` 移到 `extraction/compatibility_domain_packs.py`，调用点显式导入兼容包，避免把历史兼容数据误当普通抽取规格。
 - 修复 Gemini 图像生成与参考规范抽取报错可能把 `key=` 查询参数带入错误消息的问题；相关 endpoint 日志现在统一脱敏为 `key=<redacted>`。
 - 修复 `ai_figure_specs` 只写最小覆盖项时未继承默认 AI 主链图配置的问题；现在 `enabled/override_builtin` 这类局部配置会自动合并默认 caption、intent、diagram_type 与参考图，避免 `prepare-ai-figures --dry-run` 因缺少 caption 阻断。
 - 统一当前面向文档与运行时阻断文案中的 AI 图件叫法：drawio 家族正式称为 AI 主链图，`check-workspace` / `release-preflight` / `prepare-figures` 不再输出旧的 AI override 术语；历史 release note 与旧日志仍保留历史语境。

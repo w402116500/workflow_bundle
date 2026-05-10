@@ -5195,3 +5195,24 @@
 - Remaining:
   - Physically migrate legacy compatibility packs out of generic core modules.
   - Deepen packet/role-matrix/screenshot/literature isolation regressions.
+
+## 2026-05-10 (extraction compatibility domain pack split)
+
+- Purpose: 将抽取层最明显的历史领域包数据从通用规格文件中物理拆出，降低新普通系统误读或误用旧健康档案/溯源语义的风险。
+- Changes:
+  - Added `tools/core/extraction/compatibility_domain_packs.py`.
+  - Moved legacy `ROLE_DOMAIN_ORDERS`, `TRACEABILITY_MODULE_MAPPING_SPECS`, and `TRACEABILITY_SECURITY_SPECS` out of `tools/core/extraction/specs.py`.
+  - `tools/core/extract.py` and `tools/core/extraction/assets.py` now explicitly import compatibility-domain data from the compatibility pack module instead of the generic extraction specs module.
+  - Kept runtime behavior unchanged; this slice only cuts the file/module boundary so the remaining callers are visible and auditable.
+- Validation:
+  - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extraction/assets.py tools/core/extract.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 59 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+  - `python3 tools/cli.py selftest` passed:
+    - summary: `/tmp/workflow_bundle_selftest_smb1hb81/selftest_summary.json`
+    - fixture_status: `0`
+    - ordinary_system_coverage_status: `0`
+    - ordinary_system_validated_fixture_count: `10`
+- Remaining:
+  - Move remaining old-domain compatibility surfaces such as screenshot registries, chapter-profile packs, and figure payload/domain payloads behind explicit profile/compatibility pack modules.
+  - Add deeper artifact-grep regressions for generated packets and release summaries.

@@ -15,10 +15,10 @@ from core.extraction.specs import (
     IMAGE_EXTENSIONS,
     PRIORITY_DOC_FILENAME_RULES,
     ROLE_ALIAS_GROUPS,
-    ROLE_DOMAIN_ORDERS,
     ROLE_PATTERNS,
     SUPPORTING_DOC_KEYWORDS,
 )
+from core.extraction.compatibility_domain_packs import ROLE_DOMAIN_ORDERS
 from core.extraction import sources as _extract_sources_mod
 from core.extraction import summaries as _extract_summaries_mod
 from core.extraction.screenshots import build_visual_assets as _build_visual_assets

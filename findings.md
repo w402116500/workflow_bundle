@@ -1341,5 +1341,6 @@ If work continues, prioritize in this order:
   - E-R generation now prefers workspace entity labels, field labels, preferred resources, columns, and relationships.
   - Writing project-profile generation now accepts workspace roles/modules/domain and keeps custom domains on the general-system asset contract unless explicitly configured.
 - Remaining risk:
-  - Legacy builtin domain tables still exist as compatibility fallback surfaces and must be migrated into fixture/profile packs or made explicitly opt-in everywhere.
+  - Legacy builtin domain tables still exist as compatibility fallback surfaces and must continue moving into fixture/profile packs or explicit compatibility modules.
+  - The first extraction-pack split moved role ordering plus traceability design-table/security-risk specs out of generic extraction specs, but screenshot registries, chapter-profile packs, figure payload/domain payloads, and some role alias/responsibility logic still need deeper isolation.
   - Conflict downgrade and review-state behavior for ambiguous semantic evidence still needs regression coverage.
