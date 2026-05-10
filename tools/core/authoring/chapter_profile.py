@@ -97,7 +97,11 @@ def _chapter5_module_terminal_section(module: dict[str, Any], module_pos: int) -
     return f"5.{chapter_index}.{len(subfunctions)} {label}"
 
 
-def _chapter5_screenshot_module_order(modules: list[dict[str, Any]]) -> list[int]:
+def _chapter5_screenshot_module_order(
+    modules: list[dict[str, Any]],
+    *,
+    include_legacy_hints: bool = False,
+) -> list[int]:
     if not modules:
         return []
 
@@ -112,9 +116,10 @@ def _chapter5_screenshot_module_order(modules: list[dict[str, Any]]) -> list[int
             score += 60
         if any(token in lowered for token in ["result", "display", "结果", "展示"]):
             score += 20
-        for tokens, weight in CHAPTER5_LEGACY_MODULE_SCORE_RULES:
-            if any(token in lowered for token in tokens):
-                score += weight
+        if include_legacy_hints:
+            for tokens, weight in CHAPTER5_LEGACY_MODULE_SCORE_RULES:
+                if any(token in lowered for token in tokens):
+                    score += weight
         candidates.append((score, index))
 
     for _, index in sorted(candidates, key=lambda item: (-item[0], item[1])):
@@ -128,18 +133,23 @@ def _chapter5_screenshot_module_order(modules: list[dict[str, Any]]) -> list[int
     return ordered
 
 
-def _chapter5_screenshot_requirements(modules: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _chapter5_screenshot_requirements(
+    modules: list[dict[str, Any]],
+    *,
+    include_legacy_hints: bool = False,
+) -> list[dict[str, Any]]:
     if not modules:
         return [
             _asset_requirement("figures", "test-screenshot", "实现章节至少插入 2 张页面截图", min_count=2, section="5 系统实现")
         ]
 
     module_keys = {str(module.get("key", "")).strip() for module in modules}
-    compatibility_requirements = compatibility_chapter5_screenshot_requirements(module_keys)
-    if compatibility_requirements:
-        return compatibility_requirements
+    if include_legacy_hints:
+        compatibility_requirements = compatibility_chapter5_screenshot_requirements(module_keys)
+        if compatibility_requirements:
+            return compatibility_requirements
 
-    ordered_modules = _chapter5_screenshot_module_order(modules)
+    ordered_modules = _chapter5_screenshot_module_order(modules, include_legacy_hints=include_legacy_hints)
     if len(ordered_modules) == 1:
         section = _chapter5_module_terminal_section(modules[ordered_modules[0]], ordered_modules[0])
         return [
@@ -194,7 +204,7 @@ def derive_domain_profile(
     return {"key": "general_system", "label": "通用信息系统"}
 
 
-def derive_roles(material_pack: dict[str, Any]) -> list[str]:
+def derive_roles(material_pack: dict[str, Any], *, include_legacy_aliases: bool = False) -> list[str]:
     text = " ".join(material_pack.get("sections", {}).get("roles_permissions", {}).get("summary", []))
     roles: list[str] = []
     mapping = [
@@ -235,7 +245,8 @@ def derive_roles(material_pack: dict[str, Any]) -> list[str]:
         ("countersigner", "会签人"),
         ("co-signer", "会签人"),
     ]
-    mapping.extend(LEGACY_ROLE_ALIAS_PAIRS)
+    if include_legacy_aliases:
+        mapping.extend(LEGACY_ROLE_ALIAS_PAIRS)
     lowered = text.lower()
     for raw, label in mapping:
         if raw.lower() in lowered and label not in roles:
@@ -630,6 +641,7 @@ def _chapter_profile_for(
     roles: list[str],
     modules: list[dict[str, Any]],
     semantic_profile: dict[str, Any] | None = None,
+    include_legacy_hints: bool = False,
 ) -> dict[str, Any]:
     chain_platform = manifest["chain_platform"]
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform)
@@ -642,7 +654,7 @@ def _chapter_profile_for(
     preferred_assets = _preferred_assets()
     required_assets["05-系统实现.md"] = [
         _asset_requirement("figures", "system-function-structure", "图5.1 系统功能结构图", section="5 系统实现"),
-        *_chapter5_screenshot_requirements(modules),
+        *_chapter5_screenshot_requirements(modules, include_legacy_hints=include_legacy_hints),
     ]
 
     if blockchain_enabled and chain_platform == "fisco":
@@ -842,9 +854,14 @@ def build_project_profile(
         base_profile = configured_domain.get("base_profile") or "general_system"
         if domain.get("key") not in {"health_record", "traceability", "general_system", "generic_blockchain"}:
             domain = {**domain, "asset_key": base_profile}
+    domain_key = str(domain.get("key") or "")
+    asset_key = str(domain.get("asset_key") or "")
+    legacy_chapter_hints_enabled = bool(
+        builtin_packs_enabled or domain_key in {"health_record", "traceability"} or asset_key in {"health_record", "traceability"}
+    )
     roles = semantic_roles(semantic_profile) if configured else []
     if not roles:
-        roles = derive_roles(material_pack)
+        roles = derive_roles(material_pack, include_legacy_aliases=legacy_chapter_hints_enabled)
     modules = semantic_modules(semantic_profile) if configured else []
     if not modules:
         modules = _detect_modules(domain["key"], manifest, material_pack)
@@ -852,7 +869,15 @@ def build_project_profile(
         module.setdefault("sections", ["business_flows", "api_interfaces"])
         module.setdefault("subfunctions", [])
     chapter_domain = {**domain, "key": domain.get("asset_key") or domain.get("key") or "general_system"}
-    chapter_profile = _chapter_profile_for(manifest, material_pack, chapter_domain, roles, modules, semantic_profile)
+    chapter_profile = _chapter_profile_for(
+        manifest,
+        material_pack,
+        chapter_domain,
+        roles,
+        modules,
+        semantic_profile,
+        include_legacy_hints=legacy_chapter_hints_enabled,
+    )
     return {
         "metadata": {
             "schema_version": PROJECT_PROFILE_SCHEMA_VERSION,

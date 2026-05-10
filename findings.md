@@ -1350,5 +1350,6 @@ If work continues, prioritize in this order:
   - The role-alias split moved health-record/traceability role patterns and alias groups out of generic extraction specs into the compatibility-domain pack.
   - The chapter-hint split moved legacy domain tokens, role alias pairs, and Chapter 5 screenshot ranking hints out of generic chapter profile logic.
   - The role-alias activation gate now keeps legacy role patterns, page-role candidates, and alias groups off the ordinary default path unless an explicit legacy semantic profile domain or builtin-domain-pack gate is present.
-  - Remaining compatibility activation risk is now concentrated in chapter-profile hint static imports and artifact-level regression coverage.
+  - The chapter-profile hint activation gate now keeps legacy role alias pairs, Chapter 5 screenshot compatibility requirements, and trace screenshot ranking hints off the ordinary default path unless an explicit legacy semantic profile domain or builtin-domain-pack gate is present.
+  - Remaining compatibility risk is now concentrated in artifact-level regression coverage over generated packets/manifests and broader conflict downgrade behavior.
   - Conflict downgrade and review-state behavior for ambiguous semantic evidence still needs regression coverage.

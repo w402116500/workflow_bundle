@@ -13,7 +13,9 @@ LEGACY_DOMAIN_TOKEN_GROUPS = {
 
 LEGACY_ROLE_ALIAS_PAIRS = [
     ("患者", "患者"),
+    ("patient", "患者"),
     ("医生", "医生"),
+    ("doctor", "医生"),
     ("加工厂", "加工厂"),
     ("质检机构", "质检机构"),
     ("物流商", "物流商"),

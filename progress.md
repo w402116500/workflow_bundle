@@ -1318,3 +1318,12 @@
     - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extraction/summaries.py tools/core/extraction/section_inputs.py tools/core/extract.py tools/core/selftest.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 61 assertions
     - `python3 tools/cli.py selftest --summary`
+- Chapter-profile hint activation gate completed:
+  - `derive_roles(...)` now keeps legacy health-record/traceability alias pairs disabled by default and enables them only for explicit legacy semantic profile domains or builtin domain packs.
+  - Chapter 5 screenshot compatibility requirements and legacy trace-ranking hints now require `include_legacy_hints`; ordinary systems no longer inherit old traceability screenshot priority from static imports.
+  - Added selftest assertions proving default ordinary systems do not derive `患者/医生/生产方` from `patient/doctor/producer`, while explicit legacy mode still preserves compatibility aliases and trace screenshot ordering.
+  - The targeted regression initially exposed missing English `patient` / `doctor` aliases in explicit legacy mode; those aliases were added to the compatibility pack rather than the neutral profile path.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py tools/core/selftest.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 65 assertions
+    - `python3 tools/cli.py selftest --summary`

@@ -5326,3 +5326,19 @@
 - Remaining:
   - Wire chapter-profile compatibility hint activation to workspace semantic profile / explicit compatibility gates.
   - Add artifact-grep regressions over generated chapter packets and release summaries.
+
+## 2026-05-10 (chapter-profile compatibility hint activation gate)
+
+- Purpose: 将写作画像中的旧健康档案/溯源 hint 从“物理拆出但仍默认可用”推进到显式激活，避免普通系统因 `patient/doctor/producer` 文本或 `溯源码` 模块名继承旧项目族角色和 Chapter 5 截图排序。
+- Changes:
+  - `tools/core/authoring/chapter_profile.py` now gates `derive_roles(...)` legacy alias pairs behind `include_legacy_aliases=false` by default.
+  - Chapter 5 screenshot compatibility requirements and legacy trace-ranking hints now require `include_legacy_hints`; the gate is enabled only for explicit `health_record` / `traceability` semantic profile domains, matching asset keys, or builtin domain packs.
+  - `tools/core/authoring/chapter_compatibility_packs.py` keeps compatibility aliases, including English `patient` and `doctor`, so explicit legacy workspaces still retain old-domain behavior without leaking into neutral defaults.
+  - `tools/core/selftest.py` now asserts default ordinary systems do not derive legacy roles or trace screenshot priority, while explicit legacy mode still preserves compatibility behavior.
+- Validation:
+  - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py tools/core/selftest.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 65 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Add artifact-grep regressions over generated chapter packets, prompt manifests, material packs, and release summaries.
+  - Add broader conflict downgrade regressions for ambiguous semantic evidence.

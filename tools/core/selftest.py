@@ -14,6 +14,7 @@ from core.figures.ai_image_generation import (
     resolved_ai_figure_entries,
 )
 from core.figures.payloads import _build_use_case_payload
+from core.authoring.chapter_profile import _chapter5_screenshot_module_order, derive_roles
 from core.shared.bundle_version import bundle_version_info
 from core.docx.build import resolve_output_docx_path
 from core.docformat.facade import _load_document_format_profiles
@@ -687,6 +688,55 @@ def _record_role_alias_activation_assertions(stage: dict[str, Any]) -> None:
     )
 
 
+def _record_chapter_hint_activation_assertions(stage: dict[str, Any]) -> None:
+    material_pack = {
+        "sections": {
+            "roles_permissions": {
+                "summary": [
+                    "系统包含 patient、doctor、producer 等历史兼容领域词，但普通系统默认不应据此生成旧领域角色。",
+                ]
+            }
+        }
+    }
+    default_roles = derive_roles(material_pack, include_legacy_aliases=False)
+    legacy_roles = derive_roles(material_pack, include_legacy_aliases=True)
+    modules = [
+        {"key": "identity", "label": "用户与身份管理", "subfunctions": []},
+        {"key": "service", "label": "服务管理", "subfunctions": []},
+        {"key": "legacy", "label": "溯源码管理", "subfunctions": []},
+    ]
+    default_order = _chapter5_screenshot_module_order(modules, include_legacy_hints=False)
+    legacy_order = _chapter5_screenshot_module_order(modules, include_legacy_hints=True)
+    _record_assertion(
+        stage,
+        "chapter_hint_default_no_legacy_role_aliases",
+        not ({"患者", "医生", "生产方"} & set(default_roles)),
+        default_roles,
+        "default chapter role derivation still activates legacy health/traceability aliases",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_legacy_gate_keeps_legacy_role_aliases",
+        {"患者", "医生", "生产方"}.issubset(set(legacy_roles)),
+        legacy_roles,
+        "explicit legacy chapter role derivation no longer keeps compatibility aliases",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_default_no_trace_priority",
+        default_order[:2] == [0, 1],
+        default_order,
+        "default Chapter 5 screenshot module order still prioritizes legacy trace modules",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_legacy_gate_keeps_trace_priority",
+        default_order != legacy_order and legacy_order[:2] == [0, 2],
+        {"default": default_order, "legacy": legacy_order},
+        "explicit legacy Chapter 5 screenshot ordering no longer prioritizes trace modules",
+    )
+
+
 def _has_5_1_three_layer_contract(prompt: str) -> bool:
     text = str(prompt or "")
     return (
@@ -1103,6 +1153,7 @@ def _run_generic_general_system_fixture_stage(
         active_semantic_profile = read_json(workspace_root / "docs" / "writing" / "semantic_profile.json")
         review_state_after_extract = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
         _record_role_alias_activation_assertions(stage)
+        _record_chapter_hint_activation_assertions(stage)
 
         _record_assertion(
             stage,
