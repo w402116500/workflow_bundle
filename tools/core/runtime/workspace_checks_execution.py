@@ -15,6 +15,7 @@ def collect_workspace_check_report_inputs(
     figure_integration_blocking_entries_fn: Callable[..., list[dict[str, Any]]],
     chapter5_page_screenshot_blocking_entries_fn: Callable[..., list[dict[str, Any]]],
     mermaid_deprecation_warning_entries_fn: Callable[..., list[dict[str, str]]],
+    semantic_compatibility_warning_entries_fn: Callable[..., list[dict[str, str]]],
     load_review_warning_summary_fn: Callable[..., dict[str, Any]],
 ) -> dict[str, Any]:
     ctx = load_workspace_context(config_path)
@@ -70,6 +71,7 @@ def collect_workspace_check_report_inputs(
             writing_paths,
         ),
         "mermaid_deprecation_entries": mermaid_deprecation_warning_entries_fn(ctx["manifest"]),
+        "semantic_compatibility_entries": semantic_compatibility_warning_entries_fn(config, workspace_root),
     }
 
 

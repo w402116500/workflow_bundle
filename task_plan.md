@@ -83,7 +83,7 @@ Workflow/workspace semantic isolation implementation
 - [x] Gate code-evidence health-record and traceability module specs behind explicit builtin-domain-pack or workspace semantic profile selection.
 - [ ] Move traceability design-table and security-risk specs out of generic extraction assets and behind explicit profile selection.
 - [x] Ensure no implicit title-only detection can activate a legacy domain pack without workspace capability/profile confirmation.
-- [ ] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
+- [x] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
 - **Status:** implemented for runtime gating; physical extraction of legacy packs and compatibility warnings remain planned.
 
 ### Phase 30: Workspace Generation And Migration

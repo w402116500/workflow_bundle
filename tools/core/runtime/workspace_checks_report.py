@@ -50,6 +50,7 @@ def build_workspace_check_result(
     figure_integration_blocking_entries: list[dict[str, Any]],
     chapter5_page_screenshot_blocking_entries: list[dict[str, Any]],
     mermaid_deprecation_entries: list[dict[str, str]],
+    semantic_compatibility_entries: list[dict[str, str]],
     summarize_counter_fn: Callable[[Counter[str]], str],
     status_line_fn: Callable[[bool, str, str], str],
 ) -> dict[str, Any]:
@@ -233,6 +234,12 @@ def build_workspace_check_result(
             lines.append(f"    - {entry['message']}")
     else:
         lines.append("  mermaid_deprecated_input: none")
+    if semantic_compatibility_entries:
+        lines.append("  semantic_compatibility:")
+        for entry in semantic_compatibility_entries:
+            lines.append(f"    - {entry['message']}")
+    else:
+        lines.append("  semantic_compatibility: none")
 
     lines.extend(["", "Review warning summary:"])
     _append_count_block(lines, "style_issue_count", style_warning_entries, "style_issue_count")
@@ -306,4 +313,5 @@ def build_workspace_check_result(
         "figure_integration_blocking_entries": figure_integration_blocking_entries,
         "chapter5_page_screenshot_blocking_entries": chapter5_page_screenshot_blocking_entries,
         "mermaid_deprecation_entries": mermaid_deprecation_entries,
+        "semantic_compatibility_entries": semantic_compatibility_entries,
     }

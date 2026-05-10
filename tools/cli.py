@@ -822,6 +822,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"material_pack_md: {result['material_pack_md']}")
         if result.get("semantic_profile_json"):
             print(f"semantic_profile_json: {result['semantic_profile_json']}")
+        if result.get("semantic_profile_compatibility_warning"):
+            print(f"semantic_profile_warning: {result['semantic_profile_compatibility_warning']['message']}")
         return 0
 
     if args.command == "extract-code":

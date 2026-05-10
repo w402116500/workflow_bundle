@@ -45,6 +45,7 @@ from core.runtime.workspace_checks_execution import (
 from core.runtime.workspace_checks_queue import load_review_warning_summary as _load_review_warning_summary_impl
 from core.runtime.workspace_checks_report import build_workspace_check_result as _build_workspace_check_result_impl
 from core.shared.project_common import load_workspace_context, read_json, read_text_safe, writing_output_paths
+from core.shared.semantic_profile import load_semantic_profile, semantic_builtin_domain_pack_warning
 from core.runtime_state import get_workspace_lock_status, workflow_signature_status, workspace_mutation_safety
 
 
@@ -100,6 +101,12 @@ def _same_file_or_bytes(path_a: Path, path_b: Path) -> bool:
 
 def _mermaid_deprecation_warning_entries(manifest: dict[str, Any]) -> list[dict[str, str]]:
     return _mermaid_deprecation_warning_entries_impl(manifest, read_text_safe=read_text_safe)
+
+
+def _semantic_compatibility_warning_entries(config: dict[str, Any], workspace_root: Path) -> list[dict[str, str]]:
+    profile = load_semantic_profile(config, workspace_root)
+    warning = semantic_builtin_domain_pack_warning(config, profile)
+    return [warning] if warning else []
 
 
 def _markdown_section_ranges(chapter_text: str) -> dict[str, tuple[int, int]]:
@@ -243,6 +250,7 @@ def _collect_workspace_check_report_inputs(config_path: Path) -> dict[str, Any]:
         figure_integration_blocking_entries_fn=_figure_integration_blocking_entries,
         chapter5_page_screenshot_blocking_entries_fn=_chapter5_page_screenshot_blocking_entries,
         mermaid_deprecation_warning_entries_fn=_mermaid_deprecation_warning_entries,
+        semantic_compatibility_warning_entries_fn=_semantic_compatibility_warning_entries,
         load_review_warning_summary_fn=_load_review_warning_summary,
     )
 

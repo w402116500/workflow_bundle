@@ -5174,3 +5174,24 @@
   - Physically migrate compatibility domain packs out of generic core modules.
   - Add visible compatibility warnings when `enable_builtin_domain_packs=true` is used.
   - Deepen packet/role-matrix/screenshot/literature isolation regressions.
+
+## 2026-05-10 (builtin domain pack compatibility warning)
+
+- Purpose: 继续收口 workflow/workspace 隔离后剩余的显式兼容边界，避免历史健康档案/溯源 pack 被误认为普通新项目的泛化入口。
+- Changes:
+  - `tools/core/shared/semantic_profile.py`
+    - added a shared `semantic_builtin_domain_pack_warning(...)` helper.
+  - `tools/core/extract.py` / `tools/cli.py`
+    - `extract` now includes and prints a compatibility warning when `semantics.enable_builtin_domain_packs=true`.
+  - `tools/core/workspace_checks.py`
+  - `tools/core/runtime/workspace_checks_execution.py`
+  - `tools/core/runtime/workspace_checks_report.py`
+    - `check-workspace` and release preflight now surface a non-blocking `semantic_compatibility` warning when builtin domain packs are explicitly enabled.
+  - `tools/core/selftest.py`
+    - added a targeted regression proving the warning is visible in workspace checks.
+- Validation:
+  - `python3 -m py_compile tools/core/shared/semantic_profile.py tools/core/extract.py tools/cli.py tools/core/runtime/workspace_checks_execution.py tools/core/runtime/workspace_checks_report.py tools/core/workspace_checks.py tools/core/selftest.py`
+  - targeted `_run_intake_detection_stage(...)` probe passed with 20 assertions.
+- Remaining:
+  - Physically migrate legacy compatibility packs out of generic core modules.
+  - Deepen packet/role-matrix/screenshot/literature isolation regressions.

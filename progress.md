@@ -1230,3 +1230,12 @@
     - ordinary_system_coverage_status: `0`
     - ordinary_system_validated_fixture_count: `10`
   - Remaining follow-up is no longer a default-path blocker: physical migration of legacy compatibility packs plus deeper packet/role-matrix/screenshot/literature isolation regressions.
+- Local checkpoint committed:
+  - commit: `d09abdb workflow: isolate workspace semantic profiles`
+- Next isolation slice started and implemented:
+  - `semantics.enable_builtin_domain_packs=true` now emits a non-blocking compatibility warning from `extract`, `check-workspace`, and release preflight.
+  - The warning states that builtin domain packs are only for historical health-record/traceability compatibility workspaces or fixtures, not new ordinary-system semantics.
+  - Added a targeted selftest assertion for warning visibility.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/shared/semantic_profile.py tools/core/extract.py tools/cli.py tools/core/runtime/workspace_checks_execution.py tools/core/runtime/workspace_checks_report.py tools/core/workspace_checks.py tools/core/selftest.py`
+    - targeted `_run_intake_detection_stage(...)` probe with 20 assertions

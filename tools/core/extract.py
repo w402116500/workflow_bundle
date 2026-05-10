@@ -32,6 +32,7 @@ from core.shared.project_common import (
     write_text,
 )
 from core.shared.semantic_profile import (
+    semantic_builtin_domain_pack_warning,
     load_semantic_profile,
     semantic_builtin_domain_packs_enabled,
     semantic_domain,
@@ -242,4 +243,7 @@ def run_extract(config_path: Path) -> dict[str, Any]:
     result["semantic_profile_changed"] = bool(semantic_profile_update.get("changed"))
     result["semantic_profile_review_required"] = bool(semantic_review.get("review_required"))
     result["semantic_profile_review_status"] = semantic_review
+    builtin_warning = semantic_builtin_domain_pack_warning(config, semantic_profile)
+    if builtin_warning:
+        result["semantic_profile_compatibility_warning"] = builtin_warning
     return result

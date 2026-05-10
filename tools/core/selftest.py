@@ -30,6 +30,7 @@ from core.intake import detect_source_paths, detect_stack
 from core.shared.project_common import MATERIAL_SECTION_ORDER, load_workspace_context, read_json, write_json
 from core.shared.semantic_profile import load_semantic_profile
 from core.runtime_state import ACTIVE_WORKSPACE_POINTER_PATH
+from core.workspace_checks import run_workspace_check
 from core.validation.selftest_assertions import (
     assert_contains as _assert_contains_impl,
     record_assertion as _record_assertion_impl,
@@ -2037,6 +2038,42 @@ def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
         )
         embedded_ai_specs = resolved_ai_figure_entries(embedded_config, embedded_workspace)
         embedded_forbidden = [str(item) for item in embedded_ai_specs.get("4.1", {}).get("forbidden_text_markers") or []]
+        legacy_pack_workspace = out_root / "legacy_builtin_pack_warning_workspace"
+        (legacy_pack_workspace / "workflow" / "configs").mkdir(parents=True, exist_ok=True)
+        (legacy_pack_workspace / "polished_v3").mkdir(parents=True, exist_ok=True)
+        (legacy_pack_workspace / "docs" / "writing").mkdir(parents=True, exist_ok=True)
+        (legacy_pack_workspace / "docs" / "workflow").mkdir(parents=True, exist_ok=True)
+        write_json(
+            legacy_pack_workspace / "workflow" / "configs" / "project_manifest.json",
+            {
+                "project_root": str(exam_project),
+                "title": "Legacy Traceability Fixture",
+                "chain_platform": "fabric",
+                "source_paths": {},
+                "document_paths": {},
+            },
+        )
+        write_json(
+            legacy_pack_workspace / "workflow" / "configs" / "workspace.json",
+            {
+                "workspace_root": "../..",
+                "project_manifest": "workflow/configs/project_manifest.json",
+                "build": {"input_dir": "polished_v3"},
+                "writing": {
+                    "chapter_queue_json": "docs/writing/chapter_queue.json",
+                    "orchestrator_skill_path": "workflow/skills/thesis-workflow-orchestrator/SKILL.md",
+                    "resume_skill_path": "workflow/skills/thesis-workflow-resume/SKILL.md",
+                },
+                "semantics": {
+                    "profile_json": "docs/writing/semantic_profile.json",
+                    "enable_builtin_domain_packs": True,
+                },
+            },
+        )
+        write_json(legacy_pack_workspace / "docs" / "writing" / "chapter_queue.json", {"chapters": []})
+        write_json(legacy_pack_workspace / "docs" / "workflow" / "review_state.json", {"active": False})
+        legacy_check = run_workspace_check(legacy_pack_workspace / "workflow" / "configs" / "workspace.json")
+        legacy_check_text = "\n".join(str(line) for line in legacy_check.get("lines") or [])
 
         for label, ok, actual, message in (
             (
@@ -2173,6 +2210,14 @@ def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
                 not any(term in embedded_forbidden for term in ("宿舍", "床位", "调宿")),
                 {"forbidden_text_markers": embedded_forbidden},
                 "default no-profile AI semantics should not inject dormitory-domain forbidden terms",
+            ),
+            (
+                "builtin_domain_pack_warning_visible",
+                "semantic_compatibility:" in legacy_check_text
+                and "enable_builtin_domain_packs=true" in legacy_check_text
+                and "legacy health-record/traceability compatibility packs" in legacy_check_text,
+                legacy_check_text,
+                "check-workspace did not surface builtin-domain-pack compatibility warning",
             ),
         ):
             _record_assertion(stage, label, ok, actual, message)

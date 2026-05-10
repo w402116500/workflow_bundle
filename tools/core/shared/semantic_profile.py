@@ -197,6 +197,20 @@ def semantic_builtin_domain_packs_enabled(config: dict[str, Any] | None = None, 
     return False
 
 
+def semantic_builtin_domain_pack_warning(config: dict[str, Any] | None = None, profile: dict[str, Any] | None = None) -> dict[str, str]:
+    if not semantic_builtin_domain_packs_enabled(config, profile):
+        return {}
+    return {
+        "kind": "builtin-domain-packs-enabled",
+        "severity": "warning",
+        "message": (
+            "semantics.enable_builtin_domain_packs=true enables legacy health-record/traceability compatibility packs. "
+            "Use this only for explicit historical workspaces or fixtures; new ordinary-system semantics should live in "
+            "docs/writing/semantic_profile.json."
+        ),
+    }
+
+
 def semantic_domain(profile: dict[str, Any] | None) -> dict[str, str]:
     domain = _as_dict((profile or {}).get("domain"))
     if not domain and isinstance((profile or {}).get("domain"), str):
