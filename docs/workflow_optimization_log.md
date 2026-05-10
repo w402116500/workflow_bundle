@@ -5216,3 +5216,19 @@
 - Remaining:
   - Move remaining old-domain compatibility surfaces such as screenshot registries, chapter-profile packs, and figure payload/domain payloads behind explicit profile/compatibility pack modules.
   - Add deeper artifact-grep regressions for generated packets and release summaries.
+
+## 2026-05-10 (Chapter 5 screenshot compatibility registry split)
+
+- Purpose: 将 Chapter 5 健康档案/溯源历史截图文件名合同从通用 figure staging 模块中拆出，避免 `page_screenshots.py` 继续直接承载旧项目族数据。
+- Changes:
+  - Added `tools/core/figures/screenshot_compatibility_packs.py`.
+  - Moved `CHAPTER5_SCREENSHOT_REGISTRY` into the explicit compatibility pack module.
+  - `tools/core/figures/page_screenshots.py` now keeps only target resolution, fallback naming, and staging/copy behavior, while explicitly importing compatibility registry data.
+  - Runtime behavior is unchanged for existing compatibility workspaces.
+- Validation:
+  - `python3 -m py_compile tools/core/figures/screenshot_compatibility_packs.py tools/core/figures/page_screenshots.py tools/core/extraction/screenshots.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 59 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Continue moving chapter-profile and figure payload legacy domain packs out of generic core modules.
+  - Add artifact-grep regressions over generated chapter packets and release summaries.

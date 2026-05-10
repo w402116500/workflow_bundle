@@ -82,9 +82,10 @@ Workflow/workspace semantic isolation implementation
 - [x] Gate Chapter 5 legacy health/traceability screenshot profile rules behind explicit builtin-domain-pack selection.
 - [x] Gate code-evidence health-record and traceability module specs behind explicit builtin-domain-pack or workspace semantic profile selection.
 - [x] Move traceability design-table and security-risk specs out of generic extraction specs into an explicit compatibility-domain pack module.
+- [x] Move Chapter 5 legacy screenshot filename registry out of generic figure staging into an explicit screenshot compatibility pack module.
 - [x] Ensure no implicit title-only detection can activate a legacy domain pack without workspace capability/profile confirmation.
 - [x] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
-- **Status:** implemented for runtime gating and the first extraction-pack physical split; deeper screenshot/chapter/figure compatibility-pack migration remains.
+- **Status:** implemented for runtime gating, extraction-pack split, and screenshot-registry split; deeper chapter/figure compatibility-pack migration remains.
 
 ### Phase 30: Workspace Generation And Migration
 - [x] During `extract`, emit a workspace-local semantic profile draft from extracted SQL/API/code/docs evidence when no effective profile exists.

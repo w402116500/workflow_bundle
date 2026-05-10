@@ -1254,3 +1254,12 @@
       - fixture_status: `0`
       - ordinary_system_coverage_status: `0`
       - ordinary_system_validated_fixture_count: `10`
+  - Committed as `ce85600 workflow: split extraction compatibility packs`.
+- Next screenshot-registry physical-migration slice completed:
+  - Added `tools/core/figures/screenshot_compatibility_packs.py`.
+  - Moved the Chapter 5 legacy health-record/traceability screenshot filename registry out of generic `tools/core/figures/page_screenshots.py`.
+  - `page_screenshots.py` now keeps staging/target resolution logic and imports compatibility registry data explicitly.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/figures/screenshot_compatibility_packs.py tools/core/figures/page_screenshots.py tools/core/extraction/screenshots.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
+    - `python3 tools/cli.py selftest --summary`
