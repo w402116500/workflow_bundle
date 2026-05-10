@@ -1309,3 +1309,12 @@
     - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
     - `python3 tools/cli.py selftest --summary`
+  - Committed as `8c89b5a workflow: split chapter compatibility hints`.
+- Role-alias activation gate completed:
+  - `tools/core/extraction/specs.py` now exposes `role_patterns(...)`, `role_alias_groups(...)`, and `page_role_candidates(...)` helpers with `include_legacy=False` by default.
+  - `extract` / `section_inputs` now enable legacy health-record/traceability role patterns, page-role candidates, and alias groups only when the workspace has an explicit legacy semantic profile domain or `enable_builtin_domain_packs=true`.
+  - Added selftest assertions proving default ordinary-system extraction does not activate legacy `patient/doctor/producer` page roles, while explicit legacy mode still preserves compatibility roles.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extraction/summaries.py tools/core/extraction/section_inputs.py tools/core/extract.py tools/core/selftest.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 61 assertions
+    - `python3 tools/cli.py selftest --summary`

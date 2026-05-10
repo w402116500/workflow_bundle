@@ -25,6 +25,8 @@ def build_section_inputs(
     extract_fabric_chaincode_fn,
     extract_chaincode_doc_functions_fn,
     extract_roles_fn,
+    role_patterns_fn,
+    page_role_candidates_fn,
     extract_business_flows_fn,
     extract_module_outline_fn,
     extract_markdown_section_lines_fn,
@@ -33,6 +35,7 @@ def build_section_inputs(
     chain_labels: dict[str, str],
     detect_domain_key_fn,
     normalize_role_labels_fn,
+    role_alias_groups_fn,
     extract_role_outline_fn,
     clean_doc_line_fn,
     semantic_profile: dict[str, Any] | None = None,
@@ -79,7 +82,6 @@ def build_section_inputs(
     else:
         blockchain_items = []
         blockchain_evidence = []
-    roles, role_evidence = extract_roles_fn(doc_texts, page_names, project_root)
     flows, flow_evidence = extract_business_flows_fn(doc_texts, blockchain_items, api_items, project_root)
     if function_doc:
         flows = prepend_unique_fn(
@@ -164,6 +166,18 @@ def build_section_inputs(
     architecture_evidence = frontend_evidence[:3] + backend_evidence[:3] + db_evidence[:2] + blockchain_evidence[:4]
     configured_domain = semantic_domain_fn(semantic_profile) if semantic_domain_fn and semantic_profile_configured else {}
     domain_key = str(configured_domain.get("key") or "").strip()
+    explicit_legacy_domain = domain_key in {"health_record", "traceability"}
+    legacy_role_specs_enabled = bool(builtin_domain_packs_enabled or explicit_legacy_domain)
+    role_patterns = role_patterns_fn(include_legacy=legacy_role_specs_enabled)
+    role_alias_groups = role_alias_groups_fn(include_legacy=legacy_role_specs_enabled)
+    page_role_candidates = page_role_candidates_fn(include_legacy=legacy_role_specs_enabled)
+    roles, role_evidence = extract_roles_fn(
+        doc_texts,
+        page_names,
+        project_root,
+        role_patterns=role_patterns,
+        page_role_candidates=page_role_candidates,
+    )
     if not domain_key:
         domain_key = detect_domain_key_fn(
             manifest["title"],
@@ -173,7 +187,7 @@ def build_section_inputs(
             blockchain_enabled=blockchain_enabled,
             allow_legacy_domain_packs=builtin_domain_packs_enabled,
         )
-    normalized_roles = normalize_role_labels_fn(roles, role_evidence, domain_key)
+    normalized_roles = normalize_role_labels_fn(roles, role_evidence, domain_key, role_alias_groups=role_alias_groups)
     roles_summary = extract_role_outline_fn(function_doc[1]) if function_doc else []
     if normalized_roles:
         roles_summary = prepend_unique_fn(roles_summary, [f"角色体系：{'、'.join(normalized_roles)}"], limit=6)

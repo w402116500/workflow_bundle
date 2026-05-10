@@ -25,6 +25,17 @@ LEGACY_ROLE_PATTERNS = [
     "hospital",
 ]
 
+LEGACY_PAGE_ROLE_CANDIDATES = [
+    "doctor",
+    "patient",
+    "producer",
+    "processor",
+    "inspector",
+    "logistics",
+    "dealer",
+    "consumer",
+]
+
 LEGACY_ROLE_ALIAS_GROUPS = [
     ("患者", ["患者", "patient"]),
     ("医生", ["医生", "doctor"]),

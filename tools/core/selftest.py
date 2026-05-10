@@ -75,6 +75,9 @@ from core.validation.selftest_orchestrator import (
     run_fixture_stage as _run_fixture_stage_impl,
     run_selftest_suite as _run_selftest_suite_impl,
 )
+from core.extraction.specs import page_role_candidates, role_alias_groups, role_patterns
+from core.extraction.summaries import extract_roles as _extract_roles_impl, normalize_role_labels as _normalize_role_labels_impl
+from core.extraction.compatibility_domain_packs import ROLE_DOMAIN_ORDERS
 
 
 THIS_ROOT = Path(__file__).resolve().parents[2]
@@ -636,6 +639,54 @@ def _record_path_exists_assertion(stage: dict[str, Any], label: str, path: Path,
     return _record_path_exists_assertion_impl(stage, label, path, failure_message, require_fn=_require)
 
 
+def _record_role_alias_activation_assertions(stage: dict[str, Any]) -> None:
+    legacy_page_names = ["DoctorDashboard.vue", "PatientRecordPage.vue", "ProducerTracePage.vue"]
+    default_roles, default_evidence = _extract_roles_impl(
+        [],
+        legacy_page_names,
+        THIS_ROOT,
+        role_patterns=role_patterns(include_legacy=False),
+        page_role_candidates=page_role_candidates(include_legacy=False),
+        add_evidence=lambda *args, **kwargs: None,
+    )
+    default_labels = _normalize_role_labels_impl(
+        default_roles,
+        default_evidence,
+        "general_system",
+        role_alias_groups=role_alias_groups(include_legacy=False),
+        role_domain_orders=ROLE_DOMAIN_ORDERS,
+    )
+    legacy_roles, legacy_evidence = _extract_roles_impl(
+        [],
+        legacy_page_names,
+        THIS_ROOT,
+        role_patterns=role_patterns(include_legacy=True),
+        page_role_candidates=page_role_candidates(include_legacy=True),
+        add_evidence=lambda *args, **kwargs: None,
+    )
+    legacy_labels = _normalize_role_labels_impl(
+        legacy_roles,
+        legacy_evidence,
+        "health_record",
+        role_alias_groups=role_alias_groups(include_legacy=True),
+        role_domain_orders=ROLE_DOMAIN_ORDERS,
+    )
+    _record_assertion(
+        stage,
+        "role_alias_default_no_legacy_page_roles",
+        not ({"患者", "医生", "生产方"} & set(default_labels)),
+        {"roles": default_roles, "labels": default_labels},
+        "default ordinary-system role extraction still activates legacy health/traceability page roles",
+    )
+    _record_assertion(
+        stage,
+        "role_alias_legacy_gate_keeps_compatibility_roles",
+        {"患者", "医生"}.issubset(set(legacy_labels)),
+        {"roles": legacy_roles, "labels": legacy_labels},
+        "explicit legacy role extraction no longer keeps health-record compatibility roles",
+    )
+
+
 def _has_5_1_three_layer_contract(prompt: str) -> bool:
     text = str(prompt or "")
     return (
@@ -1051,6 +1102,7 @@ def _run_generic_general_system_fixture_stage(
         literature_plan = (workspace_root / "docs" / "tasks" / "literature_plan.md").read_text(encoding="utf-8")
         active_semantic_profile = read_json(workspace_root / "docs" / "writing" / "semantic_profile.json")
         review_state_after_extract = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_role_alias_activation_assertions(stage)
 
         _record_assertion(
             stage,

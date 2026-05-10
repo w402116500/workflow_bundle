@@ -76,11 +76,11 @@ Workflow/workspace semantic isolation implementation
 - [ ] Move chapter-profile compatibility hint activation to workspace/profile-driven config instead of behavior-preserving static imports.
 - [x] Move legacy health-record/traceability role responsibility matrices into explicit compatibility-domain packs.
 - [x] Split legacy health-record/traceability role patterns and alias groups out of generic extraction specs into compatibility-domain packs.
-- [ ] Move remaining role alias/order activation to workspace/profile-driven config instead of always-combined generic tables.
+- [x] Gate legacy role patterns, page-role candidates, and alias groups behind workspace/profile-driven compatibility activation instead of always-combined generic tables.
 - [x] Move custom workspace chapter module selection into semantic profile input with general-system asset-contract fallback.
 - [x] Gate health/traceability literature query themes behind explicit builtin-domain-pack selection and profile evidence.
 - [ ] Add deeper tests proving formal chapter packets and role matrices do not inherit health, traceability, library, dormitory, exam, or repair semantics unless configured or evidenced.
-- **Status:** implemented for domain/profile/module selection plus chapter compatibility-pack, role-responsibility, role-alias, and chapter-hint physical splits; deeper profile-driven activation remains.
+- **Status:** implemented for domain/profile/module selection plus chapter compatibility-pack, role-responsibility, role-alias physical splits, role-alias activation gating, and chapter-hint physical split; deeper chapter-hint activation remains.
 
 ### Phase 29: Evidence, Screenshot, And Domain-Pack Isolation
 - [x] Gate Chapter 5 legacy health/traceability screenshot profile rules behind explicit builtin-domain-pack selection.
@@ -91,9 +91,10 @@ Workflow/workspace semantic isolation implementation
 - [x] Move health-record/traceability chapter module, asset, core-flow, and Chapter 5 screenshot requirement packs out of generic chapter-profile logic.
 - [x] Move health-record/traceability role responsibility matrices out of generic extraction assets/summaries into an explicit compatibility-domain pack module.
 - [x] Move health-record/traceability role patterns and alias groups out of generic extraction specs into explicit compatibility-domain pack data.
+- [x] Gate health-record/traceability role patterns, page-role candidates, and alias groups behind explicit semantic profile or builtin compatibility activation.
 - [x] Ensure no implicit title-only detection can activate a legacy domain pack without workspace capability/profile confirmation.
 - [x] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
-- **Status:** implemented for runtime gating plus extraction, screenshot, figure-payload, chapter-profile, role-responsibility, and role-alias compatibility splits; deeper profile-driven activation remains.
+- **Status:** implemented for runtime gating plus extraction, screenshot, figure-payload, chapter-profile, role-responsibility, role-alias splits, and role-alias activation gating; deeper chapter-hint activation remains.
 
 ### Phase 30: Workspace Generation And Migration
 - [x] During `extract`, emit a workspace-local semantic profile draft from extracted SQL/API/code/docs evidence when no effective profile exists.

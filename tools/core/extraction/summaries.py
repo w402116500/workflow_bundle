@@ -26,6 +26,7 @@ def extract_roles(
     project_root: Path,
     *,
     role_patterns: list[str],
+    page_role_candidates: list[str],
     add_evidence,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     roles: list[str] = []
@@ -36,24 +37,6 @@ def extract_roles(
             if pattern.lower() in lower and pattern not in roles:
                 roles.append(pattern)
                 add_evidence(evidence, f"role keyword detected: {pattern}", path, project_root, pattern)
-    page_role_candidates = [
-        "admin",
-        "doctor",
-        "patient",
-        "producer",
-        "processor",
-        "inspector",
-        "logistics",
-        "dealer",
-        "consumer",
-        "operator",
-        "reviewer",
-        "auditor",
-        "operations",
-        "support",
-        "citizen",
-        "applicant",
-    ]
     for page_name in page_names:
         lower = page_name.lower()
         for candidate in page_role_candidates:

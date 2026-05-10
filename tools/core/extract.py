@@ -12,11 +12,14 @@ from core.extraction import pack_emission as _pack_emission_mod
 from core.extraction import semantic_profile_builder as _semantic_profile_builder_mod
 from core.extraction import section_inputs as _section_inputs_mod
 from core.extraction.specs import (
+    GENERAL_ROLE_ALIAS_GROUPS,
+    GENERAL_ROLE_PATTERNS,
     IMAGE_EXTENSIONS,
     PRIORITY_DOC_FILENAME_RULES,
-    ROLE_ALIAS_GROUPS,
-    ROLE_PATTERNS,
     SUPPORTING_DOC_KEYWORDS,
+    page_role_candidates,
+    role_alias_groups,
+    role_patterns,
 )
 from core.extraction.compatibility_domain_packs import ROLE_DOMAIN_ORDERS
 from core.extraction import sources as _extract_sources_mod
@@ -68,18 +71,19 @@ _extract_backend_apis = _extract_sources_mod.extract_backend_apis
 _extract_sql_tables = _extract_sources_mod.extract_sql_tables
 _extract_solidity_contracts = _extract_sources_mod.extract_solidity_contracts
 _extract_fabric_chaincode = _extract_sources_mod.extract_fabric_chaincode
-_extract_roles = lambda doc_texts, page_names, project_root: _extract_summaries_mod.extract_roles(
+_extract_roles = lambda doc_texts, page_names, project_root, role_patterns=None, page_role_candidates=None: _extract_summaries_mod.extract_roles(
     doc_texts,
     page_names,
     project_root,
-    role_patterns=ROLE_PATTERNS,
+    role_patterns=role_patterns or GENERAL_ROLE_PATTERNS,
+    page_role_candidates=page_role_candidates or [],
     add_evidence=_add_evidence,
 )
-_normalize_role_labels = lambda roles, role_evidence, domain_key: _extract_summaries_mod.normalize_role_labels(
+_normalize_role_labels = lambda roles, role_evidence, domain_key, role_alias_groups=None: _extract_summaries_mod.normalize_role_labels(
     roles,
     role_evidence,
     domain_key,
-    role_alias_groups=ROLE_ALIAS_GROUPS,
+    role_alias_groups=role_alias_groups or GENERAL_ROLE_ALIAS_GROUPS,
     role_domain_orders=ROLE_DOMAIN_ORDERS,
 )
 _extract_business_flows = lambda doc_texts, blockchain_items, api_items, project_root: _extract_summaries_mod.extract_business_flows(
@@ -156,6 +160,8 @@ def run_extract(config_path: Path) -> dict[str, Any]:
             extract_fabric_chaincode_fn=_extract_fabric_chaincode,
             extract_chaincode_doc_functions_fn=_extract_chaincode_doc_functions,
             extract_roles_fn=_extract_roles,
+            role_patterns_fn=role_patterns,
+            page_role_candidates_fn=page_role_candidates,
             extract_business_flows_fn=_extract_business_flows,
             extract_module_outline_fn=_extract_module_outline,
             extract_markdown_section_lines_fn=_extract_markdown_section_lines,
@@ -164,6 +170,7 @@ def run_extract(config_path: Path) -> dict[str, Any]:
             chain_labels=CHAIN_LABELS,
             detect_domain_key_fn=_detect_domain_key,
             normalize_role_labels_fn=_normalize_role_labels,
+            role_alias_groups_fn=role_alias_groups,
             extract_role_outline_fn=_extract_role_outline,
             clean_doc_line_fn=_clean_doc_line,
             semantic_profile=semantic_profile,

@@ -5310,3 +5310,19 @@
 - Remaining:
   - Wire compatibility hint activation to workspace semantic profile / explicit compatibility gates.
   - Add artifact-grep regressions over generated chapter packets and release summaries.
+
+## 2026-05-10 (role-alias compatibility activation gate)
+
+- Purpose: 将旧健康档案/溯源角色词表从“物理拆出但仍默认组合”推进到显式激活，避免普通系统默认抽取因为 `patient/doctor/producer/logistics` 页面名或文本词命中旧项目族角色。
+- Changes:
+  - `tools/core/extraction/specs.py` now exposes `role_patterns(...)`, `role_alias_groups(...)`, and `page_role_candidates(...)` with `include_legacy=False` by default.
+  - `tools/core/extraction/section_inputs.py` enables legacy role patterns, page-role candidates, and alias groups only when the workspace semantic profile explicitly uses `health_record` / `traceability` or builtin domain packs are enabled.
+  - `tools/core/extraction/summaries.py` no longer owns fixed page-role candidates; callers pass the gated list.
+  - `tools/core/selftest.py` now asserts that default ordinary-system extraction does not activate legacy page roles, while explicit legacy mode still recognizes health-record roles.
+- Validation:
+  - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extraction/summaries.py tools/core/extraction/section_inputs.py tools/core/extract.py tools/core/selftest.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 61 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Wire chapter-profile compatibility hint activation to workspace semantic profile / explicit compatibility gates.
+  - Add artifact-grep regressions over generated chapter packets and release summaries.

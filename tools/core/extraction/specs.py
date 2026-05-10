@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from core.extraction.compatibility_domain_packs import LEGACY_ROLE_ALIAS_GROUPS, LEGACY_ROLE_PATTERNS
+from core.extraction.compatibility_domain_packs import (
+    LEGACY_PAGE_ROLE_CANDIDATES,
+    LEGACY_ROLE_ALIAS_GROUPS,
+    LEGACY_ROLE_PATTERNS,
+)
 
 GENERAL_ROLE_PATTERNS = [
     "管理员",
@@ -35,6 +39,17 @@ GENERAL_ROLE_PATTERNS = [
 
 ROLE_PATTERNS = GENERAL_ROLE_PATTERNS + LEGACY_ROLE_PATTERNS
 
+GENERAL_PAGE_ROLE_CANDIDATES = [
+    "admin",
+    "operator",
+    "reviewer",
+    "auditor",
+    "operations",
+    "support",
+    "citizen",
+    "applicant",
+]
+
 GENERAL_ROLE_ALIAS_GROUPS = [
     ("管理员", ["管理员", "admin"]),
     ("用户", ["用户", "user"]),
@@ -52,6 +67,18 @@ GENERAL_ROLE_ALIAS_GROUPS = [
 ]
 
 ROLE_ALIAS_GROUPS = GENERAL_ROLE_ALIAS_GROUPS + LEGACY_ROLE_ALIAS_GROUPS
+
+
+def role_patterns(*, include_legacy: bool = False) -> list[str]:
+    return GENERAL_ROLE_PATTERNS + (LEGACY_ROLE_PATTERNS if include_legacy else [])
+
+
+def role_alias_groups(*, include_legacy: bool = False) -> list[tuple[str, list[str]]]:
+    return GENERAL_ROLE_ALIAS_GROUPS + (LEGACY_ROLE_ALIAS_GROUPS if include_legacy else [])
+
+
+def page_role_candidates(*, include_legacy: bool = False) -> list[str]:
+    return GENERAL_PAGE_ROLE_CANDIDATES + (LEGACY_PAGE_ROLE_CANDIDATES if include_legacy else [])
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".svg"}
 
