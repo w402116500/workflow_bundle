@@ -62,11 +62,12 @@ Workflow/workspace semantic isolation implementation
 
 ### Phase 27: Figure Semantic Isolation
 - [x] Replace global AI figure domain/resource/function label tables with a semantic resolver fed by workspace profile and extracted evidence.
-- [ ] Move remaining library, commerce, dormitory, repair, reservation, exam/question, and approval-like figure compatibility semantics into fixture/example semantic profiles instead of core defaults.
+- [x] Move remaining library, commerce, dormitory, repair, reservation, exam/question, and approval-like figure compatibility semantics out of core figure flow files into explicit compatibility packs.
+- [ ] Migrate the ordinary-system figure compatibility packs into fixture/example semantic profiles instead of relying on builtin compatibility data.
 - [x] Replace global E-R exact labels, token labels, frontend API aliases, preferred resources, fallback columns, and relationship labels with workspace-aware semantic lookup.
-- [ ] Keep only neutral technical fallback labels in core, such as user, role, status, name, record, category, log, file, and generic business object terms.
+- [x] Keep default figure/E-R runtime fallback neutral by requiring semantic profile data or explicit builtin compatibility gates for project-family labels.
 - [x] Add tests for profile-owned AI/E-R/code-evidence semantics, missing-profile neutral behavior, and wrong-domain leakage prevention.
-- **Status:** substantially implemented; remaining work is physical migration of compatibility tables.
+- **Status:** implemented for workspace-profile lookup, default neutral gating, and physical split of figure/E-R compatibility tables; remaining work is fixture/example semantic-profile migration.
 
 ### Phase 28: Formal Writing Semantic Isolation
 - [x] Move `derive_domain_profile` behavior from hardcoded domain detection to explicit workspace profile plus neutral fallback.

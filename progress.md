@@ -1327,3 +1327,15 @@
     - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py tools/core/selftest.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 65 assertions
     - `python3 tools/cli.py selftest --summary`
+- Figure semantic compatibility pack split completed:
+  - Added `tools/core/figures/semantic_compatibility_packs.py`.
+  - Moved AI domain forbidden/detection tokens, AI API resource labels/aliases/priorities/function labels, E-R exact/token labels, E-R relationship labels, and frontend API E-R fallback resource maps out of `figures/specs.py` and `figures/ai_image_generation.py`.
+  - Default runtime behavior remains neutral because these compatibility tables are still read only through `enable_builtin_domain_packs` paths or explicit semantic profile data.
+  - Added selftest assertions proving default E-R translation/relationship naming does not activate builtin exam semantics, while explicit builtin compatibility mode keeps the old labels.
+  - Full selftest initially exposed that the bundled Fabric trace fixture still relied on implicit traceability role-matrix semantics. The fixture path now writes an explicit reviewed `traceability` semantic profile before refreshing extract/scaffold/prepare-writing, without enabling global builtin packs for AI prompt generation.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/figures/semantic_compatibility_packs.py tools/core/figures/specs.py tools/core/figures/ai_image_generation.py tools/core/selftest.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 71 assertions
+    - targeted `_run_fixture_stage(...)` probe with 117 assertions
+    - `python3 tools/cli.py selftest --summary`
+    - `python3 tools/cli.py selftest`

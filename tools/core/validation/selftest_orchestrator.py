@@ -37,6 +37,38 @@ def _write_offline_ai_fixture_image(path: Path, figure_no: str, size: tuple[int,
     image.save(path, format="PNG", compress_level=0)
 
 
+def _legacy_traceability_semantic_profile(title: str) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "domain": {
+            "key": "traceability",
+            "label": "溯源管理系统",
+            "base_profile": "traceability",
+            "source": "selftest-legacy-fixture",
+        },
+        "roles": ["管理员", "生产方", "加工厂", "质检机构", "物流商", "经销商", "消费者", "监管方"],
+        "modules": [],
+        "entities": {},
+        "fields": {},
+        "relationships": [],
+        "preferred_resources": [],
+        "figures": {
+            "forbidden_terms": [],
+            "semantic_labels": {},
+        },
+        "writing": {
+            "core_flows": ["批次创建", "溯源查询", "监管审核"],
+        },
+        "metadata": {
+            "title": title,
+            "owner": "workspace",
+            "source": "selftest",
+            "review_status": "reviewed",
+            "review_required": False,
+        },
+    }
+
+
 def run_fixture_stage(
     out_root: Path,
     *,
@@ -123,6 +155,25 @@ def run_fixture_stage(
 
             config_path = Path(stage["config_path"])
             require_fn(config_path.exists(), f"fixture workspace config missing: {config_path}")
+            config_payload = read_json(config_path)
+            semantics = dict(config_payload.get("semantics") or {})
+            semantics["enable_builtin_domain_packs"] = False
+            semantics.setdefault("profile_json", "docs/writing/semantic_profile.json")
+            semantics.setdefault("profile_md", "docs/writing/semantic_profile.md")
+            config_payload["semantics"] = semantics
+            write_json(config_path, config_payload)
+            semantic_profile_path = fixture_workspace / str(semantics["profile_json"])
+            semantic_profile_path.parent.mkdir(parents=True, exist_ok=True)
+            write_json(semantic_profile_path, _legacy_traceability_semantic_profile("Workflow Bundle Selftest Fixture"))
+            for index, refresh_cmd in enumerate(("extract", "scaffold", "prepare-writing"), start=2):
+                refresh_result, _, _ = run_command_fn(
+                    [python_executable, str(cli_path), refresh_cmd, "--config", str(config_path)],
+                    f"01{chr(96 + index)}-refresh-legacy-fixture-{refresh_cmd}",
+                    logs_dir,
+                )
+                stage["commands"].append(refresh_result)
+                require_fn(refresh_result["returncode"] == 0, f"{refresh_cmd} failed for legacy traceability fixture refresh")
+
             material_pack_path = fixture_workspace / "docs" / "materials" / "material_pack.json"
             require_fn(material_pack_path.exists(), f"fixture material pack missing: {material_pack_path}")
             material_pack_md_path = fixture_workspace / "docs" / "materials" / "material_pack.md"

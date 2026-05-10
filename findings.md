@@ -1351,5 +1351,9 @@ If work continues, prioritize in this order:
   - The chapter-hint split moved legacy domain tokens, role alias pairs, and Chapter 5 screenshot ranking hints out of generic chapter profile logic.
   - The role-alias activation gate now keeps legacy role patterns, page-role candidates, and alias groups off the ordinary default path unless an explicit legacy semantic profile domain or builtin-domain-pack gate is present.
   - The chapter-profile hint activation gate now keeps legacy role alias pairs, Chapter 5 screenshot compatibility requirements, and trace screenshot ranking hints off the ordinary default path unless an explicit legacy semantic profile domain or builtin-domain-pack gate is present.
+  - The figure semantic compatibility split moved ordinary-system project-family labels, aliases, priorities, E-R relationship names, and frontend API fallback columns out of the core figure flow files into an explicit compatibility pack.
+  - Default figure/E-R runtime now remains neutral unless workspace semantic profile data or an explicit builtin compatibility gate supplies project-family semantics.
+  - The bundled Fabric trace selftest fixture must now carry an explicit reviewed `traceability` semantic profile. This preserves historical fixture coverage without reopening ordinary-system implicit old-domain behavior or AI cross-domain forbidden terms.
   - Remaining compatibility risk is now concentrated in artifact-level regression coverage over generated packets/manifests and broader conflict downgrade behavior.
+  - A separate migration step is still needed to move ordinary-system fixture families from builtin compatibility data into fixture/example semantic profiles.
   - Conflict downgrade and review-state behavior for ambiguous semantic evidence still needs regression coverage.

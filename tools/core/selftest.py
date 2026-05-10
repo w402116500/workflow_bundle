@@ -22,9 +22,12 @@ from core.figures.orchestrator import figure_runtime_blocking_entries
 from core.figures.specs import (
     _backend_entity_class_details,
     _build_generic_er_dsl,
+    _er_relationship_label,
     _frontend_api_entity_details,
+    _normalize_frontend_api_resource,
     _parse_sql_table_details,
     _select_sql_er_table_details,
+    _translate_identifier_label,
 )
 from core.figures.reference_library import load_reference_library_records, summarize_reference_library
 from core.intake import detect_source_paths, detect_stack
@@ -737,6 +740,57 @@ def _record_chapter_hint_activation_assertions(stage: dict[str, Any]) -> None:
     )
 
 
+def _record_figure_semantic_compatibility_assertions(stage: dict[str, Any]) -> None:
+    default_label = _translate_identifier_label("exam_record", "实体", enable_builtin_domain_packs=False)
+    legacy_label = _translate_identifier_label("exam_record", "实体", enable_builtin_domain_packs=True)
+    default_relationship = _er_relationship_label("考试", "考试记录", enable_builtin_domain_packs=False)
+    legacy_relationship = _er_relationship_label("考试", "考试记录", enable_builtin_domain_packs=True)
+    default_alias = _normalize_frontend_api_resource("examRecord", enable_builtin_domain_packs=False)
+    legacy_alias = _normalize_frontend_api_resource("examRecord", enable_builtin_domain_packs=True)
+    _record_assertion(
+        stage,
+        "figure_semantic_default_no_builtin_er_label",
+        default_label == "实体",
+        default_label,
+        "default E-R translation still activates builtin ordinary-system semantic labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_legacy_gate_keeps_er_label",
+        legacy_label == "考试记录",
+        legacy_label,
+        "explicit builtin-domain-pack E-R translation no longer keeps compatibility labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_default_no_builtin_relationship",
+        default_relationship == "关联",
+        default_relationship,
+        "default E-R relationship naming still activates builtin ordinary-system relationship labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_legacy_gate_keeps_relationship",
+        legacy_relationship == "产生记录",
+        legacy_relationship,
+        "explicit builtin-domain-pack E-R relationship naming no longer keeps compatibility labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_default_no_builtin_alias",
+        default_alias == "exam_record",
+        default_alias,
+        "default frontend API resource normalization should only do neutral normalization without builtin aliases",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_legacy_gate_keeps_alias",
+        legacy_alias == "exam_record",
+        legacy_alias,
+        "explicit builtin-domain-pack frontend API resource normalization broke compatibility aliases",
+    )
+
+
 def _has_5_1_three_layer_contract(prompt: str) -> bool:
     text = str(prompt or "")
     return (
@@ -1154,6 +1208,7 @@ def _run_generic_general_system_fixture_stage(
         review_state_after_extract = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
         _record_role_alias_activation_assertions(stage)
         _record_chapter_hint_activation_assertions(stage)
+        _record_figure_semantic_compatibility_assertions(stage)
 
         _record_assertion(
             stage,

@@ -5342,3 +5342,23 @@
 - Remaining:
   - Add artifact-grep regressions over generated chapter packets, prompt manifests, material packs, and release summaries.
   - Add broader conflict downgrade regressions for ambiguous semantic evidence.
+
+## 2026-05-10 (figure semantic compatibility pack split)
+
+- Purpose: 将图件/E-R 生成中剩余的普通项目族兼容词表从核心流程文件中拆出，避免 `figures/specs.py` 和 `figures/ai_image_generation.py` 继续内联图书、宿舍、考试、审批、商品、报修、预约等项目族语义。
+- Changes:
+  - Added `tools/core/figures/semantic_compatibility_packs.py`.
+  - Moved AI domain forbidden/detection tokens, AI API resource labels, aliases, priorities, and function labels into the compatibility pack.
+  - Moved E-R exact labels, token labels, relationship labels, frontend API resource aliases, preferred resources, priorities, and fallback columns into the same explicit compatibility pack.
+  - `tools/core/figures/specs.py` and `tools/core/figures/ai_image_generation.py` now keep flow logic and neutral fallbacks, while compatibility data is imported explicitly and remains gated by workspace semantic profile data or `enable_builtin_domain_packs`.
+  - `tools/core/selftest.py` now asserts default E-R translation and relationship naming do not activate builtin exam semantics, while explicit builtin compatibility mode still preserves old labels.
+  - The bundled Fabric trace selftest fixture now writes an explicit reviewed `traceability` semantic profile and refreshes extract/scaffold/prepare-writing before checking legacy role-matrix assets. This keeps the old fixture valid without enabling global builtin packs for AI prompts.
+- Validation:
+  - `python3 -m py_compile tools/core/figures/semantic_compatibility_packs.py tools/core/figures/specs.py tools/core/figures/ai_image_generation.py tools/core/selftest.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 71 assertions.
+  - targeted `_run_fixture_stage(...)` probe passed with 117 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+  - `python3 tools/cli.py selftest` passed with `fixture_status=0`, `ordinary_system_coverage_status=0`, and 10 ordinary-system fixture families.
+- Remaining:
+  - Migrate ordinary-system fixture/example semantics from the builtin compatibility pack into fixture-local semantic profiles.
+  - Add artifact-grep regressions over generated prompt manifests, material packs, chapter packets, figure maps, and release summaries.
