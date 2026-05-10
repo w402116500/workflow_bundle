@@ -5248,3 +5248,19 @@
 - Remaining:
   - Continue isolating chapter-profile legacy module/asset contracts and role responsibility mappings.
   - Add artifact-grep regressions over generated chapter packets and release summaries.
+
+## 2026-05-10 (chapter-profile compatibility pack split)
+
+- Purpose: 将健康档案/溯源的章节模块、资产合同、默认核心流程和 Chapter 5 截图要求从通用 `chapter_profile.py` 中拆出，使正式写作画像主链只保留中性推导和显式兼容调用。
+- Changes:
+  - Added `tools/core/authoring/chapter_compatibility_packs.py`.
+  - Moved legacy health-record/traceability module specs, required asset contracts, default core flows, and Chapter 5 screenshot requirements into the compatibility module.
+  - `tools/core/authoring/chapter_profile.py` now imports those compatibility packs explicitly and keeps neutral/general-system logic in the generic profile module.
+  - Unknown-domain fallback Chapter 6 test tables no longer use traceability-oriented `batch/trace/regulator` names; they now use neutral service/query/security/core-flow contracts.
+- Validation:
+  - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 59 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Continue isolating role aliases, role-responsibility matrices, and compatibility ranking hints.
+  - Add artifact-grep regressions over generated chapter packets and release summaries.

@@ -1272,3 +1272,13 @@
     - `python3 -m py_compile tools/core/figures/domain_compatibility_payloads.py tools/core/figures/payloads.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
     - `python3 tools/cli.py selftest --summary`
+  - Committed as `668cba7 workflow: split figure compatibility payloads`.
+- Next chapter-profile physical-migration slice completed:
+  - Added `tools/core/authoring/chapter_compatibility_packs.py`.
+  - Moved health-record/traceability chapter module definitions, required asset contracts, default core flows, and Chapter 5 screenshot requirements out of generic `tools/core/authoring/chapter_profile.py`.
+  - `chapter_profile.py` now keeps neutral profile derivation and explicitly delegates historical health-record/traceability chapter contracts to the compatibility pack.
+  - Neutralized the unknown-domain fallback test-table names so it no longer emits old traceability-oriented `batch/trace/regulator` table contracts.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
+    - `python3 tools/cli.py selftest --summary`

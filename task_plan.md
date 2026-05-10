@@ -71,12 +71,13 @@ Workflow/workspace semantic isolation implementation
 ### Phase 28: Formal Writing Semantic Isolation
 - [x] Move `derive_domain_profile` behavior from hardcoded domain detection to explicit workspace profile plus neutral fallback.
 - [x] Move ordinary-system module definitions for new workspaces into generated workspace profile content.
-- [ ] Move health-record, traceability, and remaining legacy module definitions into explicit profile packs.
+- [x] Move health-record/traceability chapter module definitions, required asset contracts, default core flows, and Chapter 5 screenshot requirements into an explicit compatibility profile pack module.
+- [ ] Move remaining legacy chapter-profile ranking aliases and compatibility scoring hints into explicit profile/config data.
 - [ ] Move role alias/order/responsibility matrices into workspace/profile data instead of hardcoded core tables.
 - [x] Move custom workspace chapter module selection into semantic profile input with general-system asset-contract fallback.
 - [x] Gate health/traceability literature query themes behind explicit builtin-domain-pack selection and profile evidence.
 - [ ] Add deeper tests proving formal chapter packets and role matrices do not inherit health, traceability, library, dormitory, exam, or repair semantics unless configured or evidenced.
-- **Status:** implemented for domain/profile/module selection; deeper packet/role-matrix migration remains.
+- **Status:** implemented for domain/profile/module selection plus chapter compatibility-pack split; deeper packet/role-matrix migration remains.
 
 ### Phase 29: Evidence, Screenshot, And Domain-Pack Isolation
 - [x] Gate Chapter 5 legacy health/traceability screenshot profile rules behind explicit builtin-domain-pack selection.
@@ -84,9 +85,10 @@ Workflow/workspace semantic isolation implementation
 - [x] Move traceability design-table and security-risk specs out of generic extraction specs into an explicit compatibility-domain pack module.
 - [x] Move Chapter 5 legacy screenshot filename registry out of generic figure staging into an explicit screenshot compatibility pack module.
 - [x] Move health-record/traceability use-case, sequence, and architecture figure payloads out of generic figure payload builder into an explicit compatibility payload module.
+- [x] Move health-record/traceability chapter module, asset, core-flow, and Chapter 5 screenshot requirement packs out of generic chapter-profile logic.
 - [x] Ensure no implicit title-only detection can activate a legacy domain pack without workspace capability/profile confirmation.
 - [x] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
-- **Status:** implemented for runtime gating plus extraction, screenshot, and figure-payload compatibility splits; deeper chapter-profile migration remains.
+- **Status:** implemented for runtime gating plus extraction, screenshot, figure-payload, and chapter-profile compatibility splits; deeper role-matrix/profile-alias migration remains.
 
 ### Phase 30: Workspace Generation And Migration
 - [x] During `extract`, emit a workspace-local semantic profile draft from extracted SQL/API/code/docs evidence when no effective profile exists.
