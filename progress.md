@@ -1291,3 +1291,12 @@
     - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/assets.py tools/core/extraction/summaries.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
     - `python3 tools/cli.py selftest --summary`
+  - Committed as `385f49a workflow: split role responsibility packs`.
+- Next role-alias physical-migration slice completed:
+  - Moved legacy health-record/traceability role patterns and role alias groups out of `tools/core/extraction/specs.py`.
+  - `tools/core/extraction/compatibility_domain_packs.py` now owns `LEGACY_ROLE_PATTERNS` and `LEGACY_ROLE_ALIAS_GROUPS`.
+  - `specs.py` now exposes `GENERAL_ROLE_PATTERNS`, `GENERAL_ROLE_ALIAS_GROUPS`, and behavior-preserving combined `ROLE_PATTERNS` / `ROLE_ALIAS_GROUPS`.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extract.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
+    - `python3 tools/cli.py selftest --summary`

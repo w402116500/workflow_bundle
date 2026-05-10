@@ -5,6 +5,39 @@ from typing import Callable
 
 # Compatibility packs are not ordinary defaults. Callers must keep these behind
 # explicit semantic-profile or builtin-domain-pack gates.
+LEGACY_ROLE_PATTERNS = [
+    "患者",
+    "医生",
+    "生产方",
+    "加工厂",
+    "质检机构",
+    "物流商",
+    "经销商",
+    "消费者",
+    "监管",
+    "manufacturer",
+    "processor",
+    "inspector",
+    "dealer",
+    "consumer",
+    "logistics",
+    "regulator",
+    "hospital",
+]
+
+LEGACY_ROLE_ALIAS_GROUPS = [
+    ("患者", ["患者", "patient"]),
+    ("医生", ["医生", "doctor"]),
+    ("医院", ["医院", "hospital"]),
+    ("生产方", ["生产方", "producer", "manufacturer", "farmer"]),
+    ("加工厂", ["加工厂", "processor"]),
+    ("质检机构", ["质检机构", "inspector"]),
+    ("物流商", ["物流商", "logistics"]),
+    ("经销商", ["经销商", "dealer"]),
+    ("消费者", ["消费者", "consumer"]),
+    ("监管方", ["监管", "regulator"]),
+]
+
 ROLE_DOMAIN_ORDERS = {
     "health_record": ["患者", "医生", "管理员"],
     "general_system": [

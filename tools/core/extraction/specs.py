@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+from core.extraction.compatibility_domain_packs import LEGACY_ROLE_ALIAS_GROUPS, LEGACY_ROLE_PATTERNS
 
-ROLE_PATTERNS = [
-    "患者",
-    "医生",
+GENERAL_ROLE_PATTERNS = [
     "管理员",
     "用户",
     "教师",
@@ -17,21 +16,6 @@ ROLE_PATTERNS = [
     "申请人",
     "部门负责人",
     "会签人",
-    "生产方",
-    "加工厂",
-    "质检机构",
-    "物流商",
-    "经销商",
-    "消费者",
-    "监管",
-    "manufacturer",
-    "processor",
-    "inspector",
-    "dealer",
-    "consumer",
-    "logistics",
-    "regulator",
-    "hospital",
     "admin",
     "teacher",
     "student",
@@ -49,9 +33,9 @@ ROLE_PATTERNS = [
     "co-signer",
 ]
 
-ROLE_ALIAS_GROUPS = [
-    ("患者", ["患者", "patient"]),
-    ("医生", ["医生", "doctor"]),
+ROLE_PATTERNS = GENERAL_ROLE_PATTERNS + LEGACY_ROLE_PATTERNS
+
+GENERAL_ROLE_ALIAS_GROUPS = [
     ("管理员", ["管理员", "admin"]),
     ("用户", ["用户", "user"]),
     ("教师", ["教师", "teacher"]),
@@ -65,15 +49,9 @@ ROLE_ALIAS_GROUPS = [
     ("申请人", ["申请人", "申请端", "applicant"]),
     ("部门负责人", ["部门负责人", "部门主管", "department manager", "department head"]),
     ("会签人", ["会签人", "会签", "countersigner", "co-signer"]),
-    ("医院", ["医院", "hospital"]),
-    ("生产方", ["生产方", "producer", "manufacturer", "farmer"]),
-    ("加工厂", ["加工厂", "processor"]),
-    ("质检机构", ["质检机构", "inspector"]),
-    ("物流商", ["物流商", "logistics"]),
-    ("经销商", ["经销商", "dealer"]),
-    ("消费者", ["消费者", "consumer"]),
-    ("监管方", ["监管", "regulator"]),
 ]
+
+ROLE_ALIAS_GROUPS = GENERAL_ROLE_ALIAS_GROUPS + LEGACY_ROLE_ALIAS_GROUPS
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".svg"}
 

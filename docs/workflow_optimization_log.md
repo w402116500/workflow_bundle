@@ -5280,3 +5280,18 @@
 - Remaining:
   - Continue isolating role alias/order heuristics and compatibility scoring hints.
   - Add artifact-grep regressions over generated chapter packets and release summaries.
+
+## 2026-05-10 (role-alias compatibility pack split)
+
+- Purpose: 将健康档案/溯源角色识别词表从通用 `extraction/specs.py` 中拆出，先完成物理边界分离，为后续按 workspace semantic profile 激活旧域角色词表做准备。
+- Changes:
+  - Added `LEGACY_ROLE_PATTERNS` and `LEGACY_ROLE_ALIAS_GROUPS` to `tools/core/extraction/compatibility_domain_packs.py`.
+  - `tools/core/extraction/specs.py` now keeps `GENERAL_ROLE_PATTERNS` / `GENERAL_ROLE_ALIAS_GROUPS` and exposes behavior-preserving combined `ROLE_PATTERNS` / `ROLE_ALIAS_GROUPS`.
+  - Runtime behavior is intentionally unchanged in this slice; the remaining work is switching activation from always-combined tables to profile/config-driven tables.
+- Validation:
+  - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extract.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 59 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Wire role alias activation to workspace semantic profile / explicit compatibility gates.
+  - Continue isolating compatibility scoring hints and add artifact-grep regressions over generated packets.
