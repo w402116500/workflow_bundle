@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Callable
+
 
 # Compatibility packs are not ordinary defaults. Callers must keep these behind
 # explicit semantic-profile or builtin-domain-pack gates.
@@ -22,6 +24,46 @@ ROLE_DOMAIN_ORDERS = {
     ],
     "traceability": ["管理员", "生产方", "加工厂", "质检机构", "物流商", "经销商", "消费者", "监管方"],
 }
+
+ROLE_RESPONSIBILITY_ROWS = {
+    "health_record": {
+        "患者": ["患者", "核验本人健康档案、确认上链并处理医生访问授权。", "仅可查看本人档案，并决定授权通过、维持或撤销。"],
+        "医生": ["医生", "创建健康档案、发起访问申请，并在获权后查看诊疗信息。", "仅能维护本人录入档案，查看明文必须经过患者授权。"],
+        "管理员": ["管理员", "负责账户审核、平台配置、运行维护和审计支撑。", "不直接参与患者诊疗内容编辑，只承担平台级治理职责。"],
+    },
+    "traceability": {
+        "管理员": ["管理员", "维护平台用户、组织审核、预警处置与审计分析。", "可执行平台级治理与监管操作，但不替代业务主体填报生产流转数据。"],
+        "生产方": ["生产方", "登记生产批次、产地/原料和原始生产信息。", "仅维护本人负责批次的基础生产数据。"],
+        "加工厂": ["加工厂", "维护加工、包装、入库等生产流转记录。", "仅能更新授权加工环节的信息，不能改写其他主体的历史记录。"],
+        "质检机构": ["质检机构", "录入检测结果并输出批次质量结论。", "仅能维护检测相关数据，不参与生产与销售数据改写。"],
+        "物流商": ["物流商", "更新运输节点、交接状态和物流追踪信息。", "仅能维护物流环节状态，不能修改批次源头信息。"],
+        "经销商": ["经销商", "维护上架、销售和去向记录，支撑终端查询。", "仅能处理销售环节相关数据，不可修改前序生产记录。"],
+        "消费者": ["消费者", "查询产品溯源结果并核验关键信息。", "仅具备查询权限，不参与业务数据写入。"],
+        "监管方": ["监管方", "查看全流程记录、审计异常并执行监管决策。", "以监管与核查为主，不直接填报普通业务数据。"],
+    },
+}
+
+
+def compatibility_role_matrix_rows(
+    domain_key: str,
+    roles: list[str],
+    *,
+    generic_role_row_fn: Callable[[str], list[str]],
+    role_domain_orders: dict[str, list[str]] | None = None,
+) -> list[list[str]]:
+    orders = role_domain_orders or ROLE_DOMAIN_ORDERS
+    row_map = ROLE_RESPONSIBILITY_ROWS.get(domain_key, {})
+    ordered_roles = [role for role in orders.get(domain_key, []) if role in roles]
+    if not row_map:
+        ordered_roles = list(roles)
+
+    rows: list[list[str]] = []
+    for role in ordered_roles:
+        rows.append(list(row_map.get(role, generic_role_row_fn(role))))
+    for role in roles:
+        if role not in ordered_roles:
+            rows.append(generic_role_row_fn(role))
+    return rows[:12]
 
 TRACEABILITY_MODULE_MAPPING_SPECS = [
     {

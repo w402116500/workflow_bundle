@@ -1282,3 +1282,12 @@
     - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
     - `python3 tools/cli.py selftest --summary`
+  - Committed as `329515d workflow: split chapter compatibility packs`.
+- Next role-responsibility physical-migration slice completed:
+  - Moved legacy health-record/traceability role responsibility rows out of `tools/core/extraction/assets.py` and `tools/core/extraction/summaries.py`.
+  - `tools/core/extraction/compatibility_domain_packs.py` now owns `ROLE_RESPONSIBILITY_ROWS` and `compatibility_role_matrix_rows(...)`.
+  - Generic extraction asset/summary modules now call the compatibility helper and keep only neutral role-row fallback behavior.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/assets.py tools/core/extraction/summaries.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
+    - `python3 tools/cli.py selftest --summary`

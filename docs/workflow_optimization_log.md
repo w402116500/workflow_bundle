@@ -5264,3 +5264,19 @@
 - Remaining:
   - Continue isolating role aliases, role-responsibility matrices, and compatibility ranking hints.
   - Add artifact-grep regressions over generated chapter packets and release summaries.
+
+## 2026-05-10 (role-responsibility compatibility pack split)
+
+- Purpose: 将健康档案/溯源角色职责矩阵行从通用 extraction asset/summary 模块中拆出，避免旧领域角色职责继续作为普通系统抽取逻辑的一部分。
+- Changes:
+  - Extended `tools/core/extraction/compatibility_domain_packs.py` with `ROLE_RESPONSIBILITY_ROWS` and `compatibility_role_matrix_rows(...)`.
+  - `tools/core/extraction/assets.py` now delegates role matrix row construction to the compatibility helper and keeps only neutral fallback role descriptions.
+  - `tools/core/extraction/summaries.py` now uses the same compatibility helper while preserving the existing `role_domain_orders` parameter path.
+  - Runtime behavior is unchanged for explicitly configured compatibility domains.
+- Validation:
+  - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/assets.py tools/core/extraction/summaries.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 59 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Continue isolating role alias/order heuristics and compatibility scoring hints.
+  - Add artifact-grep regressions over generated chapter packets and release summaries.
