@@ -24,6 +24,7 @@
 - 修复旧领域包兼容开关不可见的问题：当 workspace 显式设置 `semantics.enable_builtin_domain_packs=true` 时，`extract`、`check-workspace` 和 release preflight 报告会输出兼容 warning，提示该开关仅用于历史健康档案/溯源工作区或 fixture。
 - 继续收口旧领域包物理边界：旧健康档案/溯源角色顺序、溯源模块映射表和安全风险表已从通用 `extraction/specs.py` 移到 `extraction/compatibility_domain_packs.py`，调用点显式导入兼容包，避免把历史兼容数据误当普通抽取规格。
 - 继续收口 Chapter 5 截图兼容边界：旧健康档案/溯源截图文件名 registry 已从通用 `figures/page_screenshots.py` 移到 `figures/screenshot_compatibility_packs.py`，通用 staging 模块只保留解析与拷贝逻辑。
+- 继续收口图件 payload 兼容边界：旧健康档案/溯源 use-case、PlantUML 时序图和系统架构图 payload 已从通用 `figures/payloads.py` 移到 `figures/domain_compatibility_payloads.py`，默认图 payload 构造只保留通用逻辑和显式兼容调用。
 - 修复 Gemini 图像生成与参考规范抽取报错可能把 `key=` 查询参数带入错误消息的问题；相关 endpoint 日志现在统一脱敏为 `key=<redacted>`。
 - 修复 `ai_figure_specs` 只写最小覆盖项时未继承默认 AI 主链图配置的问题；现在 `enabled/override_builtin` 这类局部配置会自动合并默认 caption、intent、diagram_type 与参考图，避免 `prepare-ai-figures --dry-run` 因缺少 caption 阻断。
 - 统一当前面向文档与运行时阻断文案中的 AI 图件叫法：drawio 家族正式称为 AI 主链图，`check-workspace` / `release-preflight` / `prepare-figures` 不再输出旧的 AI override 术语；历史 release note 与旧日志仍保留历史语境。

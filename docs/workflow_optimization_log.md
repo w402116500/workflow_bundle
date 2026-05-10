@@ -5232,3 +5232,19 @@
 - Remaining:
   - Continue moving chapter-profile and figure payload legacy domain packs out of generic core modules.
   - Add artifact-grep regressions over generated chapter packets and release summaries.
+
+## 2026-05-10 (figure payload compatibility pack split)
+
+- Purpose: 将健康档案/溯源的 use-case、sequence、architecture 图 payload 从通用 `payloads.py` 中拆出，让正式图 payload builder 只保留通用构造和显式兼容调用。
+- Changes:
+  - Added `tools/core/figures/domain_compatibility_payloads.py`.
+  - Moved old-domain `health_record` / `traceability` use-case payloads, PlantUML sequence payloads, and architecture payloads into the compatibility module.
+  - `tools/core/figures/payloads.py` now imports those payload builders explicitly and keeps only the domain gate plus generic fallback construction.
+  - Runtime behavior is unchanged for explicitly gated old-domain workspaces.
+- Validation:
+  - `python3 -m py_compile tools/core/figures/domain_compatibility_payloads.py tools/core/figures/payloads.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 59 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Continue isolating chapter-profile legacy module/asset contracts and role responsibility mappings.
+  - Add artifact-grep regressions over generated chapter packets and release summaries.

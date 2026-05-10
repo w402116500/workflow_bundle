@@ -1344,5 +1344,6 @@ If work continues, prioritize in this order:
   - Legacy builtin domain tables still exist as compatibility fallback surfaces and must continue moving into fixture/profile packs or explicit compatibility modules.
   - The extraction-pack split moved role ordering plus traceability design-table/security-risk specs out of generic extraction specs.
   - The screenshot-registry split moved Chapter 5 legacy health-record/traceability filename contracts out of generic figure staging.
-  - Chapter-profile packs, figure payload/domain payloads, and some role alias/responsibility logic still need deeper isolation.
+  - The figure-payload split moved health-record/traceability use-case, sequence, and architecture payloads out of generic figure payload construction.
+  - Chapter-profile packs and some role alias/responsibility logic still need deeper isolation.
   - Conflict downgrade and review-state behavior for ambiguous semantic evidence still needs regression coverage.

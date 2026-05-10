@@ -1263,3 +1263,12 @@
     - `python3 -m py_compile tools/core/figures/screenshot_compatibility_packs.py tools/core/figures/page_screenshots.py tools/core/extraction/screenshots.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
     - `python3 tools/cli.py selftest --summary`
+  - Committed as `e2bd9bb workflow: split screenshot compatibility packs`.
+- Next figure-payload physical-migration slice completed:
+  - Added `tools/core/figures/domain_compatibility_payloads.py`.
+  - Moved health-record/traceability use-case, PlantUML sequence, and architecture payload functions out of generic `tools/core/figures/payloads.py`.
+  - `payloads.py` now keeps generic payload construction plus explicit compatibility calls for gated old-domain workspaces.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/figures/domain_compatibility_payloads.py tools/core/figures/payloads.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
+    - `python3 tools/cli.py selftest --summary`
