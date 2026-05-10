@@ -137,6 +137,8 @@
 - `build_release.sh`、`verify_release.sh`、`check_workspace.sh`、`selftest.sh` 仍可继续使用，但它们现在都是 CLI 官方入口的兼容包装层。
 - `figure_map` 是输出登记表；如需显式启用本地 E-R 图，使用 `er_figure_specs` 而不是手工长期编辑 `figure_map`
 - `review-state clear` 现在是正式 release gate 操作之一；当 `release-build` / `release-verify` 因 `figure_review_required` 或 `chapter_review_required` 被阻断时，应先清掉对应 gate 再继续
+- `extract` 自动生成 `docs/writing/semantic_profile.json` 后会请求 `project_profile_pending_review`；人工确认后执行 `review-state clear` 会把该 profile 标记为 `reviewed`，再继续正式写作和图件链
+- `semantics.enable_builtin_domain_packs` 默认关闭；普通新项目不应依赖旧健康档案/溯源 pack 的标题推断，项目语义应写入 workspace-local `semantic_profile.json`
 - drawio 家族图号 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已退出本地确定性执行链，正式发布前必须先通过 `prepare-ai-figures` 准备 AI PNG，再由 `prepare-figures` 登记为 `renderer=ai-image`
 - 仓库内 `drawio_workflow_reference` 仅作为 AI prompt / reference image / reference guide 的约束输入，不再触发 `drawio-desktop` runtime bootstrap 或原生导出
 - `dbdia-er` 依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次干净运行需要本机可用 `java/javac` 与 `node/npm`

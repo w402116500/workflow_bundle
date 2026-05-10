@@ -81,7 +81,7 @@
 而不是：
 
 - `drawio`
-- AI override
+- AI 主链
 
 ## 生成链路说明
 

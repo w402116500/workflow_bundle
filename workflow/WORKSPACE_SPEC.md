@@ -39,6 +39,11 @@
     "workspace_lock_json": "docs/workflow/workspace.lock.json",
     "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json"
   },
+  "semantics": {
+    "profile_json": "docs/writing/semantic_profile.json",
+    "profile_md": "docs/writing/semantic_profile.md",
+    "enable_builtin_domain_packs": false
+  },
   "writing": {
     "project_profile_json": "docs/writing/project_profile.json",
     "project_profile_md": "docs/writing/project_profile.md",
@@ -132,9 +137,14 @@
 - 对示例配置或 `workspace_root` 仍落在 `workflow_bundle/` 仓库内的配置，正式 CLI 的变更型命令会直接阻断，避免把项目化修改写回公共 bundle。
 - 大章节框架固定，当前默认为摘要、绪论、技术介绍、需求分析、系统设计、系统实现、系统测试、结论与展望、致谢、参考文献。
 - 小节结构不再写死在工具代码中，而是由 `docs/writing/project_profile.json` 按项目画像动态生成。
+- `semantics.profile_json` 是工作区专属语义配置入口。领域词、角色、功能模块、实体名、字段名、E-R 关系名、文献主题、截图旧域规则、代码证据模块和 AI 生图允许/禁用标签都应写到 `docs/writing/semantic_profile.json`，不要通过修改 workflow 核心代码适配新项目族。
+- `intake` 会先生成空白语义草稿，`extract` 会在草稿未人工填写时根据 SQL、API、页面、角色和流程证据补成项目专属 profile；若用户已经填写过有效语义配置，`extract` 不会覆盖。
+- `extract` 自动生成的 semantic profile 会带 `metadata.review_status=pending_review`，并自动请求 `project_profile_pending_review`。人工确认后执行 `review-state clear`，该 profile 会标记为 `reviewed`，后续才应作为正式写作、生图和代码证据语义输入。
+- `semantics.enable_builtin_domain_packs` 默认必须保持 `false`。打开后才允许旧健康档案/溯源兼容域包参与 AI/E-R/写作/截图/代码证据兜底；普通新项目不应通过这个开关获得领域语义。
+- `docs/writing/project_profile.json` 是写作画像输出，不是领域词表输入；它会读取 semantic profile 生成章节结构与资产合同。
 - `docs/materials/material_pack.json` 不只承载 `summary/evidence`，还承载结构化 `assets`，用于图表、结构化索引和测试证据抽取。
 - `docs/materials/code_evidence_pack.json` / `code_evidence_pack.md` 是第 5 章的代码证据索引，配套真实代码片段与白底黑字代码截图目录。
-- `image_generation` 用于声明 AI 生图提供方和默认模型参数；当前工作流默认走 `zetatechs-gemini` provider，通过 Gemini Generate Content 生图；仍兼容 `zetatechs` / `zetatechs-openai-image` 的 OpenAI Image 路径。API key 建议只通过环境变量传入，不写进 workspace config。当前 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已改为 AI 主链前置图号。
+- `image_generation` 用于声明 AI 生图提供方和默认模型参数；当前工作流默认走 `zetatechs-gemini` provider，通过 Gemini Generate Content 生图；仍兼容 `zetatechs` / `zetatechs-openai-image` 的 OpenAI Image 路径。API key 建议只通过环境变量传入，不写进 workspace config。当前 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已改为 AI 主链前置图号。AI 默认 prompt 的项目实体、功能标签和禁词优先来自 semantic profile。
 - `reference_extraction` 用于声明“参考图规范抽取”阶段的 provider、模型与产物输出目录。该阶段负责先把教程 Markdown / 样图抽成 guide JSON/Markdown，再供 `prepare-ai-figures` 消费。当前 v1 仅支持 `zetatechs-gemini`。
 - `reference_guide_specs` 用于按 guide 名声明哪些教程材料要先抽取成通用图法规范。
   常用字段包括：

@@ -9,6 +9,7 @@ from core.extraction import asset_pipeline as _asset_pipeline_mod
 from core.extraction import discovery as _extract_discovery_mod
 from core.extraction import pack_tail as _pack_tail_mod
 from core.extraction import pack_emission as _pack_emission_mod
+from core.extraction import semantic_profile_builder as _semantic_profile_builder_mod
 from core.extraction import section_inputs as _section_inputs_mod
 from core.extraction.specs import (
     IMAGE_EXTENSIONS,
@@ -29,6 +30,13 @@ from core.shared.project_common import (
     material_output_paths,
     write_json,
     write_text,
+)
+from core.shared.semantic_profile import (
+    load_semantic_profile,
+    semantic_builtin_domain_packs_enabled,
+    semantic_domain,
+    semantic_profile_is_configured,
+    semantic_profile_review_status,
 )
 
 _abs_project_path = _extract_discovery_mod.abs_project_path
@@ -122,41 +130,61 @@ def run_extract(config_path: Path) -> dict[str, Any]:
     project_root = Path(manifest["project_root"]).resolve()
     chain_platform = manifest["chain_platform"]
     output_paths = material_output_paths(config, workspace_root)
-    code_pack = build_code_evidence_pack(ctx, output_paths)
 
     source_paths = manifest.get("source_paths", {})
     document_paths = manifest.get("document_paths", {})
-    section_inputs = _section_inputs_mod.build_section_inputs(
-        project_root,
+
+    def build_section_inputs_for(code_pack: dict[str, Any], semantic_profile: dict[str, Any]) -> dict[str, Any]:
+        return _section_inputs_mod.build_section_inputs(
+            project_root,
+            manifest,
+            source_paths,
+            document_paths,
+            chain_platform,
+            code_pack,
+            abs_project_path_fn=_abs_project_path,
+            load_doc_texts_fn=_load_doc_texts,
+            find_doc_text_fn=_find_doc_text,
+            extract_frontend_pages_fn=_extract_frontend_pages,
+            extract_backend_apis_fn=_extract_backend_apis,
+            prepend_unique_fn=_prepend_unique,
+            extract_interface_doc_routes_fn=_extract_interface_doc_routes,
+            extract_interface_outline_fn=_extract_interface_outline,
+            extract_sql_tables_fn=_extract_sql_tables,
+            extract_solidity_contracts_fn=_extract_solidity_contracts,
+            extract_fabric_chaincode_fn=_extract_fabric_chaincode,
+            extract_chaincode_doc_functions_fn=_extract_chaincode_doc_functions,
+            extract_roles_fn=_extract_roles,
+            extract_business_flows_fn=_extract_business_flows,
+            extract_module_outline_fn=_extract_module_outline,
+            extract_markdown_section_lines_fn=_extract_markdown_section_lines,
+            extract_deployment_fn=_extract_deployment,
+            extract_demo_evidence_fn=_extract_demo_evidence,
+            chain_labels=CHAIN_LABELS,
+            detect_domain_key_fn=_detect_domain_key,
+            normalize_role_labels_fn=_normalize_role_labels,
+            extract_role_outline_fn=_extract_role_outline,
+            clean_doc_line_fn=_clean_doc_line,
+            semantic_profile=semantic_profile,
+            semantic_profile_configured=semantic_profile_is_configured(semantic_profile),
+            builtin_domain_packs_enabled=semantic_builtin_domain_packs_enabled(config, semantic_profile),
+            semantic_domain_fn=semantic_domain,
+        )
+
+    semantic_profile = load_semantic_profile(config, workspace_root)
+    section_inputs = build_section_inputs_for({"entries": []}, semantic_profile)
+    semantic_profile_update = _semantic_profile_builder_mod.update_semantic_profile_if_needed(
+        config,
+        workspace_root,
         manifest,
-        source_paths,
-        document_paths,
-        chain_platform,
-        code_pack,
-        abs_project_path_fn=_abs_project_path,
-        load_doc_texts_fn=_load_doc_texts,
-        find_doc_text_fn=_find_doc_text,
-        extract_frontend_pages_fn=_extract_frontend_pages,
-        extract_backend_apis_fn=_extract_backend_apis,
-        prepend_unique_fn=_prepend_unique,
-        extract_interface_doc_routes_fn=_extract_interface_doc_routes,
-        extract_interface_outline_fn=_extract_interface_outline,
-        extract_sql_tables_fn=_extract_sql_tables,
-        extract_solidity_contracts_fn=_extract_solidity_contracts,
-        extract_fabric_chaincode_fn=_extract_fabric_chaincode,
-        extract_chaincode_doc_functions_fn=_extract_chaincode_doc_functions,
-        extract_roles_fn=_extract_roles,
-        extract_business_flows_fn=_extract_business_flows,
-        extract_module_outline_fn=_extract_module_outline,
-        extract_markdown_section_lines_fn=_extract_markdown_section_lines,
-        extract_deployment_fn=_extract_deployment,
-        extract_demo_evidence_fn=_extract_demo_evidence,
-        chain_labels=CHAIN_LABELS,
-        detect_domain_key_fn=_detect_domain_key,
-        normalize_role_labels_fn=_normalize_role_labels,
-        extract_role_outline_fn=_extract_role_outline,
-        clean_doc_line_fn=_clean_doc_line,
+        section_inputs,
+        write_json=write_json,
+        write_text=write_text,
     )
+    semantic_profile = load_semantic_profile(config, workspace_root)
+    semantic_review = semantic_profile_review_status(semantic_profile)
+    code_pack = build_code_evidence_pack(ctx, output_paths)
+    section_inputs = build_section_inputs_for(code_pack, semantic_profile)
 
     asset_pipeline = _asset_pipeline_mod.build_asset_pipeline(
         project_root,
@@ -164,12 +192,13 @@ def run_extract(config_path: Path) -> dict[str, Any]:
         manifest,
         code_pack,
         section_inputs,
-        build_visual_assets_fn=lambda project_root: _build_visual_assets(
+        build_visual_assets_fn=lambda project_root, section_inputs: _build_visual_assets(
             project_root,
             empty_assets=_empty_assets,
             make_asset=_make_asset,
             add_asset=_add_asset,
             make_relative=make_relative,
+            enable_builtin_domain_packs=bool(section_inputs.get("builtin_domain_packs_enabled")),
         ),
         build_derived_diagram_assets_fn=_build_derived_diagram_assets,
         build_technology_assets_fn=_build_technology_assets,
@@ -192,8 +221,7 @@ def run_extract(config_path: Path) -> dict[str, Any]:
         build_section_fn=_pack_tail_mod.build_section,
         merge_section_assets_fn=_pack_tail_mod.merge_section_assets,
     )
-
-    return _pack_emission_mod.emit_material_pack(
+    result = _pack_emission_mod.emit_material_pack(
         output_paths,
         project_root,
         manifest,
@@ -209,3 +237,9 @@ def run_extract(config_path: Path) -> dict[str, Any]:
         write_json=write_json,
         write_text=write_text,
     )
+    result["semantic_profile_json"] = str(semantic_profile_update.get("semantic_profile_json") or "")
+    result["semantic_profile_md"] = str(semantic_profile_update.get("semantic_profile_md") or "")
+    result["semantic_profile_changed"] = bool(semantic_profile_update.get("changed"))
+    result["semantic_profile_review_required"] = bool(semantic_review.get("review_required"))
+    result["semantic_profile_review_status"] = semantic_review
+    return result

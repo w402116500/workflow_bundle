@@ -137,7 +137,7 @@
 - `workflow_signature_status: drifted`
 - workspace 活动锁未释放
 - `prepare-chapter` 或 `check-workspace` 报出 packet 阻塞项
-- AI override 图号声明了 `override_builtin=true`，但尚未通过 `prepare-ai-figures` 准备本地 PNG
+- AI 主链图号尚未通过 `prepare-ai-figures` 准备本地 PNG，或 PNG 已因 spec/prompt/contract 变化而过期
 - `release-build` / `release-verify` 失败
 - DOCX 引用锚点校验失败
 - DOCX 再次回退成带“关键代码截图”题注的导出结果

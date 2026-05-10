@@ -10,7 +10,7 @@
 
 ## Current Status
 
-- Current phase: `Generalized mainline complete; current-facing docs synchronized`
+- Current phase: `Workflow/workspace semantic isolation planning`
 - Repository focus: workflow generalization implementation kickoff
 - Official entrypoint remains: `tools/cli.py`
 - Root-level `tools/core/` policy is now defined as:
@@ -49,6 +49,22 @@
   - `docs/workflow_generalization_strategy/README.md`
   - `docs/workflow_generalization_strategy/10-14*.md`
   and no remaining current-facing contradiction was found after the planning-state close-out.
+- The follow-up current-facing terminology sweep is now closed:
+  - active `tools/`, `workflow/`, `docs/workflow_generalization_strategy/`, `docs/repo_orientation/`, `docs/dbdia_er_workflow_reference/`, and `docs/plantuml_workflow_reference/` no longer use the old `AI override` label
+  - runtime blocker headings now report `Blocking AI mainline figure issues`
+  - historical release notes and older log entries intentionally remain historical rather than being rewritten as current truth
+  - validation passed with `python3 tools/cli.py selftest`; latest summary is `/tmp/workflow_bundle_selftest_c6o6puj6/selftest_summary.json`
+- The follow-up review-found SQL/domain fixes are now closed:
+  - single-line SQL `CREATE TABLE (...)` is parsed by top-level comma splitting instead of line splitting
+  - inline and table-level `PRIMARY KEY` declarations are recognized before generic E-R relationship inference
+  - SQL table comments are read from table options instead of column bodies, including `DEFAULT CHARSET ... COMMENT` and semicolons inside quoted comments
+  - schema-qualified table names such as `` `demo`.`audit_log` `` are accepted
+  - commented-out `CREATE TABLE` statements, `PRIMARY KEY USING BTREE (...)`, escaped SQL comments, and `记录表` labels are now covered by parser regressions
+  - primary-key column comments such as `主键,编号` no longer replace the entity/attribute display label
+  - AI prompt SQL-resource scanning now reuses the same table-name parser, so schema-qualified tables do not leak raw labels such as `audit_log服务`
+  - online-exam SQL E-R no longer treats primary-key fields as foreign keys or emits reverse pseudo-relations
+  - English AI domain detection uses word-level matching, so titles such as `Embedded Device Monitoring System` no longer trigger dormitory-domain detection via the `bed` substring
+  - validation passed with `python3 tools/cli.py selftest`; latest summary is `/tmp/workflow_bundle_selftest_y8g2o7kn/selftest_summary.json`
 - A selective historical-explanation cleanup also landed:
   - `docs/workflow_generalization_strategy/README.md`
   - `01-generalization-roadmap.md`
@@ -58,6 +74,12 @@
   now all explicitly distinguish:
   - historical strategy / diagnosis / selection-process docs
   - current runtime truth and current-facing operational docs
+- A new planning batch has now been opened for workflow/workspace semantic isolation:
+  - Goal: bundle core owns process orchestration, schemas, loaders, validation, review gates, and neutral fallbacks only.
+  - Goal: workspace/profile data owns project semantics for figures, E-R labels, writing modules, chapter contracts, role matrices, screenshot mapping, code evidence, and literature routing.
+  - `task_plan.md` now adds Phase 26-32: isolation contract, figure semantic isolation, formal writing semantic isolation, evidence/screenshot/domain-pack isolation, workspace generation and migration, isolation regression matrix, and docs/versioning/release close-out.
+  - `findings.md` now records the current audit result and the accepted resolver precedence: explicit workspace semantic profile, reviewed project profile, extracted evidence, then neutral fallback.
+  - No implementation changes have been made in this planning step yet.
 - Full AI figure-chain validation has now passed on an isolated ordinary-system workspace:
   - `prepare-ai-figures --dry-run` prepared prompt manifest entries for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` without writing `figure_map`
   - missing AI PNGs correctly blocked `prepare-figures`
@@ -1163,3 +1185,48 @@
   - dry-run/selftest images can no longer be promoted to formal `adopted` assets without a real generation run
   - after quota refill, `/tmp/workflow_bundle_real_project_dormitory_workspace_fixed` regenerated all six AI-mainline figures as true `1264x848` PNGs, then passed `prepare-figures`, `release-preflight`, `release-build`, and `release-verify`
   - full `python3 tools/cli.py selftest` is green again with `/tmp/workflow_bundle_selftest_f9qeaveh/selftest_summary.json`
+- A new real GitHub ordinary-system regression has now been run against `lsgwr/spring-boot-online-exam`:
+  - project clone: `/tmp/workflow_bundle_real_online_exam_project`
+  - workspace: `/tmp/workflow_bundle_real_online_exam_workspace`
+  - `smoke-intake` detected Vue frontend, Spring Boot backend, and `doc/sql/exam.sql`; the only declared missing input was the expected absent design document category.
+  - The first AI dry-run exposed raw exam-domain resources such as `exam_record`, `question_type`, and `hibernate_sequence` in prompt semantics.
+  - The fix extends ordinary-system semantic localization for exam/question resources and blocks technical sequence tables from AI prompt and E-R fallback.
+  - The same real project also exposed `dbdia-er` fragility when SQL column/table comments were long Chinese descriptions with commas or `-` separated ID text; E-R labels are now compacted and SQL-backed E-R output is capped to core entities, fields, and relationships.
+  - Validation after fixes:
+    - `prepare-ai-figures --dry-run --force`
+    - `prepare-ai-figures --force`
+    - `prepare-figures`
+    - `release-preflight`
+    - `release-build`
+    - `release-verify`
+  - Final release artifact: `/tmp/workflow_bundle_real_online_exam_workspace/word_output/thesis-workspace.docx`
+- The same online-exam regression workspace has now been used to close the `5.1` function-structure layering issue:
+  - Problem: `5.1` can be generated as a four-layer diagram even though the accepted thesis function-structure graph should only have three layers.
+  - Fix: the default `5.1` AI contract now requires exactly three layers: system name, first-level function modules, and child function items.
+  - The prompt explicitly forbids role/user/technology/data/permission/extra grouping layers.
+  - The real workspace regenerated all six AI-mainline figures after the prompt hash changed, then passed `check-workspace`, `prepare-figures`, `release-preflight`, `release-build`, and `release-verify`.
+  - New `5.1` asset: `/tmp/workflow_bundle_real_online_exam_workspace/docs/images/generated_ai/fig5-1-ai.png`
+- Workflow/workspace semantic isolation implementation has started:
+  - Added `tools/core/shared/semantic_profile.py` as the common loader/resolver for workspace-owned domain semantics.
+  - `workspace.json` templates and generated configs now include `semantics.profile_json`, `semantics.profile_md`, and `enable_builtin_domain_packs=false`.
+  - `intake` creates `docs/writing/semantic_profile.json|md`; `extract` now fills the profile from SQL/API/page/role/flow evidence when the profile is still blank.
+  - AI figure prompt defaults and E-R generation now prefer workspace semantic profile labels, aliases, priorities, columns, relationships, and forbidden terms.
+  - Writing project-profile generation now accepts workspace semantic profile roles/modules/domain and keeps custom domains on the general-system asset contract unless explicitly configured.
+  - Current-facing docs now state that new project-family semantics belong in workspace profile data, not workflow core code.
+- Workflow/workspace semantic isolation implementation has now advanced to the evidence/review-gate slice:
+  - `extract` now generates or loads `semantic_profile.json` before refreshing `code_evidence_pack`, so Chapter 5 code modules follow workspace semantics instead of old title/domain defaults.
+  - Generated semantic profiles now carry `metadata.review_status=pending_review` and request `project_profile_pending_review`.
+  - `review-state clear` accepts an extract-generated semantic profile by marking it `reviewed` and clearing `review_required`.
+  - Legacy health-record/traceability screenshot rules, code-evidence module specs, literature query expansion, and domain detection are gated behind explicit workspace profile data or `semantics.enable_builtin_domain_packs=true`.
+  - Selftest assertions now cover profile-driven code evidence, no legacy health/traceability code modules, and generated-profile review state.
+  - Targeted probes already passed:
+    - `/tmp/workflow_bundle_probe_general3_043se54o/general_system_fixture_workspace`
+    - `/tmp/workflow_bundle_probe_library2_zwgemmpm/general_library_fixture_workspace`
+  - Syntax validation passed for the semantic-profile, extract, CLI, and selftest changes.
+  - `git diff --check` passed.
+  - Full `python3 tools/cli.py selftest` passed:
+    - summary: `/tmp/workflow_bundle_selftest_zxxk5fpi/selftest_summary.json`
+    - fixture_status: `0`
+    - ordinary_system_coverage_status: `0`
+    - ordinary_system_validated_fixture_count: `10`
+  - Remaining follow-up is no longer a default-path blocker: physical migration of legacy compatibility packs plus deeper packet/role-matrix/screenshot/literature isolation regressions.

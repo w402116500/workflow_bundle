@@ -45,6 +45,7 @@
 - Chapter 5 保持“业务模块 -> 子功能 -> 后端实现 -> 前端实现”的合同
 - 代码截图只能作为内联证据
 - Chapter 6 保持真实测试表与测试证据优先
+- 新项目的业务语义应来自 workspace-local `docs/writing/semantic_profile.json`，不要继续把项目族词表塞进 `code_evidence.py`、`assets.py` 或写作 profile 的核心默认表
 
 ### P2: 保持图件链可重复生成
 
@@ -67,9 +68,14 @@
 - static 图件
 - ER 图
 - PlantUML 图
-- AI override 图
+- AI mainline 图
 
 都能稳定进入统一的 `figure_map` 解析流程。
+
+补充边界：
+
+- `tools/core/figures/ai_image_generation.py` 与 `tools/core/figures/specs.py` 可以保留中性 fallback、schema 解析和兼容读取逻辑，但新项目族的实体、字段、关系、功能标签、禁词和优先级应进入 workspace semantic profile。
+- `semantics.enable_builtin_domain_packs` 是历史兼容开关，不是普通系统泛化机制。
 
 ## 2. 本轮已确认并已修复的问题
 

@@ -74,11 +74,12 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 
 - 固定的是大章节框架，不是每章的小节模板
 - `scaffold` 会生成 `docs/writing/project_profile.json`
+- `intake` 会创建 `docs/writing/semantic_profile.json|md`；`extract` 会在语义 profile 为空时生成工作区草稿并挂起 `project_profile_pending_review`，确认后通过 `review-state clear` 接受
 - `extract-code` 会先把第 5 章可用的真实源码片段摘录到 `docs/materials/code_snippets/`，并生成白底黑字代码截图到 `docs/materials/code_screenshots/`
-- `extract` 现在会先刷新 `code_evidence_pack.json`，再在 `material_pack.json` 中输出 `summary/evidence/assets`，其中 `assets` 包含图、表、附录索引、代码片段、代码截图和测试证据
+- `extract` 现在会先确认或生成 workspace semantic profile，再刷新 `code_evidence_pack.json`，最后在 `material_pack.json` 中输出 `summary/evidence/assets`，其中 `assets` 包含图、表、附录索引、代码片段、代码截图和测试证据
 - `extract.py` 现在主要保留 discovery/extraction orchestration；screenshot/image asset profiling 已下沉到 `tools/core/extraction/screenshots.py`，非截图 asset builder 主链已下沉到 `tools/core/extraction/assets.py`，material-pack section assembly / validation / render tail 已下沉到 `tools/core/extraction/pack_tail.py`
 - `literature` 会生成 `docs/writing/research/` 与 `research_index.json`
-- `prepare-writing` / `prepare-chapter` 以后续 project profile 为准，动态区分健康档案、溯源类和通用区块链项目
+- `prepare-writing` / `prepare-chapter` 以后续 project profile 为准；新项目的领域词、角色、模块、实体、字段、关系、文献主题和 AI 禁词应来自 workspace semantic profile，不应继续写进 workflow 核心词表
 - `start-chapter` 会在 `prepare-chapter` 基础上额外生成一个 `*.start.md` 的开写 brief，便于直接进入写章
 - `prepare-writing` 会增量刷新 `chapter_queue.json`，保留已有章节状态、时间戳和统计信息，不再覆盖已存在的 packet/review 文件
 - `prepare-outline` 会先锁定论文目录和大纲，`normalize-citations` 会在写章后把全文引用按首次出现顺序重排
@@ -107,7 +108,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - Mermaid 文档输入已停用；`prepare-figures` 不再从项目文档中的 Mermaid fence 解析架构图、流程图或 E-R 图。旧工作区若仍保留 Mermaid fence，只会在 `check-workspace` 中收到迁移 warning。
 - `prepare-ai-figures` 生成的 PNG 不应内嵌图题、图号、章节标题、页眉页脚或 `Fig.` / `Figure`；这些题注应由论文正文与 DOCX 排版层统一插入
 - `prepare-ai-figures` 默认不在 `release-build` / `release-verify` 中自动联网执行；若某个内置图号被 AI 覆盖，则发布前检查会要求先显式准备对应 PNG
-- AI PNG 准备完成后，必须再执行一次 `prepare-figures`，由它统一决定最终 `figure_map` 中采用 AI override 还是确定性图件
+- AI PNG 准备完成后，必须再执行一次 `prepare-figures`，由它统一决定最终 `figure_map` 中采用 AI 主链图、确定性图件还是静态图件
 - 若图号声明了 `reference_guides`，但 guide JSON 不存在或已过期，应先重新执行 `prepare-reference-guides`
 - `release-verify` / `verify` 当前除引用锚点外，还会校验 DOCX 是否保留真实目录域、页脚页码域、`w:updateFields`、代码截图单倍行距媒体段落，以及正文中声明的图题是否实际进入最终 DOCX
 - 若单张 AI 图因额度不足或结果质量问题暂时不能上线，应重新生成或显式改用 `static_figure_specs` 登记已验收 PNG；drawio 家族不再自动回退到确定性 drawio 生成

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +39,7 @@ from core.shared.project_common import (
     write_text,
     writing_output_paths,
 )
+from core.shared.semantic_profile import empty_semantic_profile, load_semantic_profile
 from core.figures.page_screenshots import chapter5_test_screenshot_workspace_relpath, stage_chapter5_test_screenshots
 from core.authoring.research_sidecar import (
     build_registry_fallback_index,
@@ -181,7 +184,29 @@ def _load_or_build_project_profile(
     manifest: dict[str, Any],
     material_pack: dict[str, Any],
     writing_paths: dict[str, Path],
+    config: dict[str, Any] | None = None,
+    workspace_root: Path | None = None,
 ) -> dict[str, Any]:
+    semantic_profile_path = writing_paths.get("semantic_profile_json")
+    semantic_profile = empty_semantic_profile(source_path=semantic_profile_path, exists=False)
+    if semantic_profile_path is not None:
+        semantics_config = dict(((config or {}).get("semantics") or {}))
+        semantics_config["profile_json"] = str(semantic_profile_path)
+        semantic_profile = load_semantic_profile({"semantics": semantics_config}, workspace_root or semantic_profile_path.parent)
+    semantic_profile_signature = hashlib.sha256(
+        json.dumps(semantic_profile, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+
+    def build_with_semantics(profile_manifest: dict[str, Any], profile_material_pack: dict[str, Any]) -> dict[str, Any]:
+        profile = build_project_profile(profile_manifest, profile_material_pack, semantic_profile)
+        profile.setdefault("metadata", {})["semantic_profile_signature"] = semantic_profile_signature
+        return profile
+
+    def project_profile_needs_refresh_with_semantics(profile: dict[str, Any]) -> bool:
+        if profile.get("metadata", {}).get("semantic_profile_signature") != semantic_profile_signature:
+            return True
+        return _project_profile_needs_refresh(profile)
+
     return outline_preparer_mod.load_or_build_project_profile(
         manifest,
         material_pack,
@@ -189,9 +214,9 @@ def _load_or_build_project_profile(
         read_json=read_json,
         write_json=write_json,
         write_text=write_text,
-        build_project_profile_fn=build_project_profile,
+        build_project_profile_fn=build_with_semantics,
         render_project_profile_md_fn=render_project_profile_md,
-        project_profile_needs_refresh_fn=_project_profile_needs_refresh,
+        project_profile_needs_refresh_fn=project_profile_needs_refresh_with_semantics,
     )
 
 
@@ -513,13 +538,27 @@ def _resolve_packet_outline_sync(
 
 
 def run_prepare_outline(config_path: Path) -> dict[str, Path]:
+    def load_or_build_project_profile_with_context(
+        manifest: dict[str, Any],
+        material_pack: dict[str, Any],
+        writing_paths: dict[str, Path],
+    ) -> dict[str, Any]:
+        ctx = load_workspace_context(config_path)
+        return _load_or_build_project_profile(
+            manifest,
+            material_pack,
+            writing_paths,
+            config=ctx["config"],
+            workspace_root=ctx["workspace_root"],
+        )
+
     return outline_preparer_mod.prepare_outline(
         config_path,
         load_workspace_context=load_workspace_context,
         writing_output_paths=writing_output_paths,
         material_output_paths=material_output_paths,
         read_json=read_json,
-        load_or_build_project_profile_fn=_load_or_build_project_profile,
+        load_or_build_project_profile_fn=load_or_build_project_profile_with_context,
         write_thesis_outline_fn=_write_thesis_outline,
     )
 

@@ -23,6 +23,11 @@
     "workspace_lock_json": "docs/workflow/workspace.lock.json",
     "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json"
   },
+  "semantics": {
+    "profile_json": "docs/writing/semantic_profile.json",
+    "profile_md": "docs/writing/semantic_profile.md",
+    "enable_builtin_domain_packs": false
+  },
   "writing": {
     "project_profile_json": "docs/writing/project_profile.json",
     "project_profile_md": "docs/writing/project_profile.md",
@@ -171,9 +176,9 @@
       "override_builtin": true,
       "caption": "图5.1 系统功能结构图",
       "chapter": "第五章 系统实现",
-      "intent": "绘制论文黑白功能结构图，顶部为系统名称，中间为角色或功能分组，底部为多个竖排窄矩形子功能模块。",
+      "intent": "绘制论文黑白功能结构图，只允许三层结构：第一层为系统名称，第二层为一级功能模块，第三层为子功能点。",
       "diagram_type": "function_structure",
-      "style_notes": "必须保持参考图那种横向主总线、左右分组框、竖排窄模块、高密度论文技术图样式；白底黑字黑线，不允许退化成左右两棵简化树。",
+      "style_notes": "必须是标准三层功能结构图：顶层系统名称、中层一级功能模块、底层子功能模块；白底黑字黑线，禁止增加角色层、技术层、数据层、权限层或额外分组层，禁止画成四层或多层结构。",
       "reference_images": []
     }
   },

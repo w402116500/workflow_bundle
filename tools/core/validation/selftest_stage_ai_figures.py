@@ -387,8 +387,8 @@ def run_ai_figure_guide_override_checks(
             ai_manifest_entry.get("prompt"),
         ),
         (
-            "fixture_ai_prompt_forbidden_cross_domain_policy",
-            "购物车" in str(ai_manifest_entry.get("prompt") or "") and "商品购买" in str(ai_manifest_entry.get("prompt") or ""),
+            "fixture_ai_prompt_no_implicit_cross_domain_forbidden_policy",
+            "购物车" not in str(ai_manifest_entry.get("prompt") or "") and "商品购买" not in str(ai_manifest_entry.get("prompt") or ""),
             ai_manifest_entry.get("prompt"),
         ),
         (
@@ -606,7 +606,7 @@ def run_ai_figure_guide_override_checks(
     ai_preflight_cmd = [python_executable, str(cli_path), "release-preflight", "--config", str(config_path)]
     ai_preflight_result, ai_preflight_stdout, _ = run_command_fn(
         ai_preflight_cmd,
-        "13-release-preflight-ai-override-missing-image",
+        "13-release-preflight-ai-mainline-missing-image",
         logs_dir,
     )
     stage["commands"].append(ai_preflight_result)
@@ -614,8 +614,8 @@ def run_ai_figure_guide_override_checks(
         ("fixture_ai_preflight_missing_status", ai_preflight_result["returncode"] != 0, ai_preflight_result["returncode"]),
         (
             "fixture_ai_preflight_missing_section",
-            "Blocking AI figure override issues:" in ai_preflight_stdout,
-            "Blocking AI figure override issues:" in ai_preflight_stdout,
+            "Blocking AI mainline figure issues:" in ai_preflight_stdout,
+            "Blocking AI mainline figure issues:" in ai_preflight_stdout,
         ),
         (
             "fixture_ai_preflight_missing_figure_no",
@@ -625,7 +625,7 @@ def run_ai_figure_guide_override_checks(
     ):
         assertion = {"label": label, "ok": ok, "actual": actual}
         stage["assertions"].append(assertion)
-        require_fn(assertion["ok"], "fixture AI override blocking regression did not trigger as expected")
+        require_fn(assertion["ok"], "fixture AI mainline blocking regression did not trigger as expected")
 
     ai_output_path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (640, 360), (255, 255, 255)).save(ai_output_path)
@@ -680,11 +680,11 @@ def run_ai_figure_guide_override_checks(
     ai_register_cmd = [python_executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
     ai_register_result, _, _ = run_command_fn(
         ai_register_cmd,
-        "14-prepare-figures-register-ai-override",
+        "14-prepare-figures-register-ai-mainline",
         logs_dir,
     )
     stage["commands"].append(ai_register_result)
-    require_fn(ai_register_result["returncode"] == 0, "fixture prepare-figures failed while registering prepared AI override")
+    require_fn(ai_register_result["returncode"] == 0, "fixture prepare-figures failed while registering prepared AI mainline asset")
 
     ai_registered_config = read_json(config_path)
     ai_registered_figure_cfg = (ai_registered_config.get("figure_map") or {}).get("5.1", {})
@@ -694,12 +694,12 @@ def run_ai_figure_guide_override_checks(
     ):
         assertion = {"label": label, "ok": ok, "actual": actual}
         stage["assertions"].append(assertion)
-        require_fn(assertion["ok"], "prepare-figures did not register the prepared AI override into figure_map")
+        require_fn(assertion["ok"], "prepare-figures did not register the prepared AI mainline asset into figure_map")
 
     ai_restored_preflight_cmd = [python_executable, str(cli_path), "release-preflight", "--config", str(config_path)]
     ai_restored_preflight_result, ai_restored_preflight_stdout, _ = run_command_fn(
         ai_restored_preflight_cmd,
-        "15-release-preflight-ai-override-ready",
+        "15-release-preflight-ai-mainline-ready",
         logs_dir,
     )
     stage["commands"].append(ai_restored_preflight_result)
@@ -707,10 +707,10 @@ def run_ai_figure_guide_override_checks(
         ("fixture_ai_preflight_ready_status", ai_restored_preflight_result["returncode"] == 0, ai_restored_preflight_result["returncode"]),
         (
             "fixture_ai_preflight_ready_none",
-            "Blocking AI figure override issues:\n  - none" in ai_restored_preflight_stdout,
-            "Blocking AI figure override issues:\n  - none" in ai_restored_preflight_stdout,
+            "Blocking AI mainline figure issues:\n  - none" in ai_restored_preflight_stdout,
+            "Blocking AI mainline figure issues:\n  - none" in ai_restored_preflight_stdout,
         ),
     ):
         assertion = {"label": label, "ok": ok, "actual": actual}
         stage["assertions"].append(assertion)
-        require_fn(assertion["ok"], "prepared AI override did not clear release-preflight blocking state")
+        require_fn(assertion["ok"], "prepared AI mainline asset did not clear release-preflight blocking state")

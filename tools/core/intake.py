@@ -7,6 +7,7 @@ from typing import Any
 from core.shared.project_common import (
     CHAIN_LABELS,
     DEFAULT_PROJECT_TYPE,
+    SEMANTIC_PROFILE_SCHEMA_VERSION,
     build_workspace_config,
     make_relative,
     read_text_safe,
@@ -14,6 +15,7 @@ from core.shared.project_common import (
     write_json,
     write_text,
 )
+from core.shared.semantic_profile import DEFAULT_SEMANTIC_PROFILE_JSON, semantic_profile_paths
 from core.runtime_state import append_workspace_execution_log, refresh_workspace_handoff, set_active_workspace, sync_workspace_workflow_assets
 
 
@@ -440,6 +442,58 @@ def _render_intake_report(title: str, project_root: Path, workspace_root: Path, 
     lines.extend(["", "## Missing Inputs"])
     lines.extend([f"- {item}" for item in missing] or ["- none"])
     return "\n".join(lines) + "\n"
+
+
+def _initial_semantic_profile(title: str, discipline: str | None, chain_platform: str) -> dict[str, Any]:
+    return {
+        "schema_version": SEMANTIC_PROFILE_SCHEMA_VERSION,
+        "domain": {
+            "key": "",
+            "label": "",
+            "base_profile": "general_system",
+            "notes": "按当前项目填写，例如 online_exam / 在线考试系统；未填写时工作流只做中性推断。",
+        },
+        "roles": [],
+        "modules": [],
+        "entities": {},
+        "fields": {},
+        "relationships": [],
+        "preferred_resources": [],
+        "figures": {
+            "forbidden_terms": [],
+            "semantic_labels": {},
+        },
+        "writing": {
+            "core_flows": [],
+        },
+        "metadata": {
+            "title": title,
+            "discipline": discipline or "计算机类",
+            "chain_platform": chain_platform,
+            "owner": "workspace",
+        },
+    }
+
+
+def _render_semantic_profile_md(profile_json_rel: str) -> str:
+    return "\n".join(
+        [
+            "# Semantic Profile",
+            "",
+            "本文件说明当前工作区的语义配置。领域词、实体名、字段名、关系名、角色、模块和生图禁词都应写入工作区配置，不应改 workflow_bundle 核心代码。",
+            "",
+            f"- JSON 配置：`{profile_json_rel}`",
+            "- `domain`：项目族与论文领域名称。",
+            "- `roles`：论文用例图、需求分析和写作章节使用的角色。",
+            "- `modules`：第 3、5、6 章的功能模块与子功能。",
+            "- `entities` / `fields` / `relationships`：E-R 图和 AI 生图使用的实体、字段、关系中文标签。",
+            "- `figures.forbidden_terms`：AI 生图必须排除的外域旧项目词。",
+            "- `figures.semantic_labels`：按图号补充允许出现的中文短标签。",
+            "",
+        ]
+    )
+
+
 def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | None = None, chain: str = "auto") -> dict[str, Any]:
     project_root = project_root.resolve()
     workspace_root = out_dir.resolve()
@@ -498,6 +552,15 @@ def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | 
     report_path = workspace_root / "docs" / "materials" / "intake_report.md"
     write_json(manifest_path, manifest)
     write_json(config_path, config)
+    semantic_paths = semantic_profile_paths(config, workspace_root)
+    if not semantic_paths["profile_json"].exists():
+        write_json(semantic_paths["profile_json"], _initial_semantic_profile(title, discipline, chain_platform))
+    if not semantic_paths["profile_md"].exists():
+        try:
+            profile_json_rel = make_relative(semantic_paths["profile_json"], workspace_root)
+        except Exception:
+            profile_json_rel = DEFAULT_SEMANTIC_PROFILE_JSON
+        write_text(semantic_paths["profile_md"], _render_semantic_profile_md(profile_json_rel))
     sync_result = sync_workspace_workflow_assets(config_path)
     write_text(
         report_path,

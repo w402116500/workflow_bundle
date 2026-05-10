@@ -66,6 +66,7 @@
 - 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
 - 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；工具会按 provider 能力选择 Gemini 多模态输入或 OpenAI Image edit 请求。
 - 参考图只能作为布局、图法、节点密度、线框风格和连线风格参考，不能作为内容真源；当前项目语义必须来自 `caption`、`intent`、`diagram_type`、`style_notes` 和项目画像。
+- 项目族语义必须优先落到工作区 `docs/writing/semantic_profile.json`。如果发现 AI 图或 E-R 图需要新增领域实体、字段、关系、角色、模块或禁用外域词，先修改该 workspace profile，再重新执行 `prepare-ai-figures` / `prepare-figures`；不要为了单个项目继续修改 workflow 核心词表。
 - AI 图色彩必须限定为白色背景、黑色字体、黑色线条；即使 `prompt_override` 或参考图没有写明，`prepare-ai-figures` 也会统一追加该约束，禁止彩色、渐变和高饱和装饰色。
 - `prompt_override` 不是绕过全局约束的逃逸口；工具仍会追加无图内题注、无旧参考文字残留、无水印、无页眉页脚等通用合同。
 - 改动 prompt、参考图、guide 或全局生图策略后，不能继续沿用旧 AI PNG；发布前检查会根据 `prompt_manifest.json` 中的当前 `prompt_contract_version` 与 `spec_hash` 判断 stale 状态，要求重新真实执行 `prepare-ai-figures`。
@@ -491,16 +492,17 @@ ai_figure_specs:
 - `diagram_type` 固定写 `function_structure`
 - guide 来源优先使用 workspace 内冻结的已验收样图和简短规范说明，建议放在 `docs/images/reference_guides_src/function_structure/`
 - `reference_guides` 负责收口：
-  - 顶层居中
-  - 一级横向展开
-  - 二级纵向列示
+  - 严格三层结构，不能四层或多层
+  - 第一层只放系统名称
+  - 第二层只放一级功能模块
+  - 第三层只放子功能点
   - 矩形框与正交分支线
-  - 禁止多子节点共用含混主干
+  - 禁止角色层、技术层、数据层、权限层或额外分组层
 - `prompt_override` 只保留：
   - 当前系统名
   - 一级模块名
   - 二级子功能名
-  - 对齐、间距和分支线的项目专属硬约束
+  - 三层层级、对齐、间距和分支线的项目专属硬约束
 
 补充约束：
 

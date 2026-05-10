@@ -45,7 +45,7 @@ def prettify_image_title(path: Path) -> str:
     return title or path.name
 
 
-def test_screenshot_profile(path: Path) -> dict[str, Any]:
+def test_screenshot_profile(path: Path, *, enable_builtin_domain_packs: bool = False) -> dict[str, Any]:
     stem = path.stem.lower()
     profile = {
         "title": prettify_image_title(path),
@@ -56,13 +56,14 @@ def test_screenshot_profile(path: Path) -> dict[str, Any]:
         "auto_select": True,
     }
 
-    health_record_update = canonical_health_record_screenshot_profile(stem)
-    if health_record_update:
-        profile.update(health_record_update)
-    else:
-        legacy_update = legacy_screenshot_profile(stem)
-        if legacy_update:
-            profile.update(legacy_update)
+    if enable_builtin_domain_packs:
+        health_record_update = canonical_health_record_screenshot_profile(stem)
+        if health_record_update:
+            profile.update(health_record_update)
+        else:
+            legacy_update = legacy_screenshot_profile(stem)
+            if legacy_update:
+                profile.update(legacy_update)
 
     workspace_filename = str(profile.get("workspace_filename", "") or "").strip()
     if not workspace_filename:
@@ -81,11 +82,11 @@ def test_screenshot_profile(path: Path) -> dict[str, Any]:
     return profile
 
 
-def classify_image_asset(path: Path) -> tuple[str, str, list[str], list[str], str]:
+def classify_image_asset(path: Path, *, enable_builtin_domain_packs: bool = False) -> tuple[str, str, list[str], list[str], str]:
     rel = "/".join(path.parts).lower()
     title = prettify_image_title(path)
     if ".runtime/test-artifacts" in rel or "assets/frontend_manual_test" in rel:
-        profile = test_screenshot_profile(path)
+        profile = test_screenshot_profile(path, enable_builtin_domain_packs=enable_builtin_domain_packs)
         return (
             "test-screenshot",
             profile["title"],
@@ -93,7 +94,7 @@ def classify_image_asset(path: Path) -> tuple[str, str, list[str], list[str], st
             profile["sections"],
             "explicit",
         )
-    if "qrcode" in rel or "trace" in rel:
+    if enable_builtin_domain_packs and ("qrcode" in rel or "trace" in rel):
         return (
             "trace-sample-image",
             title,
@@ -133,6 +134,7 @@ def build_visual_assets(
     make_asset: Callable[..., dict[str, Any]],
     add_asset: Callable[[dict[str, list[dict[str, Any]]], dict[str, Any]], None],
     make_relative,
+    enable_builtin_domain_packs: bool = False,
 ) -> dict[str, dict[str, list[dict[str, Any]]]]:
     section_assets = {
         "architecture": empty_assets(),
@@ -140,12 +142,15 @@ def build_visual_assets(
         "blockchain_design": empty_assets(),
     }
     for path in scan_image_candidates(project_root, make_relative=make_relative):
-        kind, title, chapters, sections, evidence_level = classify_image_asset(path)
+        kind, title, chapters, sections, evidence_level = classify_image_asset(
+            path,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        )
         selection_score = 0
         selection_group = ""
         auto_select = True
         if kind == "test-screenshot":
-            profile = test_screenshot_profile(path)
+            profile = test_screenshot_profile(path, enable_builtin_domain_packs=enable_builtin_domain_packs)
             selection_score = int(profile.get("selection_score", 0) or 0)
             selection_group = str(profile.get("selection_group", "") or "")
             auto_select = bool(profile.get("auto_select", True))

@@ -3,6 +3,14 @@ from __future__ import annotations
 from typing import Any
 
 from core.shared.project_common import CHAIN_LABELS, PROJECT_PROFILE_SCHEMA_VERSION
+from core.shared.semantic_profile import (
+    semantic_builtin_domain_packs_enabled,
+    semantic_core_flows,
+    semantic_domain,
+    semantic_modules,
+    semantic_profile_is_configured,
+    semantic_roles,
+)
 
 
 def _node(
@@ -175,7 +183,17 @@ def _collect_text(material_pack: dict[str, Any], manifest: dict[str, Any]) -> st
     return " ".join(chunks).lower()
 
 
-def derive_domain_profile(manifest: dict[str, Any], material_pack: dict[str, Any]) -> dict[str, str]:
+def derive_domain_profile(
+    manifest: dict[str, Any],
+    material_pack: dict[str, Any],
+    *,
+    allow_legacy_domain_packs: bool = False,
+) -> dict[str, str]:
+    if not allow_legacy_domain_packs:
+        blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+        if blockchain_enabled:
+            return {"key": "generic_blockchain", "label": "通用区块链应用"}
+        return {"key": "general_system", "label": "通用信息系统"}
     text = _collect_text(material_pack, manifest)
     blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
     trace_tokens = ["traceability", "trace", "supply chain", "logistics", "溯源", "物流", "供应链", "二维码"]
@@ -544,7 +562,7 @@ def _detect_modules(domain_key: str, manifest: dict[str, Any], material_pack: di
     return modules
 
 
-def _core_flows(domain_key: str) -> list[str]:
+def _default_core_flows(domain_key: str) -> list[str]:
     if domain_key == "health_record":
         return [
             "档案上传确认与链上存证流程",
@@ -568,6 +586,34 @@ def _core_flows(domain_key: str) -> list[str]:
         "权限控制与校验流程",
         "查询与审计流程",
     ]
+
+
+def _core_flows(domain_key: str, semantic_profile: dict[str, Any] | None = None) -> list[str]:
+    defaults = _default_core_flows(domain_key)
+    configured_flows = [
+        str(item or "").strip()
+        for item in semantic_core_flows(semantic_profile)
+        if str(item or "").strip() and len(str(item or "").strip()) <= 32
+    ]
+    merged: list[str] = []
+    for label in [*configured_flows, *defaults]:
+        if label and label not in merged:
+            merged.append(label)
+        if len(merged) >= 3:
+            break
+    return merged or defaults
+
+
+def _align_flow_figure_asset_sections(required_assets: dict[str, list[dict[str, Any]]], flow_labels: list[str]) -> None:
+    design_assets = required_assets.get("04-系统设计.md", [])
+    flow_index = 0
+    for asset in design_assets:
+        if asset.get("asset_type") != "figures" or asset.get("kind") != "flow-diagram":
+            continue
+        if flow_index >= len(flow_labels):
+            break
+        asset["section"] = f"4.5.{flow_index + 1} {flow_labels[flow_index]}"
+        flow_index += 1
 
 
 def _numbered_children(prefix: str, labels: list[str], material_sections: list[str]) -> list[dict[str, Any]]:
@@ -792,14 +838,16 @@ def _chapter_profile_for(
     domain: dict[str, str],
     roles: list[str],
     modules: list[dict[str, Any]],
+    semantic_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     chain_platform = manifest["chain_platform"]
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform)
     blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
     module_labels = [module["label"] for module in modules]
     role_labels = [f"{role}用例分析" for role in roles]
-    flow_labels = _core_flows(domain["key"])
+    flow_labels = _core_flows(domain["key"], semantic_profile)
     required_assets = _base_required_assets(domain["key"])
+    _align_flow_figure_asset_sections(required_assets, flow_labels)
     preferred_assets = _preferred_assets()
     required_assets["05-系统实现.md"] = [
         _asset_requirement("figures", "system-function-structure", "图5.1 系统功能结构图", section="5 系统实现"),
@@ -986,11 +1034,34 @@ def _chapter_profile_for(
     return chapter_profile
 
 
-def build_project_profile(manifest: dict[str, Any], material_pack: dict[str, Any]) -> dict[str, Any]:
-    domain = derive_domain_profile(manifest, material_pack)
-    roles = derive_roles(material_pack)
-    modules = _detect_modules(domain["key"], manifest, material_pack)
-    chapter_profile = _chapter_profile_for(manifest, material_pack, domain, roles, modules)
+def build_project_profile(
+    manifest: dict[str, Any],
+    material_pack: dict[str, Any],
+    semantic_profile: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    configured = semantic_profile_is_configured(semantic_profile)
+    configured_domain = semantic_domain(semantic_profile)
+    builtin_packs_enabled = semantic_builtin_domain_packs_enabled(profile=semantic_profile)
+    domain = (
+        configured_domain
+        if configured and configured_domain.get("key")
+        else derive_domain_profile(manifest, material_pack, allow_legacy_domain_packs=builtin_packs_enabled)
+    )
+    if configured:
+        base_profile = configured_domain.get("base_profile") or "general_system"
+        if domain.get("key") not in {"health_record", "traceability", "general_system", "generic_blockchain"}:
+            domain = {**domain, "asset_key": base_profile}
+    roles = semantic_roles(semantic_profile) if configured else []
+    if not roles:
+        roles = derive_roles(material_pack)
+    modules = semantic_modules(semantic_profile) if configured else []
+    if not modules:
+        modules = _detect_modules(domain["key"], manifest, material_pack)
+    for module in modules:
+        module.setdefault("sections", ["business_flows", "api_interfaces"])
+        module.setdefault("subfunctions", [])
+    chapter_domain = {**domain, "key": domain.get("asset_key") or domain.get("key") or "general_system"}
+    chapter_profile = _chapter_profile_for(manifest, material_pack, chapter_domain, roles, modules, semantic_profile)
     return {
         "metadata": {
             "schema_version": PROJECT_PROFILE_SCHEMA_VERSION,
@@ -999,6 +1070,7 @@ def build_project_profile(manifest: dict[str, Any], material_pack: dict[str, Any
             "chain_label": CHAIN_LABELS.get(manifest["chain_platform"], manifest["chain_platform"]),
             "domain_key": domain["key"],
             "domain_label": domain["label"],
+            "semantic_profile_configured": configured,
         },
         "project_capabilities": manifest.get("project_capabilities") or {},
         "roles": roles,

@@ -35,6 +35,10 @@ def build_section_inputs(
     normalize_role_labels_fn,
     extract_role_outline_fn,
     clean_doc_line_fn,
+    semantic_profile: dict[str, Any] | None = None,
+    semantic_profile_configured: bool = False,
+    builtin_domain_packs_enabled: bool = False,
+    semantic_domain_fn=None,
 ) -> dict[str, Any]:
     project_capabilities = manifest.get("project_capabilities", {})
     blockchain_enabled = bool(project_capabilities.get("blockchain"))
@@ -158,7 +162,17 @@ def build_section_inputs(
             limit=10,
         )
     architecture_evidence = frontend_evidence[:3] + backend_evidence[:3] + db_evidence[:2] + blockchain_evidence[:4]
-    domain_key = detect_domain_key_fn(manifest["title"], api_items, page_names, flows, blockchain_enabled=blockchain_enabled)
+    configured_domain = semantic_domain_fn(semantic_profile) if semantic_domain_fn and semantic_profile_configured else {}
+    domain_key = str(configured_domain.get("key") or "").strip()
+    if not domain_key:
+        domain_key = detect_domain_key_fn(
+            manifest["title"],
+            api_items,
+            page_names,
+            flows,
+            blockchain_enabled=blockchain_enabled,
+            allow_legacy_domain_packs=builtin_domain_packs_enabled,
+        )
     normalized_roles = normalize_role_labels_fn(roles, role_evidence, domain_key)
     roles_summary = extract_role_outline_fn(function_doc[1]) if function_doc else []
     if normalized_roles:
@@ -201,6 +215,7 @@ def build_section_inputs(
         "chaincode_dir": chaincode_dir,
         "doc_texts": doc_texts,
         "blockchain_enabled": blockchain_enabled,
+        "builtin_domain_packs_enabled": bool(builtin_domain_packs_enabled),
         "function_doc": function_doc,
         "backend_plan_doc": backend_plan_doc,
         "frontend_plan_doc": frontend_plan_doc,

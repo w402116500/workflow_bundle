@@ -88,7 +88,7 @@
 对后续 workflow 的含义是：
 
 - 时序图优先走 `PlantUML`
-- 不建议把时序图切到 `drawio` 或 AI override 主链
+- 不建议把时序图切到 `drawio` 或 AI 主链
 - workflow 接入时优先读取：
   - `export_manifest.json`
   - `template_manifest.json`

@@ -106,7 +106,7 @@
 典型问题：
 
 - `figure_map` 没有被正式更新
-- AI override 只准备了 PNG 但未 `prepare-figures`
+- AI mainline 只准备了 PNG 但未 `prepare-figures`
 - `dbdia` / PlantUML / Graphviz WASM 运行时缺失
 - Markdown 中的图引用没有指向实际 mapped asset
 

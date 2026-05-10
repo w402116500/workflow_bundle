@@ -17,6 +17,7 @@ from core.extraction.code_evidence import run_extract_code
 from core.extract import run_extract
 from core.figures.orchestrator import run_prepare_figures
 from core.intake import run_intake
+from core.shared.project_common import load_workspace_context, read_json, writing_output_paths, write_json
 from core.runtime.postprocess_paths import resolve_postprocess_paths
 from core.figures.reference_guides import run_prepare_reference_guides
 from core.runtime.release_summary import run_write_build_summary, run_write_finalization_summary, run_write_release_summary
@@ -163,6 +164,32 @@ def _record_workspace_state(config_path: Path | None, command: str, details: dic
         merged.update(handoff)
         append_workspace_execution_log(config_path, command, {key: _coerce_detail_value(value) for key, value in merged.items()})
     return handoff
+
+
+def _accept_generated_semantic_profile_if_matching_gate(config_path: Path, review_state: dict[str, Any], review_notes: str) -> dict[str, Any]:
+    if str(review_state.get("review_type") or "").strip() != "project_profile_pending_review":
+        return {}
+    context = review_state.get("context") if isinstance(review_state.get("context"), dict) else {}
+    if str(context.get("stage") or "").strip() != "extract":
+        return {}
+    ctx = load_workspace_context(config_path)
+    writing_paths = writing_output_paths(ctx["config"], ctx["workspace_root"])
+    profile_path = writing_paths["semantic_profile_json"]
+    if not profile_path.exists():
+        return {}
+    profile = read_json(profile_path)
+    if not isinstance(profile, dict):
+        return {}
+    metadata = profile.get("metadata") if isinstance(profile.get("metadata"), dict) else {}
+    if metadata.get("review_status") != "pending_review":
+        return {"semantic_profile_json": str(profile_path), "semantic_profile_status": metadata.get("review_status", "")}
+    metadata = dict(metadata)
+    metadata["review_status"] = "reviewed"
+    metadata["review_required"] = False
+    metadata["review_notes"] = str(review_notes or "").strip()
+    profile["metadata"] = metadata
+    write_json(profile_path, profile)
+    return {"semantic_profile_json": str(profile_path), "semantic_profile_status": "reviewed"}
 
 
 def _log_readonly_command(config_path: Path | None, command: str, details: dict[str, Any] | None = None) -> None:
@@ -684,13 +711,21 @@ def main(argv: list[str] | None = None) -> int:
         if args.review_state_command == "clear":
             config_path = _resolve_config_arg(args.config)
             ensure_workspace_mutation_allowed(config_path, "review-state clear")
+            current_review = read_review_state(config_path)
+            semantic_profile_acceptance = _accept_generated_semantic_profile_if_matching_gate(
+                config_path,
+                current_review,
+                args.notes,
+            )
             result = clear_review_state(config_path, review_notes=args.notes)
             _record_workspace_state(
                 config_path,
                 "review-state clear",
-                {"review_notes": args.notes},
+                {"review_notes": args.notes, **semantic_profile_acceptance},
             )
             print(json.dumps(result, ensure_ascii=False, indent=2))
+            if semantic_profile_acceptance:
+                print(json.dumps({"semantic_profile": semantic_profile_acceptance}, ensure_ascii=False, indent=2))
             return 0
 
     if args.command == "resume":
@@ -770,8 +805,23 @@ def main(argv: list[str] | None = None) -> int:
             "extract",
             lambda: (lambda inner: (_record_workspace_state(config_path, "extract", inner), inner)[1])(run_extract(config_path)),
         )
+        if result.get("semantic_profile_review_required"):
+            auto_review = maybe_request_review_state(
+                config_path,
+                review_type="project_profile_pending_review",
+                reason="workspace semantic profile was generated from extracted evidence and should be reviewed before formal writing and figure decisions",
+                requested_by_command="extract",
+                context={
+                    "stage": "extract",
+                    "semantic_profile_json": result.get("semantic_profile_json", ""),
+                    "semantic_profile_status": (result.get("semantic_profile_review_status") or {}).get("status", ""),
+                },
+            )
+            _record_workspace_state(config_path, "extract", {**result, "auto_review_state": auto_review})
         print(f"material_pack_json: {result['material_pack_json']}")
         print(f"material_pack_md: {result['material_pack_md']}")
+        if result.get("semantic_profile_json"):
+            print(f"semantic_profile_json: {result['semantic_profile_json']}")
         return 0
 
     if args.command == "extract-code":

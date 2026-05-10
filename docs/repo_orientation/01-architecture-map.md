@@ -117,7 +117,7 @@
 - `tools/core/figure_assets.py`
   - 兼容 shim；live orchestrator 已迁到 `tools/core/figures/orchestrator.py`
   - 正式图件决策器
-  - 合并 builtin 图、static 图、ER 图、PlantUML 图、AI override 图
+  - 合并 AI mainline 图、static 图、ER 图、PlantUML 图
   - 维护最终 `figure_map`
   - 管理 `dbdia` / Graphviz WASM / PlantUML 的本地运行时
 
@@ -305,5 +305,5 @@
 
 - 真正的业务收口点不是 shell wrapper，而是 `tools/core/*`
 - 这仓库最强的约束层不在 DOCX 构建器，而在 `writing.py` 和 `workspace_checks.py`
-- 图件链已经不是单一 renderer，而是 “deterministic + static + ER + PlantUML + AI override” 的统一解析器
+- 图件链已经不是单一 renderer，而是 “AI mainline + static + ER + PlantUML” 的统一解析器
 - bundle 示例 workspace 被故意做成只读入口，真实项目必须走独立 workspace

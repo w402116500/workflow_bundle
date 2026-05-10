@@ -4,6 +4,35 @@ from pathlib import Path
 from typing import Any
 
 from core.shared.project_common import material_output_paths, read_json, read_text_safe
+from core.shared.semantic_profile import (
+    load_semantic_profile,
+    semantic_builtin_domain_packs_enabled,
+    semantic_entity_columns,
+    semantic_entity_label,
+    semantic_field_label,
+    semantic_preferred_resources,
+    semantic_relationship_label,
+    semantic_resource_alias,
+    semantic_resource_priority,
+)
+
+ER_TECHNICAL_TABLE_NAMES = frozenset(
+    {
+        "hibernate_sequence",
+        "flyway_schema_history",
+        "qrtz_blob_triggers",
+        "qrtz_calendars",
+        "qrtz_cron_triggers",
+        "qrtz_fired_triggers",
+        "qrtz_job_details",
+        "qrtz_locks",
+        "qrtz_paused_trigger_grps",
+        "qrtz_scheduler_state",
+        "qrtz_simple_triggers",
+        "qrtz_simprop_triggers",
+        "qrtz_triggers",
+    }
+)
 
 
 def _figure_no_slug(figure_no: str) -> str:
@@ -31,9 +60,11 @@ def _default_static_output_name(figure_no: str) -> str:
 
 ER_EXACT_LABELS = {
     "accommodation_order": "住宿申请",
+    "action": "操作权限",
     "apply_change": "调宿申请",
     "assing_bed": "宿舍分配",
     "assign_bed": "宿舍分配",
+    "audit_log": "审计日志",
     "book": "图书",
     "book_catalog": "图书目录",
     "borrow": "借阅",
@@ -47,11 +78,15 @@ ER_EXACT_LABELS = {
     "part_replacement": "配件更换",
     "monitor_record": "监测记录",
     "build": "楼栋",
+    "category": "分类",
     "class": "班级",
     "college": "学院",
     "dorm_room": "宿舍",
     "dormitory_feedback_log": "宿舍反馈",
     "dormitory_room": "宿舍",
+    "exam": "考试",
+    "exam_record": "考试记录",
+    "exam_record_level": "成绩等级",
     "feedback": "反馈",
     "inventory": "库存",
     "into": "入住",
@@ -61,8 +96,14 @@ ER_EXACT_LABELS = {
     "menu": "菜单",
     "notice": "公告",
     "order_item": "订单项",
+    "page": "页面",
     "payment": "支付",
     "product": "商品",
+    "question": "题目",
+    "question_category": "题目分类",
+    "question_level": "题目难度",
+    "question_option": "题目选项",
+    "question_type": "题目类型",
     "reader": "读者",
     "repair": "报修",
     "repair_work_order": "报修工单",
@@ -74,10 +115,12 @@ ER_EXACT_LABELS = {
     "stu_bed": "床位",
     "teacher": "教师",
     "user": "用户",
+    "upload_download": "文件上传下载",
 }
 ER_TOKEN_LABELS = {
     "access": "访问",
     "account": "账号",
+    "action": "操作",
     "address": "地址",
     "admin": "管理员",
     "alert": "告警",
@@ -97,6 +140,7 @@ ER_TOKEN_LABELS = {
     "catalog": "目录",
     "category": "分类",
     "change": "变更",
+    "check": "校验",
     "class": "班级",
     "classes": "班级",
     "code": "编码",
@@ -110,6 +154,7 @@ ER_TOKEN_LABELS = {
     "creator": "创建人",
     "data": "数据",
     "date": "日期",
+    "default": "默认",
     "department": "部门",
     "dept": "部门",
     "description": "描述",
@@ -117,22 +162,28 @@ ER_TOKEN_LABELS = {
     "device": "设备",
     "dorm": "宿舍",
     "email": "邮箱",
+    "end": "结束",
+    "exam": "考试",
     "feedback": "反馈",
     "file": "文件",
     "flow": "流程",
     "goods": "商品",
     "group": "分组",
     "id": "ID",
+    "ids": "ID集合",
     "image": "图片",
     "info": "信息",
     "inventory": "库存",
     "into": "入住",
     "item": "条目",
+    "joiner": "参与人",
     "leave": "离校",
     "level": "级别",
     "log": "日志",
     "major": "专业",
+    "max": "最高",
     "message": "消息",
+    "min": "最低",
     "menu": "菜单",
     "mobile": "手机号",
     "monitor": "监测",
@@ -143,23 +194,31 @@ ER_TOKEN_LABELS = {
     "number": "数量",
     "operator": "操作人",
     "order": "订单",
+    "option": "选项",
+    "pages": "页面集合",
     "parent": "父级",
     "password": "密码",
     "payment": "支付",
+    "page": "页面",
     "permission": "权限",
     "phone": "手机号",
     "price": "价格",
     "product": "商品",
+    "preview": "预览图",
     "publish": "发布",
     "publisher": "发布者",
     "path": "路径",
     "quantity": "数量",
+    "question": "题目",
+    "radio": "单选",
     "reader": "读者",
     "record": "记录",
     "remark": "备注",
     "reason": "原因",
     "replacement": "更换",
     "repair": "报修",
+    "result": "结果",
+    "right": "正确",
     "role": "角色",
     "room": "宿舍",
     "score": "评分",
@@ -168,6 +227,7 @@ ER_TOKEN_LABELS = {
     "sex": "性别",
     "sort": "排序",
     "source": "来源",
+    "start": "开始",
     "status": "状态",
     "storey": "楼层",
     "story": "楼层",
@@ -177,6 +237,7 @@ ER_TOKEN_LABELS = {
     "target": "目标",
     "template": "模板",
     "time": "时间",
+    "answer": "答案",
     "title": "标题",
     "total": "总数",
     "type": "类型",
@@ -196,14 +257,27 @@ def _contains_cjk(text: str) -> bool:
 def _extract_sql_comment(text: str) -> str:
     import re
 
-    match = re.search(r"COMMENT\s*=\s*'([^']+)'", text, flags=re.IGNORECASE)
+    match = re.search(r"COMMENT\s*=?\s*(['\"])", text, flags=re.IGNORECASE)
     if not match:
-        match = re.search(r'COMMENT\s*=\s*"([^"]+)"', text, flags=re.IGNORECASE)
-    if not match:
-        match = re.search(r"COMMENT\s+'([^']+)'", text, flags=re.IGNORECASE)
-    if not match:
-        match = re.search(r'COMMENT\s+"([^"]+)"', text, flags=re.IGNORECASE)
-    return str(match.group(1)).strip() if match else ""
+        return ""
+    quote = match.group(1)
+    chars: list[str] = []
+    index = match.end()
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and index + 1 < len(text) and text[index + 1] == quote:
+            chars.append(quote)
+            index += 2
+            continue
+        if char == quote:
+            if index + 1 < len(text) and text[index + 1] == quote:
+                chars.append(quote)
+                index += 2
+                continue
+            break
+        chars.append(char)
+        index += 1
+    return "".join(chars).strip()
 
 
 def _compact_chinese_label(text: str) -> str:
@@ -211,8 +285,20 @@ def _compact_chinese_label(text: str) -> str:
 
     label = str(text or "").strip()
     label = re.sub(r"[`\"'（）()【】\[\]{}]", "", label)
+    label = re.split(r"[，,；;。.!！?？:：、]", label, maxsplit=1)[0]
+    label = re.sub(r"[^\w\u4e00-\u9fff]+", "", label, flags=re.UNICODE)
     label = re.sub(r"\s+", "", label)
-    label = re.sub(r"(数据表|信息表|记录表|关系表|明细表|表)$", "", label)
+    label = re.sub(r"(数据表|信息表|关系表|明细表|表)$", "", label)
+    if len(label) > 12:
+        return ""
+    if label in {"主键", "外键"}:
+        return ""
+    if re.search(r"(?i)id$", label):
+        return ""
+    if "主键" in label and len(label) > 4:
+        return ""
+    if any(token in label for token in ("当前", "对应", "可以用于", "连在一起", "比如")):
+        return ""
     return label
 
 
@@ -223,12 +309,26 @@ def _identifier_parts(text: str) -> list[str]:
     return [part.lower() for part in re.findall(r"[A-Za-z0-9]+", raw) if part]
 
 
-def _translate_identifier_label(text: str, fallback: str) -> str:
+def _translate_identifier_label(
+    text: str,
+    fallback: str,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    entity: str = "",
+    enable_builtin_domain_packs: bool = True,
+) -> str:
     raw = str(text or "").strip()
     if not raw:
         return fallback
+    profile_label = semantic_field_label(semantic_profile, raw, "", entity=entity) if entity else ""
+    if not profile_label:
+        profile_label = semantic_entity_label(semantic_profile, raw, "")
+    if profile_label:
+        return _compact_chinese_label(profile_label) or profile_label
     if _contains_cjk(raw):
         return _compact_chinese_label(raw) or fallback
+    if not enable_builtin_domain_packs:
+        return fallback
     exact = ER_EXACT_LABELS.get(raw.lower())
     if exact:
         return exact
@@ -248,10 +348,25 @@ def _translate_identifier_label(text: str, fallback: str) -> str:
     return fallback
 
 
-def _unique_chinese_label(text: str, fallback: str, used: set[str], preferred: str = "") -> str:
+def _unique_chinese_label(
+    text: str,
+    fallback: str,
+    used: set[str],
+    preferred: str = "",
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    entity: str = "",
+    enable_builtin_domain_packs: bool = True,
+) -> str:
     base = _compact_chinese_label(preferred) if preferred and _contains_cjk(preferred) else ""
     if not base:
-        base = _translate_identifier_label(text, fallback)
+        base = _translate_identifier_label(
+            text,
+            fallback,
+            semantic_profile,
+            entity=entity,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        )
     candidate = base
     index = 2
     while candidate in used:
@@ -261,8 +376,27 @@ def _unique_chinese_label(text: str, fallback: str, used: set[str], preferred: s
     return candidate
 
 
-def _er_relationship_label(target_label: str, current_label: str) -> str:
+def _er_relationship_label(
+    target_label: str,
+    current_label: str,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    target_key: str = "",
+    current_key: str = "",
+    enable_builtin_domain_packs: bool = True,
+) -> str:
+    profile_label = semantic_relationship_label(
+        semantic_profile,
+        target_label,
+        current_label,
+        target_key=target_key,
+        current_key=current_key,
+    )
+    if profile_label:
+        return profile_label
     pair = (target_label, current_label)
+    if not enable_builtin_domain_packs:
+        return "关联"
     domain_relationships = {
         ("角色", "用户"): "授权",
         ("图书", "借阅记录"): "借出",
@@ -275,6 +409,15 @@ def _er_relationship_label(target_label: str, current_label: str) -> str:
         ("订单", "订单项"): "包含明细",
         ("订单", "支付"): "支付",
         ("用户", "订单"): "下单",
+        ("用户", "考试"): "创建考试",
+        ("用户", "考试记录"): "参加考试",
+        ("考试", "考试记录"): "产生记录",
+        ("考试", "题目"): "组卷",
+        ("题目", "题目选项"): "设置选项",
+        ("题目分类", "题目"): "归类",
+        ("题目类型", "题目"): "定义题型",
+        ("题目难度", "题目"): "标注难度",
+        ("成绩等级", "考试记录"): "评定等级",
         ("座位", "预约"): "被预约",
         ("用户", "预约"): "提交预约",
         ("楼栋", "楼层"): "包含楼层",
@@ -621,25 +764,206 @@ def _resolve_project_member(project_root: Path, raw_path: str | None) -> Path | 
     return path.resolve() if path.is_absolute() else (project_root / path).resolve()
 
 
+def _iter_sql_create_table_blocks(sql_text: str):
+    import re
+
+    def strip_sql_comments(text: str) -> str:
+        chars: list[str] = []
+        quote: str | None = None
+        index = 0
+        while index < len(text):
+            char = text[index]
+            next_char = text[index + 1] if index + 1 < len(text) else ""
+            if quote:
+                chars.append(char)
+                if char == "\\" and next_char == quote:
+                    chars.append(next_char)
+                    index += 2
+                    continue
+                if char == quote:
+                    if next_char == quote:
+                        chars.append(next_char)
+                        index += 2
+                        continue
+                    quote = None
+                index += 1
+                continue
+            if char in {"'", '"', "`"}:
+                quote = char
+                chars.append(char)
+                index += 1
+                continue
+            if char == "-" and next_char == "-":
+                while index < len(text) and text[index] not in "\r\n":
+                    chars.append(" ")
+                    index += 1
+                continue
+            if char == "#":
+                while index < len(text) and text[index] not in "\r\n":
+                    chars.append(" ")
+                    index += 1
+                continue
+            if char == "/" and next_char == "*":
+                chars.extend("  ")
+                index += 2
+                while index < len(text):
+                    if text[index] == "*" and index + 1 < len(text) and text[index + 1] == "/":
+                        chars.extend("  ")
+                        index += 2
+                        break
+                    chars.append("\n" if text[index] in "\r\n" else " ")
+                    index += 1
+                continue
+            chars.append(char)
+            index += 1
+        return "".join(chars)
+
+    def unquote_identifier(raw: str) -> str:
+        value = str(raw or "").strip()
+        if value.startswith("`") and value.endswith("`") and len(value) >= 2:
+            value = value[1:-1]
+        return value.strip()
+
+    def find_statement_end(start_index: int) -> int:
+        quote: str | None = None
+        index = start_index
+        while index < len(sql_text):
+            char = sql_text[index]
+            if quote:
+                if char == quote and (index == 0 or sql_text[index - 1] != "\\"):
+                    quote = None
+            elif char in {"'", '"', "`"}:
+                quote = char
+            elif char == ";":
+                return index
+            index += 1
+        return len(sql_text)
+
+    sql_text = strip_sql_comments(sql_text)
+    create_re = re.compile(r"\bCREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+", flags=re.IGNORECASE)
+    position = 0
+    while True:
+        match = create_re.search(sql_text, position)
+        if not match:
+            break
+        cursor = match.end()
+        paren_index = sql_text.find("(", cursor)
+        if paren_index < 0:
+            break
+        raw_name = sql_text[cursor:paren_index].strip()
+        raw_name = re.sub(r"\s+", "", raw_name)
+        if not raw_name:
+            position = paren_index + 1
+            continue
+        table_name = unquote_identifier(raw_name.split(".")[-1])
+
+        depth = 0
+        quote: str | None = None
+        close_index: int | None = None
+        index = paren_index
+        while index < len(sql_text):
+            char = sql_text[index]
+            if quote:
+                if char == quote and (index == 0 or sql_text[index - 1] != "\\"):
+                    quote = None
+            elif char in {"'", '"', "`"}:
+                quote = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    close_index = index
+                    break
+            index += 1
+        if close_index is None:
+            break
+
+        option_end = find_statement_end(close_index + 1)
+        body = sql_text[paren_index + 1 : close_index]
+        options = sql_text[close_index + 1 : option_end]
+        yield table_name, body, options
+        position = option_end + 1
+
+
+def parse_sql_table_names(database_file: Path | None) -> list[str]:
+    if database_file is None or not database_file.exists() or database_file.is_dir():
+        return []
+    text = read_text_safe(database_file)
+    names: list[str] = []
+    for table_name, _body, _options in _iter_sql_create_table_blocks(text):
+        table_name = str(table_name or "").strip()
+        if not table_name or table_name.lower() in ER_TECHNICAL_TABLE_NAMES or table_name in names:
+            continue
+        names.append(table_name)
+    return names
+
+
 def _parse_sql_table_details(database_file: Path | None) -> list[dict[str, Any]]:
     import re
 
     if database_file is None or not database_file.exists():
         return []
     text = read_text_safe(database_file)
-    pattern = re.compile(
-        r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?\s*\((.*?)\)\s*(?:ENGINE|COMMENT|;)",
-        flags=re.IGNORECASE | re.DOTALL,
-    )
+
+    def split_table_items(body: str) -> list[str]:
+        items: list[str] = []
+        current: list[str] = []
+        depth = 0
+        quote: str | None = None
+        index = 0
+        while index < len(body):
+            char = body[index]
+            current.append(char)
+            if quote:
+                if char == quote and (index == 0 or body[index - 1] != "\\"):
+                    quote = None
+            elif char in {"'", '"', "`"}:
+                quote = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth = max(0, depth - 1)
+            elif char == "," and depth == 0:
+                current.pop()
+                item = "".join(current).strip()
+                if item:
+                    items.append(item)
+                current = []
+            index += 1
+        tail = "".join(current).strip()
+        if tail:
+            items.append(tail)
+        return items
+
+    def extract_primary_key_names(raw_item: str) -> list[str]:
+        names: list[str] = []
+        key_match = re.search(r"PRIMARY\s+KEY(?:\s+USING\s+\w+)?\s*\(([^)]*)\)", raw_item, flags=re.IGNORECASE)
+        if not key_match:
+            return names
+        raw_names = key_match.group(1)
+        for backtick_name in re.findall(r"`([A-Za-z0-9_]+)`", raw_names):
+            if backtick_name not in names:
+                names.append(backtick_name)
+        for bare_name in re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\b", re.sub(r"`[^`]+`", " ", raw_names)):
+            upper = bare_name.upper()
+            if upper in {"ASC", "DESC", "KEY", "PRIMARY", "USING", "BTREE", "HASH"}:
+                continue
+            if bare_name not in names:
+                names.append(bare_name)
+        return names
+
     details: list[dict[str, Any]] = []
-    for table_name, body in pattern.findall(text):
+    for table_name, body, options in _iter_sql_create_table_blocks(text):
+        if str(table_name).strip().lower() in ER_TECHNICAL_TABLE_NAMES:
+            continue
         primary_keys: set[str] = set()
-        for key_match in re.findall(r"PRIMARY KEY\s*\(([^)]*)\)", body, flags=re.IGNORECASE):
-            for name in re.findall(r"`([A-Za-z0-9_]+)`", key_match):
-                primary_keys.add(name)
+        table_items = split_table_items(body)
+        for item in table_items:
+            primary_keys.update(extract_primary_key_names(item))
         columns: list[dict[str, Any]] = []
-        for raw_line in body.splitlines():
-            clean = raw_line.strip().rstrip(",")
+        for raw_item in table_items:
+            clean = raw_item.strip().rstrip(",")
             upper = clean.upper()
             if not clean or upper.startswith(("PRIMARY KEY", "KEY ", "UNIQUE KEY", "CONSTRAINT", "INDEX ", "UNIQUE INDEX", "FOREIGN KEY")):
                 continue
@@ -647,15 +971,17 @@ def _parse_sql_table_details(database_file: Path | None) -> list[dict[str, Any]]
             if not match:
                 continue
             column_name = str(match.group(1) or "").strip()
+            column_tail = str(match.group(3) or "")
+            is_primary = column_name in primary_keys or bool(re.search(r"\bPRIMARY\s+KEY\b", column_tail, flags=re.IGNORECASE))
             columns.append(
                 {
                     "name": column_name,
-                    "is_primary": column_name in primary_keys,
-                    "label": _extract_sql_comment(str(match.group(3) or "")),
+                    "is_primary": is_primary,
+                    "label": _extract_sql_comment(column_tail),
                 }
             )
         if columns:
-            table_comment = _extract_sql_comment(body)
+            table_comment = _extract_sql_comment(options)
             details.append({"table": table_name, "label": table_comment, "columns": columns})
     return details
 
@@ -819,12 +1145,24 @@ FRONTEND_API_RESOURCE_ALIASES = {
     "dormitory_feedback_log": "dormitory_feedback_log",
     "dormitoryroom": "dormitory_room",
     "dormitory_room": "dormitory_room",
+    "examrecord": "exam_record",
+    "exam_record": "exam_record",
+    "examrecordlevel": "exam_record_level",
+    "exam_record_level": "exam_record_level",
     "login": "user",
     "logout": "user",
     "orders": "order",
     "orderitem": "order_item",
     "order_item": "order_item",
     "products": "product",
+    "questioncategory": "question_category",
+    "question_category": "question_category",
+    "questionlevel": "question_level",
+    "question_level": "question_level",
+    "questionoption": "question_option",
+    "question_option": "question_option",
+    "questiontype": "question_type",
+    "question_type": "question_type",
     "repairworkorder": "repair_work_order",
     "repair_work_order": "repair_work_order",
     "schoolmajor": "school_major",
@@ -833,6 +1171,8 @@ FRONTEND_API_RESOURCE_ALIASES = {
     "signup": "user",
     "stubed": "stu_bed",
     "stu_bed": "stu_bed",
+    "uploaddownload": "upload_download",
+    "upload_download": "upload_download",
     "workorder": "work_order",
     "work_order": "work_order",
 }
@@ -850,12 +1190,20 @@ FRONTEND_API_RESOURCE_PRIORITY = {
     "borrow_order": 80,
     "borrow": 85,
     "borrow_audit_log": 90,
+    "exam": 92,
+    "question": 94,
     "product": 95,
     "goods": 100,
+    "exam_record": 102,
     "order": 105,
     "order_item": 110,
+    "question_option": 112,
+    "question_type": 114,
     "cart": 115,
+    "question_category": 116,
+    "question_level": 118,
     "payment": 120,
+    "exam_record_level": 122,
     "reservation": 125,
     "seat": 130,
     "slot": 135,
@@ -877,10 +1225,21 @@ FRONTEND_API_RESOURCE_PRIORITY = {
     "into": 240,
     "leave": 250,
     "menu": 260,
+    "action": 270,
+    "page": 280,
+    "upload_download": 290,
 }
 FRONTEND_API_ER_PREFERRED_RESOURCES = (
     "user",
     "role",
+    "exam",
+    "question",
+    "exam_record",
+    "question_option",
+    "question_type",
+    "question_category",
+    "question_level",
+    "exam_record_level",
     "reader",
     "book_catalog",
     "book",
@@ -913,9 +1272,14 @@ FRONTEND_API_ER_MAX_ENTITIES = 7
 FRONTEND_API_ER_MIN_CLOSED_CORE_ENTITIES = 5
 FRONTEND_API_ER_MAX_COLUMNS = 3
 FRONTEND_API_ER_MAX_RELATIONSHIPS = 8
+SQL_ER_MAX_ENTITIES = 8
+SQL_ER_MIN_CLOSED_CORE_ENTITIES = 5
+SQL_ER_MAX_COLUMNS = 4
+SQL_ER_MAX_RELATIONSHIPS = 8
 FRONTEND_API_RESOURCE_COLUMNS = {
     "user": ["user_id", "user_name", "role_id", "phone", "status"],
     "role": ["role_id", "role_name", "remark", "status"],
+    "action": ["action_id", "action_name", "action_description", "default_check"],
     "reader": ["reader_id", "reader_name", "phone", "status"],
     "teacher": ["teacher_id", "teacher_name", "phone", "status"],
     "book": ["book_id", "book_name", "category_id", "inventory_count", "status"],
@@ -929,6 +1293,15 @@ FRONTEND_API_RESOURCE_COLUMNS = {
     "order": ["order_id", "user_id", "order_status", "total_amount"],
     "order_item": ["item_id", "order_id", "product_id", "quantity"],
     "payment": ["payment_id", "order_id", "amount", "status"],
+    "exam": ["exam_id", "exam_name", "exam_score", "exam_start_date", "exam_end_date"],
+    "exam_record": ["exam_record_id", "exam_id", "exam_joiner_id", "exam_join_score", "exam_result_level"],
+    "exam_record_level": ["level_id", "level_name", "min_score", "max_score"],
+    "page": ["page_id", "page_name", "page_path", "parent_id"],
+    "question": ["question_id", "question_name", "question_type_id", "question_score", "question_level_id"],
+    "question_category": ["category_id", "category_name", "parent_id", "status"],
+    "question_level": ["level_id", "level_name", "level_score", "status"],
+    "question_option": ["option_id", "question_id", "option_name", "is_right"],
+    "question_type": ["type_id", "type_name", "type_code", "status"],
     "reservation": ["reservation_id", "user_id", "seat_id", "reserve_time", "status"],
     "seat": ["seat_id", "seat_no", "area_name", "status"],
     "slot": ["slot_id", "start_time", "end_time", "status"],
@@ -955,6 +1328,7 @@ FRONTEND_API_RESOURCE_COLUMNS = {
     "into": ["into_id", "student_id", "room_id", "into_time", "status"],
     "leave": ["leave_id", "student_id", "leave_time", "reason", "status"],
     "menu": ["menu_id", "menu_name", "parent_id", "path"],
+    "upload_download": ["file_id", "file_name", "file_url", "upload_time"],
 }
 FRONTEND_API_RESOURCE_SKIP = {
     "captcha",
@@ -962,12 +1336,18 @@ FRONTEND_API_RESOURCE_SKIP = {
     "download",
     "export",
     "file",
+    "hibernate_sequence",
     "import",
     "upload",
 }
 
 
-def _normalize_frontend_api_resource(raw_resource: str) -> str:
+def _normalize_frontend_api_resource(
+    raw_resource: str,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = True,
+) -> str:
     import re
 
     raw = str(raw_resource or "").strip().strip("/")
@@ -978,30 +1358,46 @@ def _normalize_frontend_api_resource(raw_resource: str) -> str:
     if not key:
         return ""
     compact = key.replace("_", "")
-    normalized = FRONTEND_API_RESOURCE_ALIASES.get(key) or FRONTEND_API_RESOURCE_ALIASES.get(compact) or key
+    semantic_alias = semantic_resource_alias(semantic_profile, key) or semantic_resource_alias(semantic_profile, compact)
+    normalized = semantic_alias or (
+        FRONTEND_API_RESOURCE_ALIASES.get(key) or FRONTEND_API_RESOURCE_ALIASES.get(compact) if enable_builtin_domain_packs else ""
+    ) or key
     if normalized.endswith("ies") and len(normalized) > 3:
         normalized = normalized[:-3] + "y"
     elif normalized.endswith("s") and normalized not in {"classes"} and len(normalized) > 1:
         normalized = normalized[:-1]
-    return FRONTEND_API_RESOURCE_ALIASES.get(normalized, normalized)
+    if semantic_resource_alias(semantic_profile, normalized):
+        return semantic_resource_alias(semantic_profile, normalized)
+    if enable_builtin_domain_packs:
+        return FRONTEND_API_RESOURCE_ALIASES.get(normalized, normalized)
+    return normalized
 
 
-def _frontend_api_resource_names(project_root: Path, frontend_path: str | None) -> list[str]:
+def _frontend_api_resource_names(
+    project_root: Path,
+    frontend_path: str | None,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = True,
+) -> list[str]:
     import re
 
     resources: list[str] = []
     seen: set[str] = set()
 
     def collect(raw_resource: str) -> None:
-        resource = _normalize_frontend_api_resource(raw_resource)
+        resource = _normalize_frontend_api_resource(
+            raw_resource,
+            semantic_profile,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        )
         if not resource or resource in FRONTEND_API_RESOURCE_SKIP or resource in seen:
             return
         seen.add(resource)
         resources.append(resource)
 
     for database_file in sorted(project_root.rglob("*.sql")):
-        text = read_text_safe(database_file)
-        for table_name in re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?", text, flags=re.IGNORECASE):
+        for table_name in parse_sql_table_names(database_file):
             collect(table_name)
 
     for source_file in sorted(project_root.rglob("*Controller.java")):
@@ -1010,7 +1406,16 @@ def _frontend_api_resource_names(project_root: Path, frontend_path: str | None) 
 
     frontend_dir = _resolve_project_member(project_root, frontend_path)
     if frontend_dir is None or not frontend_dir.exists():
-        resources.sort(key=lambda item: (FRONTEND_API_RESOURCE_PRIORITY.get(item, 10_000), item))
+        resources.sort(
+            key=lambda item: (
+                semantic_resource_priority(
+                    semantic_profile,
+                    item,
+                    FRONTEND_API_RESOURCE_PRIORITY.get(item, 10_000) if enable_builtin_domain_packs else 10_000,
+                ),
+                item,
+            )
+        )
         return resources[:14]
 
     scan_root = frontend_dir / "src" / "api"
@@ -1028,13 +1433,30 @@ def _frontend_api_resource_names(project_root: Path, frontend_path: str | None) 
                 continue
             collect(parts[1])
 
-    resources.sort(key=lambda item: (FRONTEND_API_RESOURCE_PRIORITY.get(item, 10_000), item))
+    resources.sort(
+        key=lambda item: (
+            semantic_resource_priority(
+                semantic_profile,
+                item,
+                FRONTEND_API_RESOURCE_PRIORITY.get(item, 10_000) if enable_builtin_domain_packs else 10_000,
+            ),
+            item,
+        )
+    )
     return resources[:14]
 
 
-def _select_frontend_er_resources(resources: list[str]) -> list[str]:
+def _select_frontend_er_resources(
+    resources: list[str],
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = True,
+) -> list[str]:
     selected: list[str] = []
-    for resource in FRONTEND_API_ER_PREFERRED_RESOURCES:
+    preferred_resources = semantic_preferred_resources(semantic_profile)
+    if not preferred_resources and enable_builtin_domain_packs:
+        preferred_resources = list(FRONTEND_API_ER_PREFERRED_RESOURCES)
+    for resource in preferred_resources:
         if resource in resources and resource not in selected:
             selected.append(resource)
     if len(selected) >= FRONTEND_API_ER_MIN_CLOSED_CORE_ENTITIES:
@@ -1048,16 +1470,79 @@ def _select_frontend_er_resources(resources: list[str]) -> list[str]:
     return selected[:FRONTEND_API_ER_MAX_ENTITIES]
 
 
-def _frontend_api_entity_details(project_root: Path, frontend_path: str | None) -> list[dict[str, Any]]:
+def _select_sql_er_table_details(
+    table_details: list[dict[str, Any]],
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = True,
+) -> list[dict[str, Any]]:
+    by_table = {str(item.get("table") or "").strip(): item for item in table_details if str(item.get("table") or "").strip()}
+    selected: list[dict[str, Any]] = []
+    preferred_resources = semantic_preferred_resources(semantic_profile)
+    if not preferred_resources and enable_builtin_domain_packs:
+        preferred_resources = list(FRONTEND_API_ER_PREFERRED_RESOURCES)
+    for resource in preferred_resources:
+        detail = by_table.get(resource) or by_table.get(semantic_resource_alias(semantic_profile, resource))
+        if detail and detail not in selected:
+            selected.append(detail)
+        if len(selected) >= SQL_ER_MAX_ENTITIES:
+            return selected
+    if len(selected) >= SQL_ER_MIN_CLOSED_CORE_ENTITIES:
+        return selected[:SQL_ER_MAX_ENTITIES]
+    for detail in table_details:
+        if detail in selected:
+            continue
+        selected.append(detail)
+        if len(selected) >= SQL_ER_MAX_ENTITIES:
+            break
+    return selected[:SQL_ER_MAX_ENTITIES]
+
+
+def _frontend_api_entity_details(
+    project_root: Path,
+    frontend_path: str | None,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = True,
+) -> list[dict[str, Any]]:
     details: list[dict[str, Any]] = []
-    for resource in _select_frontend_er_resources(_frontend_api_resource_names(project_root, frontend_path)):
-        columns = FRONTEND_API_RESOURCE_COLUMNS.get(resource)
-        if not columns:
+    resources = _frontend_api_resource_names(
+        project_root,
+        frontend_path,
+        semantic_profile,
+        enable_builtin_domain_packs=enable_builtin_domain_packs,
+    )
+    for resource in _select_frontend_er_resources(
+        resources,
+        semantic_profile,
+        enable_builtin_domain_packs=enable_builtin_domain_packs,
+    ):
+        profile_columns = semantic_entity_columns(semantic_profile, resource)
+        columns = FRONTEND_API_RESOURCE_COLUMNS.get(resource) if enable_builtin_domain_packs else None
+        if profile_columns:
+            detail_columns = [
+                {
+                    "name": str(column.get("name") or column.get("label") or "").strip(),
+                    "label": str(column.get("label") or "").strip(),
+                    "is_primary": bool(column.get("is_primary")),
+                }
+                for column in profile_columns[:FRONTEND_API_ER_MAX_COLUMNS]
+            ]
+        elif not columns:
             columns = [f"{resource}_id", f"{resource}_name", "status", "create_time"]
-        detail_columns: list[dict[str, Any]] = []
-        for index, column_name in enumerate(columns[:FRONTEND_API_ER_MAX_COLUMNS]):
-            detail_columns.append({"name": column_name, "is_primary": index == 0 or column_name.endswith("_id") and index == 0})
-        label = _translate_identifier_label(resource, "")
+            detail_columns = []
+            for index, column_name in enumerate(columns[:FRONTEND_API_ER_MAX_COLUMNS]):
+                detail_columns.append({"name": column_name, "is_primary": index == 0 or column_name.endswith("_id") and index == 0})
+        else:
+            detail_columns = []
+            for index, column_name in enumerate(columns[:FRONTEND_API_ER_MAX_COLUMNS]):
+                detail_columns.append({"name": column_name, "is_primary": index == 0 or column_name.endswith("_id") and index == 0})
+        label = _translate_identifier_label(
+            resource,
+            "",
+            semantic_profile,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        )
         if not label:
             continue
         details.append({"table": resource, "label": label, "columns": detail_columns})
@@ -1141,8 +1626,26 @@ def _sanitize_dbdia_identifier(text: str, fallback: str = "关联") -> str:
     return normalized
 
 
-def _generic_er_relationship_name(target_label: str, current_label: str) -> str:
-    return _sanitize_dbdia_identifier(_er_relationship_label(target_label, current_label), fallback="关联")
+def _generic_er_relationship_name(
+    target_label: str,
+    current_label: str,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    target_key: str = "",
+    current_key: str = "",
+    enable_builtin_domain_packs: bool = True,
+) -> str:
+    return _sanitize_dbdia_identifier(
+        _er_relationship_label(
+            target_label,
+            current_label,
+            semantic_profile,
+            target_key=target_key,
+            current_key=current_key,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        ),
+        fallback="关联",
+    )
 
 
 def _build_generic_er_dsl(
@@ -1150,6 +1653,9 @@ def _build_generic_er_dsl(
     fallback_table_names: list[str],
     *,
     max_relationships: int | None = None,
+    max_columns_per_entity: int = 6,
+    semantic_profile: dict[str, Any] | None = None,
+    enable_builtin_domain_packs: bool = True,
 ) -> str:
     entity_lines: list[str] = []
     table_names: list[str] = []
@@ -1162,15 +1668,30 @@ def _build_generic_er_dsl(
             continue
         seen_tables.add(table_name)
         table_names.append(table_name)
-        entity_label = _unique_chinese_label(table_name, "实体", used_entity_labels, str(detail.get("label") or ""))
+        entity_label = _unique_chinese_label(
+            table_name,
+            "实体",
+            used_entity_labels,
+            str(detail.get("label") or ""),
+            semantic_profile,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        )
         entity_labels[table_name] = entity_label
         attributes: list[str] = []
         used_attribute_labels: set[str] = set()
-        for column in detail.get("columns", [])[:6]:
+        for column in detail.get("columns", [])[:max_columns_per_entity]:
             name = str(column.get("name") or "").strip()
             if not name:
                 continue
-            attribute_label = _unique_chinese_label(name, "字段", used_attribute_labels, str(column.get("label") or ""))
+            attribute_label = _unique_chinese_label(
+                name,
+                "字段",
+                used_attribute_labels,
+                str(column.get("label") or ""),
+                semantic_profile,
+                entity=table_name,
+                enable_builtin_domain_packs=enable_builtin_domain_packs,
+            )
             attributes.append(f"_{attribute_label}_" if column.get("is_primary") else attribute_label)
         if not attributes:
             attributes = ["_ID_"]
@@ -1182,7 +1703,13 @@ def _build_generic_er_dsl(
             continue
         seen_tables.add(table_name)
         table_names.append(table_name)
-        entity_label = _unique_chinese_label(table_name, "实体", used_entity_labels)
+        entity_label = _unique_chinese_label(
+            table_name,
+            "实体",
+            used_entity_labels,
+            semantic_profile=semantic_profile,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        )
         entity_labels[table_name] = entity_label
         entity_lines.append(f"{entity_label}(_ID_)")
 
@@ -1194,6 +1721,8 @@ def _build_generic_er_dsl(
         if not current_table:
             continue
         for column in detail.get("columns", []):
+            if column.get("is_primary"):
+                continue
             target = _infer_relationship_target(current_table, str(column.get("name") or ""), table_names)
             if not target:
                 continue
@@ -1201,9 +1730,32 @@ def _build_generic_er_dsl(
             if pair in relation_seen:
                 continue
             relation_seen.add(pair)
-            target_label = entity_labels.get(target, _translate_identifier_label(target, "实体"))
-            current_label = entity_labels.get(current_table, _translate_identifier_label(current_table, "实体"))
-            relation_base = _generic_er_relationship_name(target_label, current_label)
+            target_label = entity_labels.get(
+                target,
+                _translate_identifier_label(
+                    target,
+                    "实体",
+                    semantic_profile,
+                    enable_builtin_domain_packs=enable_builtin_domain_packs,
+                ),
+            )
+            current_label = entity_labels.get(
+                current_table,
+                _translate_identifier_label(
+                    current_table,
+                    "实体",
+                    semantic_profile,
+                    enable_builtin_domain_packs=enable_builtin_domain_packs,
+                ),
+            )
+            relation_base = _generic_er_relationship_name(
+                target_label,
+                current_label,
+                semantic_profile,
+                target_key=target,
+                current_key=current_table,
+                enable_builtin_domain_packs=enable_builtin_domain_packs,
+            )
             relation_name = _unique_relationship_label(relation_base, target_label, current_label, used_relation_labels)
             relation_lines.append(f"{target_label} --- 1 --- < {relation_name} > --- N --- {current_label}")
             if max_relationships is not None and len(relation_lines) >= max_relationships:
@@ -1218,15 +1770,28 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
     from core.figures.reference_library import load_reference_library_records
 
     project_root = Path(manifest.get("project_root") or workspace_root).resolve()
+    semantic_profile = load_semantic_profile(config, workspace_root)
+    enable_builtin_domain_packs = semantic_builtin_domain_packs_enabled(config, semantic_profile)
     source_paths = manifest.get("source_paths", {}) or {}
     database_file = _resolve_project_member(project_root, source_paths.get("database"))
     table_details = _parse_sql_table_details(database_file)
     fallback_table_names = _material_pack_database_table_names(config, workspace_root)
     fallback_table_names = [name for name in fallback_table_names if not _is_placeholder_er_name(name)]
-    frontend_details = _frontend_api_entity_details(project_root, source_paths.get("frontend"))
+    frontend_details = _frontend_api_entity_details(
+        project_root,
+        source_paths.get("frontend"),
+        semantic_profile,
+        enable_builtin_domain_packs=enable_builtin_domain_packs,
+    )
     used_frontend_fallback = False
     if not table_details:
         table_details = _backend_entity_class_details(project_root, source_paths.get("backend"))
+    else:
+        table_details = _select_sql_er_table_details(
+            table_details,
+            semantic_profile,
+            enable_builtin_domain_packs=enable_builtin_domain_packs,
+        )
     if not table_details:
         table_details = frontend_details
         used_frontend_fallback = bool(frontend_details)
@@ -1241,7 +1806,10 @@ def _build_generic_er_spec(config: dict[str, Any], manifest: dict[str, Any], wor
     dsl = _build_generic_er_dsl(
         table_details,
         fallback_table_names,
-        max_relationships=FRONTEND_API_ER_MAX_RELATIONSHIPS if used_frontend_fallback else None,
+        max_relationships=FRONTEND_API_ER_MAX_RELATIONSHIPS if used_frontend_fallback else SQL_ER_MAX_RELATIONSHIPS,
+        max_columns_per_entity=FRONTEND_API_ER_MAX_COLUMNS if used_frontend_fallback else SQL_ER_MAX_COLUMNS,
+        semantic_profile=semantic_profile,
+        enable_builtin_domain_packs=enable_builtin_domain_packs,
     )
     if not dsl:
         return None

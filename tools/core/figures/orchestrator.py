@@ -248,8 +248,8 @@ def _required_ai_figure_defaults(config: dict[str, Any], manifest: dict[str, Any
             "chapter": "第五章 系统实现",
             "diagram_type": "function_structure",
             "intent": (
-                f"绘制 {system_name} 的论文黑白功能结构图，顶部为系统名称，中间为角色/功能分组，底部为竖排子功能模块，"
-                "严格保持论文功能结构图版式而不是概念示意图。"
+                f"绘制 {system_name} 的论文黑白功能结构图，只允许三层结构：顶层系统名称、中层一级功能模块、底层子功能模块，"
+                "严格保持论文功能结构图版式，不得增加角色层、技术层、数据层或额外分组层。"
             ),
         },
     }
@@ -366,7 +366,7 @@ def run_prepare_figures(config_path: Path) -> dict[str, Any]:
             )
             for item in override_blockers
         )
-        raise RuntimeError(f"missing AI override figure assets; run prepare-ai-figures first: {rendered}")
+        raise RuntimeError(f"missing AI mainline figure assets; run prepare-ai-figures first: {rendered}")
 
     missing_required_ai = _missing_required_ai_entries(config, manifest, workspace_root)
     if missing_required_ai:

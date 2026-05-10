@@ -17,7 +17,7 @@
 
 ## 五层约束
 
-- 语义真源：`caption`、`chapter`、`intent`、`diagram_type`、`style_notes` 和项目画像决定图内内容；参考图不能覆盖这些字段。
+- 语义真源：`docs/writing/semantic_profile.json`、`caption`、`chapter`、`intent`、`diagram_type`、`style_notes` 和项目画像决定图内内容；参考图不能覆盖这些字段。
 - reference guide：优先把已验收样图和说明文档冻结到 `docs/images/reference_guides_src/`，再抽成 `reference_guides`；guide 用来约束图法、符号、布局节奏和禁止项。
 - reference image：只参考布局、图法、节点密度、线框风格和连线风格；不得复制参考图中的旧系统名称、旧模块名、旧图题、页码、噪点、错字或边缘装饰。
 - 全局 prompt 合同：`prepare-ai-figures` 会强制追加 `technical-diagram-v2-white-bg-black-text` 合同，`prompt_override` 也不能绕过。
@@ -49,3 +49,4 @@
 - 是否无图内题注、无页眉页脚、无水印、无边缘说明栏。
 - 节点、分组、连线和箭头是否清楚，是否存在压线、断线、悬空线或明显交叉。
 - `prompt_manifest.json` 中对应图号是否为当前非 dry-run `spec_hash`，并记录当前 `prompt_contract_version`。
+- 若 `semantic_profile.json` 是 `pending_review`，先确认并清理 `project_profile_pending_review`，不要把未确认的自动草稿直接当成最终项目语义。

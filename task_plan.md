@@ -1,10 +1,10 @@
 # Task Plan: workflow_bundle workflow generalization implementation
 
 ## Goal
-Implement the generalized `workflow_bundle` roadmap in code: remove blockchain-biased defaults, make intake/extract and chapter skeletons work for ordinary computer-system projects, retire drawio-family deterministic figure generation from the formal mainline, and promote prompt-governed AI figure generation as the required mainline for drawio-family thesis diagrams.
+Maintain the completed generalized `workflow_bundle` mainline and complete the next repair goal: isolate workflow core from workspace/project semantics. The final target is that bundle core owns only process orchestration, schemas, loaders, validation, and neutral fallbacks, while each workspace owns its business/domain semantics for figures, writing, evidence, screenshots, literature routing, and chapter contracts.
 
 ## Current Phase
-Generalized mainline complete; current-facing docs synchronized
+Workflow/workspace semantic isolation implementation
 
 ## Current Follow-up
 - [x] Confirm generalized figure planning/docs are aligned with the live AI-first figure mainline and the retained deterministic ER/PlantUML policy
@@ -41,8 +41,74 @@ Generalized mainline complete; current-facing docs synchronized
 - [x] Validate the current workflow against a fresh real GitHub split-layout ordinary-system project and close the intake/source-path plus AI recovery defects it exposed
 - [x] Review and repair the latest real-workspace `4.1 / 4.2 / 5.1` figure quality issues with semantic AI prompts and frontend-API E-R fallback
 - [x] Fix the follow-up AI prompt overfit audit so dormitory-specific labels and library-domain forbidden terms are domain-aware rather than global defaults
+- [x] Clean current-facing AI figure terminology so active docs and runtime blockers consistently describe drawio-family diagrams as AI mainline assets
+- [x] Fix the review-found SQL E-R parser regressions and AI domain substring false positive
+- [x] Define the workspace-owned semantic profile contract and loading order
+- [x] Move AI figure and deterministic E-R business semantics behind workspace semantic lookup with builtin packs disabled by default
+- [x] Move formal writing semantics and chapter module selection behind workspace semantic profile input with neutral fallback
+- [x] Gate screenshot/code-evidence legacy domain-pack remnants behind explicit workspace/profile switches
+- [x] Add isolation regression tests that prove ordinary projects do not inherit unrelated health/traceability domain semantics
+- [x] Synchronize current-facing workflow docs for semantic profile ownership
 
 ## Phases
+
+### Phase 26: Workflow/Workspace Isolation Contract
+- [x] Define the target isolation boundary: core workflow, workspace profile, fixture/example profile pack, and migration compatibility.
+- [x] Add a workspace semantic profile schema covering `domain`, `entities`, `fields`, `relationships`, `roles`, `modules`, `figures`, `writing`, `literature`, `screenshots`, and `forbidden_terms`.
+- [x] Define resolver precedence: explicit workspace semantic profile -> existing `project_profile` fields -> extracted evidence -> neutral fallback.
+- [x] Define conflict behavior: generated or ambiguous workspace semantics degrade to `project_profile_pending_review` instead of silently becoming final truth.
+- [x] Record the contract in current-facing workflow docs before broad code migration.
+- **Status:** complete for the current implemented review-gate slice; physical legacy-pack extraction remains a follow-up.
+
+### Phase 27: Figure Semantic Isolation
+- [x] Replace global AI figure domain/resource/function label tables with a semantic resolver fed by workspace profile and extracted evidence.
+- [ ] Move remaining library, commerce, dormitory, repair, reservation, exam/question, and approval-like figure compatibility semantics into fixture/example semantic profiles instead of core defaults.
+- [x] Replace global E-R exact labels, token labels, frontend API aliases, preferred resources, fallback columns, and relationship labels with workspace-aware semantic lookup.
+- [ ] Keep only neutral technical fallback labels in core, such as user, role, status, name, record, category, log, file, and generic business object terms.
+- [x] Add tests for profile-owned AI/E-R/code-evidence semantics, missing-profile neutral behavior, and wrong-domain leakage prevention.
+- **Status:** substantially implemented; remaining work is physical migration of compatibility tables.
+
+### Phase 28: Formal Writing Semantic Isolation
+- [x] Move `derive_domain_profile` behavior from hardcoded domain detection to explicit workspace profile plus neutral fallback.
+- [x] Move ordinary-system module definitions for new workspaces into generated workspace profile content.
+- [ ] Move health-record, traceability, and remaining legacy module definitions into explicit profile packs.
+- [ ] Move role alias/order/responsibility matrices into workspace/profile data instead of hardcoded core tables.
+- [x] Move custom workspace chapter module selection into semantic profile input with general-system asset-contract fallback.
+- [x] Gate health/traceability literature query themes behind explicit builtin-domain-pack selection and profile evidence.
+- [ ] Add deeper tests proving formal chapter packets and role matrices do not inherit health, traceability, library, dormitory, exam, or repair semantics unless configured or evidenced.
+- **Status:** implemented for domain/profile/module selection; deeper packet/role-matrix migration remains.
+
+### Phase 29: Evidence, Screenshot, And Domain-Pack Isolation
+- [x] Gate Chapter 5 legacy health/traceability screenshot profile rules behind explicit builtin-domain-pack selection.
+- [x] Gate code-evidence health-record and traceability module specs behind explicit builtin-domain-pack or workspace semantic profile selection.
+- [ ] Move traceability design-table and security-risk specs out of generic extraction assets and behind explicit profile selection.
+- [x] Ensure no implicit title-only detection can activate a legacy domain pack without workspace capability/profile confirmation.
+- [ ] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
+- **Status:** implemented for runtime gating; physical extraction of legacy packs and compatibility warnings remain planned.
+
+### Phase 30: Workspace Generation And Migration
+- [x] During `extract`, emit a workspace-local semantic profile draft from extracted SQL/API/code/docs evidence when no effective profile exists.
+- [x] Mark generated semantic profiles as `pending_review` until the user or workflow reviewer accepts them.
+- [x] Update workspace templates to show semantic profile configuration without making ordinary users hand-write large configs.
+- [ ] Migrate bundled fixtures to carry explicit semantic profiles, so selftest still covers library, dormitory, repair, reservation, analytics, approval, public-service, exam, health-record, and traceability cases without global defaults.
+- [ ] Add compatibility notes for existing workspaces generated before semantic-profile isolation.
+- **Status:** in progress
+
+### Phase 31: Isolation Regression Matrix
+- [x] Add a no-profile ordinary-system regression proving the workflow stays neutral and does not inject old project domains.
+- [x] Add explicit-profile regressions proving configured semantics drive AI prompts, E-R labels, chapter modules, and code-evidence modules.
+- [ ] Add conflict regressions such as medical title without blockchain capability, `embedded` not matching dormitory bed, and `question` not always meaning exam question.
+- [ ] Add artifact-grep regressions over generated prompt manifests, material packs, chapter packets, thesis outline, figure map, and release summaries.
+- [x] Run full `python3 tools/cli.py selftest` after the final isolation patch set.
+- **Status:** current isolation regression slice complete; deeper compatibility-pack migration remains.
+
+### Phase 32: Docs, Versioning, And Release Close-out
+- [x] Update `workflow/README.md`, `WORKSPACE_SPEC.md`, `WORKFLOW_CONFIG_EXAMPLE.md`, `WORKSPACE_CONFIG_FIELD_REFERENCE.md`, `AI_FIGURE_CONTRACT.md`, and command map docs.
+- [x] Update `docs/workflow_generalization_strategy/` with the new isolation architecture and a migration checklist.
+- [x] Update `docs/repo_orientation/` so maintainers know semantic packs are workspace/profile data, not core logic.
+- [x] Update `CHANGELOG.md`, `docs/workflow_optimization_log.md`, `findings.md`, and `progress.md`.
+- [ ] Commit in subsystem-sized batches after green validation, following existing version-management rules.
+- **Status:** planned
 
 ### Generalization Batch 0: Baseline & Guards
 - [x] Read current implementation docs and confirm the generalized execution order
@@ -393,3 +459,14 @@ Generalized mainline complete; current-facing docs synchronized
 - As of the latest 2026-05-04 planning recut, the next formal maintenance step is Phase 24: a repository-structure reorganization blueprint plus minimal package scaffolding, before any broader code/file moves.
 - As of the latest 2026-05-08 AI-mainline cleanup, the drawio-family executable path is no longer formal: `drawio-desktop` bootstrap/export code has been removed from the active renderer layer, `vendor/drawio_desktop/` is ignored/cleaned, and drawio-family thesis diagrams now resolve only through prepared AI PNGs or explicit `static_figure_specs`.
 - As of the latest 2026-05-09 AI quality-gate cleanup, placeholder-style AI PNGs are no longer valid release assets: the real dormitory-management workspace regenerated `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` through Gemini, `prepare-figures -> release-preflight -> release-build -> release-verify` passed, and full selftest is green at `/tmp/workflow_bundle_selftest_f9qeaveh/selftest_summary.json`.
+- As of the latest 2026-05-10 real GitHub regression, `lsgwr/spring-boot-online-exam` has passed the current generalized workflow after two fixes:
+  - exam/question resources are now localized in AI prompt semantics and E-R fallback instead of leaking raw `exam_record` / `question_type` labels
+  - SQL-backed `4.2` E-R generation now sanitizes long comments and caps entity/field/relationship density
+  - final validated workspace: `/tmp/workflow_bundle_real_online_exam_workspace`
+  - final validated DOCX: `/tmp/workflow_bundle_real_online_exam_workspace/word_output/thesis-workspace.docx`
+- As of the latest 2026-05-10 `5.1` follow-up, the function-structure AI contract has been tightened to exactly three layers:
+  - first layer: system name
+  - second layer: first-level function modules
+  - third layer: child function items
+  - forbidden: role/user/technology/data/permission/extra grouping layers
+  - real online-exam workspace regenerated all AI mainline figures and passed release verify again

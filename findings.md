@@ -131,6 +131,22 @@
 ## Current-Facing Docs Sweep Result
 
 - A final current-facing-only documentation sweep did **not** find another live contradiction after the `task_plan.md` close-out.
+- A follow-up terminology sweep closed the remaining current-facing `AI override` wording in active docs and user-visible runtime blockers.
+- The current accepted wording is:
+  - drawio family: AI mainline assets prepared by `prepare-ai-figures` and registered by `prepare-figures`
+  - `4.2`: deterministic `dbdia-er`
+  - `4.6`: deterministic `PlantUML`
+- Remaining `AI override` mentions are limited to historical release notes or older development-log records and should not be treated as runtime truth.
+- Follow-up code review found and closed two live risks:
+  - SQL E-R parsing previously missed inline primary keys and single-line table definitions, which could turn primary-key columns into false relationships.
+  - SQL E-R parsing previously read table comments from the full column body and did not accept `DEFAULT CHARSET ... COMMENT` or schema-qualified table names, which could make real SQL schemas lose Chinese entity names or inherit primary-key comments as display labels.
+  - Follow-up SQL edge review found additional parser risks: commented-out `CREATE TABLE` statements could be parsed as real tables, `PRIMARY KEY USING BTREE (...)` was not recognized, escaped quote comments were truncated, and `记录表` labels could be over-compacted.
+  - AI prompt SQL-resource scanning had a separate old `CREATE TABLE` regex, so fixing E-R alone could still leave schema-qualified SQL resources as raw English labels in AI semantic allowlists.
+  - AI domain detection previously used substring matching for English tokens, so `embedded` could incorrectly match dormitory token `bed`.
+- New regression coverage now directly checks:
+  - online-exam SQL E-R DSL keeps Chinese core entities, filters `hibernate_sequence`, and emits valid exam/question relationships.
+  - table-level comments, default-charset table options, quoted semicolons/escaped quotes in table comments, SQL comments, `PRIMARY KEY USING BTREE`, schema-qualified table names, comma-containing column comments, primary-key label fallback, record-table labels, and AI prompt SQL-resource labels remain stable.
+  - `Embedded Device Monitoring System` still forbids dormitory terms instead of being treated as a dormitory project.
 - Historical release/archive notes were intentionally left outside this sweep.
 - The remaining distinction is now explicit:
   - current workflow truth lives in `workflow/*.md`, `workflow/references/command-map.md`, `tools/README.md`, and `docs/workflow_generalization_strategy/`
@@ -142,6 +158,68 @@
   - `08`
   - generalization-strategy `README`
 - Those files now keep their historical reasoning value, while explicitly pointing readers back to current runtime truth.
+
+## Workflow/Workspace Isolation Finding
+
+- The latest implementation slice has moved the live default semantics path behind a workspace-owned semantic profile:
+  - `docs/writing/semantic_profile.json` is now the workspace-local input truth for domain, entities, fields, relationships, roles, modules, figure labels, writing flows, literature themes, and AI forbidden terms.
+  - `extract` creates a semantic profile draft from SQL/API/page/role/flow evidence when the profile is blank, then refreshes code evidence against that profile.
+  - generated profiles are marked `pending_review`; `extract` requests `project_profile_pending_review`, and `review-state clear` marks the generated profile as reviewed.
+  - `enable_builtin_domain_packs` is `false` by default, so old health-record/traceability packs no longer activate from title-only or weak-token detection.
+- The original audit remains useful for remaining physical cleanup:
+  - business/domain semantics still exist in some core compatibility tables, but the live default path now gates them behind explicit workspace profile or builtin-domain-pack opt-in.
+  - the remaining risk is mostly maintainability and compatibility-pack placement, not the previous ordinary-project leakage default.
+- High-risk live paths identified and current status:
+  - `tools/core/figures/ai_image_generation.py`
+    - now prefers workspace profile labels/functions/priorities/forbidden terms; builtin domain tables are opt-in.
+  - `tools/core/figures/specs.py`
+    - now prefers workspace profile entity/field/relationship/preferred-resource data; builtin aliases and columns are opt-in.
+  - `tools/core/authoring/chapter_profile.py`
+    - now consumes workspace profile domain/roles/modules/core flows and falls back to neutral asset contracts for custom domains.
+  - `tools/core/extraction/assets.py`
+    - legacy domain detection is gated behind explicit builtin-domain-pack selection.
+  - `tools/core/authoring/literature.py`
+    - health/traceability query expansion is gated behind explicit builtin-domain-pack selection; profile domain label can drive neutral domain queries.
+  - `tools/core/extraction/code_evidence.py`
+    - now derives modules from workspace semantic profile when available and otherwise uses neutral general-system specs unless builtin packs are explicitly enabled.
+  - `tools/core/extraction/screenshot_profiles.py`
+    - legacy screenshot rules are gated by explicit builtin-domain-pack selection in the active screenshot builder.
+  - `tools/core/figures/page_screenshots.py`
+    - still contains compatibility registries and should eventually move to explicit profile packs.
+- Medium-risk or lower-risk items:
+  - `workflow/fixtures/**` should keep project-specific semantics, but only as fixture-owned profile data.
+  - `docs/drawio_workflow_reference/**` can keep visual examples with product/library wording, but docs must state they are style/layout references, not semantic defaults.
+  - document-format profiles are already config/profile data and are not part of the semantic isolation problem.
+- Accepted architectural decision:
+  - bundle core owns orchestration, schemas, IO, validation, neutral fallback, and review gates
+  - workspace owns project/domain semantics
+  - fixture/example packs own sample domain semantics used for regression
+  - legacy health-record/traceability behavior can survive only as explicit profile packs or explicit compatibility selection, not implicit title/keyword activation
+- Target semantic profile responsibilities:
+  - `domain`: explicit domain id/label, confidence/source, capabilities
+  - `entities`: canonical entity/resource names and Chinese labels
+  - `fields`: entity field labels and display rules
+  - `relationships`: E-R/business-flow relation labels
+  - `roles`: role aliases, display order, responsibility text, permission boundaries
+  - `modules`: chapter 3/4/5/6 module families, subfunctions, keywords, code evidence selectors
+  - `figures`: per-figure allowed labels, forbidden terms, prompt constraints, reference-guide intent
+  - `writing`: chapter outline deltas, section framing, required assets, table/test contracts
+  - `literature`: query themes and domain-specific research prompts
+  - `screenshots`: selection groups, filename mapping, section mapping, legacy compatibility
+- Resolver precedence decision:
+  - explicit workspace semantic profile first
+  - reviewed `project_profile` fields second
+  - extracted SQL/API/code/doc evidence third
+  - neutral fallback last
+  - generated or ambiguous evidence should create review/missing-input signals instead of silently choosing a global domain table
+- Final isolation success criteria:
+  - no new ordinary-system project should require editing bundle core only to teach it project vocabulary
+  - generated prompt manifests, E-R labels, chapter packets, literature queries, role matrices, screenshot maps, and test tables should be explainable from workspace evidence/profile data
+  - absence of a workspace semantic profile must produce neutral generic output, not health, traceability, library, dormitory, repair, reservation, commerce, or exam defaults
+- Remaining isolation work:
+  - physically move legacy health-record/traceability profile packs and screenshot registries out of generic core modules.
+  - add visible warnings when `enable_builtin_domain_packs=true` is used for historical workspaces.
+  - deepen regression coverage for role matrices, screenshot maps, literature queries, and chapter packets beyond the current AI/E-R/code-evidence/module assertions.
 
 ## Workflow Generalization Decision
 
@@ -1203,3 +1281,65 @@ If work continues, prioritize in this order:
     - `general_dormitory_fixture` must keep 宿舍/报修 semantics and must continue blocking library-domain leakage.
   - Latest domain-aware prompt regression: `python3 tools/cli.py selftest --summary` passed at `2026-05-10 00:57:37 +0800`.
   - Full selftest summary `/tmp/workflow_bundle_selftest_y3t7xsy_/selftest_summary.json` recorded status `0`.
+
+## Real Online-Exam Regression Finding
+
+- Source project:
+  - GitHub: `lsgwr/spring-boot-online-exam`
+  - clone: `/tmp/workflow_bundle_real_online_exam_project`
+  - workspace: `/tmp/workflow_bundle_real_online_exam_workspace`
+- Symptoms:
+  - AI prompt semantics initially leaked raw table/controller names such as `exam_record`, `question_type`, and `hibernate_sequence`.
+  - `prepare-figures` failed on `4.2` because SQL comments such as “当前考试下的题目的id用-连在一起地字符串” and comma-separated Chinese descriptions were copied into dbdia labels.
+  - After syntax cleanup, full SQL E-R output still produced an over-tall `1662x6248` image because all tables and up to six attributes per table were rendered.
+- Root cause:
+  - Ordinary-system semantic mapping covered library, dormitory, commerce, repair, reservation, and approval-like resources, but not the common exam/question project family.
+  - SQL comment labels were trusted too directly; long descriptive comments are useful prose but unsafe as E-R node/attribute labels.
+  - SQL-backed E-R had no thesis-page density cap, unlike the frontend API fallback path.
+- Fix:
+  - Added exam/question resource aliases, Chinese labels, prompt function labels, priority, and technical-table skip rules.
+  - Added exam/question E-R entity labels, field token translations, relationship labels, and frontend/API fallback columns.
+  - Compact Chinese labels now reject overlong or primary-key-description comments and remove unsafe punctuation before dbdia rendering.
+  - SQL-backed E-R now selects core entities and caps entity count, fields per entity, and relationship count.
+- Validation:
+  - Real AI generation produced six `1264x848` PNG assets for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`.
+  - Compact `4.2` E-R output now uses 8 core entities and 3 relationships, with output size reduced to `1659x3562`.
+  - `release-preflight`, `release-build`, and `release-verify` passed on the real online-exam workspace after the fix.
+
+## Function Structure Three-Layer Finding
+
+- Symptom:
+  - The generated `5.1` function-structure diagram could become a four-layer chart.
+  - The accepted thesis figure contract for `5.1` should be exactly three layers: system name, first-level modules, and child functions.
+- Root cause:
+  - The previous default prompt mixed “角色或功能分组” and reference-image “左右分组框/高密度主总线” wording with the intended tree structure.
+  - That wording allowed the image model to insert an extra role/group/technical layer between the title and functional modules.
+- Fix:
+  - The `5.1` default intent and function-structure prompt now hard-code the three-layer contract.
+  - The prompt explicitly forbids role, user, technology, data, permission, explanation, and extra grouping layers.
+  - Release missing-AI defaults and the workspace config template now carry the same three-layer wording.
+  - Selftest now asserts that the resolved `5.1` prompt and prompt manifest include the three-layer contract and do not reintroduce the old role/group wording.
+- Real-workspace validation:
+  - Workspace: `/tmp/workflow_bundle_real_online_exam_workspace`
+  - Regenerated AI figures: `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - New `5.1` asset: `/tmp/workflow_bundle_real_online_exam_workspace/docs/images/generated_ai/fig5-1-ai.png`
+  - `check-workspace`, `prepare-figures`, `release-preflight`, `release-build`, and `release-verify` all passed after regeneration.
+
+## Workspace Semantic Isolation Finding
+
+- Symptom:
+  - The previous repair direction still tended to add new project-family words directly to workflow code when a new real ordinary-system project exposed prompt or E-R label gaps.
+  - This made the core workflow accumulate library, dormitory, repair, reservation, commerce, approval, exam, health, and traceability semantics as implicit defaults.
+- Root cause:
+  - Project/domain semantics were not separated from orchestration logic.
+  - AI figure labels, E-R labels/relationships, writing modules, roles, and chapter contracts all had partial hardcoded fallback paths.
+- Fix in progress:
+  - Added a workspace semantic profile loader/resolver under `tools/core/shared/semantic_profile.py`.
+  - Added `semantics.profile_json|profile_md|enable_builtin_domain_packs` to generated workspace configs and templates.
+  - `intake` creates a workspace-local semantic profile draft; `extract` fills it from SQL/API/page/role/flow evidence when it is still blank.
+  - AI figure default labels and forbidden terms now prefer workspace semantic profile data.
+  - E-R generation now prefers workspace entity labels, field labels, preferred resources, columns, and relationships.
+  - Writing project-profile generation now accepts workspace roles/modules/domain and keeps custom domains on the general-system asset contract unless explicitly configured.
+- Remaining risk:
+  - Legacy builtin domain tables still exist as compatibility fallback surfaces and must be migrated into fixture/profile packs or made explicitly opt-in everywhere.
+  - Conflict downgrade and review-state behavior for ambiguous semantic evidence still needs regression coverage.

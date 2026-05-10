@@ -81,7 +81,7 @@
 对后续 workflow 的含义是：
 
 - `E-R` 图优先走 `dbdia-er`
-- 不建议把 `E-R` 图切到 `drawio` 或 AI override 主链
+- 不建议把 `E-R` 图切到 `drawio` 或 AI 主链
 - workflow 接入时优先读取：
   - `export_manifest.json`
   - `template_manifest.json`

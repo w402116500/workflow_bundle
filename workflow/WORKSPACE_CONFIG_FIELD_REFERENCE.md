@@ -72,6 +72,20 @@
 - 手动挂起 review：`python3 workflow_bundle/tools/cli.py review-state set --config <workspace.json> --type <type> --reason "<reason>"`
 - 清除 review gate：`python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json> --notes "<notes>"`
 
+## `semantics` 工作区语义配置
+
+| 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
+| --- | --- | --- | --- |
+| `profile_json` | 工作区专属语义配置 JSON，承载领域、角色、模块、实体、字段、关系、文献主题、截图规则、代码证据模块和生图语义标签。 | `extract`、`extract-code`、`scaffold`、`literature`、`prepare-outline`、`prepare-writing`、`prepare-ai-figures`、`prepare-figures` | 路径通常不改，内容按项目调整 |
+| `profile_md` | 语义配置说明文件。 | 人工维护 | 通常不改路径 |
+| `enable_builtin_domain_packs` | 是否允许继续使用 workflow 内置旧领域包兜底。 | 生图、E-R、写作画像、截图旧域规则、代码证据 | 默认 `false`；只有迁移旧 fixture 或兼容旧项目时才打开 |
+
+`semantic_profile.json` 是项目语义输入真源。新项目的领域词表、实体中文名、字段中文名、E-R 关系名、角色、模块、AI 允许标签和禁用外域词都应写在工作区 profile，不应继续修改 workflow 核心代码去适配某个项目族。
+
+`intake` 会先创建空白 profile，`extract` 会在 profile 尚未人工填写时根据 SQL、API、页面、角色和流程证据生成草稿。用户一旦填写有效语义配置，后续 `extract` 不会覆盖。
+
+自动生成的 profile 会写入 `metadata.review_status=pending_review`，并由 CLI 请求 `project_profile_pending_review`。确认语义草稿适合当前项目后，执行 `review-state clear` 会把该 profile 标记为 `reviewed`；如果语义冲突或证据不足，应先修改 profile 或补充材料，而不是继续扩 workflow 核心词表。
+
 ## `writing` 写作与技能路径
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |

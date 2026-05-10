@@ -8,6 +8,13 @@ from typing import Any
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from core.shared.semantic_profile import (
+    load_semantic_profile,
+    semantic_builtin_domain_packs_enabled,
+    semantic_domain,
+    semantic_profile_is_configured,
+)
+
 
 REFERENCE_TYPE_MAP = {
     "journal-article": "J",
@@ -41,11 +48,17 @@ def generate_queries(
     material_pack: dict[str, Any],
     *,
     chain_labels: dict[str, str],
+    semantic_profile: dict[str, Any] | None = None,
+    enable_builtin_domain_packs: bool = False,
 ) -> list[str]:
     title = manifest["title"]
     chain_platform = manifest["chain_platform"]
     chain_label = chain_labels.get(chain_platform, chain_platform)
     blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
+    configured = semantic_profile_is_configured(semantic_profile)
+    configured_domain = semantic_domain(semantic_profile) if configured else {}
+    domain_key = str(configured_domain.get("key") or "").strip()
+    domain_label = str(configured_domain.get("label") or "").strip()
     source_text = " ".join(
         [title]
         + material_pack.get("sections", {}).get("project_objective", {}).get("summary", [])
@@ -81,7 +94,9 @@ def generate_queries(
             ]
         )
 
-    if blockchain_enabled and "domain" in themes and any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"]):
+    if configured and domain_label:
+        queries.append(f"{domain_label} system design implementation")
+    if blockchain_enabled and enable_builtin_domain_packs and "domain" in themes and any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"]):
         queries.extend(
             [
                 "electronic health record blockchain access control",
@@ -89,7 +104,7 @@ def generate_queries(
                 "medical data sharing blockchain privacy",
             ]
         )
-    if blockchain_enabled and "traceability" in themes and any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"]):
+    if blockchain_enabled and enable_builtin_domain_packs and "traceability" in themes and any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"]):
         queries.extend(
             [
                 "blockchain traceability system supply chain",
@@ -100,9 +115,9 @@ def generate_queries(
     if "access_control" in themes:
         queries.append("blockchain access control smart contract" if blockchain_enabled else "system access control role permission")
     if "audit" in themes:
-        if blockchain_enabled and ("traceability" in themes or any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"])):
+        if blockchain_enabled and enable_builtin_domain_packs and (domain_key == "traceability" or "traceability" in themes or any(token in lowered for token in ["traceability", "溯源", "supply chain", "供应链", "logistics", "物流"])):
             queries.append("blockchain audit traceability")
-        elif blockchain_enabled and any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"]):
+        elif blockchain_enabled and enable_builtin_domain_packs and (domain_key == "health_record" or any(token in lowered for token in ["health", "medical", "ehr", "record", "医疗", "病历", "档案"])):
             queries.append("healthcare blockchain audit access control")
         elif blockchain_enabled:
             queries.append("consortium blockchain accountability and audit")
@@ -302,7 +317,14 @@ def run_literature(
     output_paths = writing_output_paths(ctx["config"], workspace_root)
     material_pack = read_json(material_output_paths(ctx["config"], workspace_root)["material_pack_json"])
 
-    queries = generate_queries(manifest, material_pack, chain_labels=chain_labels)
+    semantic_profile = load_semantic_profile(ctx["config"], workspace_root)
+    queries = generate_queries(
+        manifest,
+        material_pack,
+        chain_labels=chain_labels,
+        semantic_profile=semantic_profile,
+        enable_builtin_domain_packs=semantic_builtin_domain_packs_enabled(ctx["config"], semantic_profile),
+    )
     collected: list[dict[str, Any]] = []
     errors: list[str] = []
     rows_per_query = max(1, min(max_refs, 8))

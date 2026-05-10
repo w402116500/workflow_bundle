@@ -23,6 +23,7 @@
 ## 当前状态
 
 - 当前 generalized mainline 实施已经完成，`workflow_bundle` 不再只是“区块链系统论文优先”的工作流。
+- 当前 workflow/workspace semantic isolation 切片已经落地：项目族语义优先进入 workspace-local `docs/writing/semantic_profile.json`，自动生成的 profile 需要 `project_profile_pending_review` 确认，旧健康档案/溯源内置域包默认不再启用。
 - 当前正式运行口径应优先以这些文档为准：
   - `workflow/README.md`
   - `workflow/WORKSPACE_SPEC.md`
@@ -65,22 +66,21 @@
   - 这对后续泛化顺序意味着什么
 
 - [06-current-workflow-figure-types.md](06-current-workflow-figure-types.md)
-  - 当前定位：图件类型盘点背景
-  - 当前工作流实际会生成哪些类型的图
-  - 哪些是正式主路径
-  - 哪些是证据类图片
+  - 当前定位：图件类型盘点与当前主链总览
+  - 当前工作流实际会生成或正式消费哪些类型的图
+  - drawio 家族 AI mainline、`dbdia-er`、`PlantUML` 和证据图的边界
 
 - [07-why-ai-override-is-not-a-stable-primary-path.md](07-why-ai-override-is-not-a-stable-primary-path.md)
-  - 当前定位：AI 图旁路化的决策背景
-  - 为什么当前 AI override 不适合作为正式论文技术图主链
-  - 当前不稳的根本原因是什么
-  - 这对后续图件泛化意味着什么
+  - 当前定位：早期无约束 AI 生图旁路决策的废止说明
+  - 为什么旧的“AI 只作为旁路”判断已经被当前工程合同取代
+  - 当前 AI mainline 必须满足哪些控制边界
 
 - [08-figure-tooling-plan-by-diagram-type.md](08-figure-tooling-plan-by-diagram-type.md)
-  - 当前定位：图工具选型与主链形成过程
-  - 每类图分别适合用什么工具生成
-  - 哪些图适合 `drawio`
-  - 哪些图应继续走 `PlantUML / dbdia / 确定性链`
+  - 当前定位：每类图的当前正式生成链路
+  - drawio 家族论文主图走 AI mainline
+  - E-R 图走 `dbdia-er`
+  - 时序图走 `PlantUML`
+  - 证据图保留原始证据
 
 - [09-reference-diagram-article-as-style-spec.md](09-reference-diagram-article-as-style-spec.md)
   - 为什么 `毕设参考图/article.md` 更适合作为图法规范源
@@ -91,11 +91,12 @@
   - 面向开发实施的总表
   - 每一批改哪些文件
   - 每一批如何验收
+  - 当前补充：工作流/工作区语义隔离边界、验证结果和剩余迁移项
 
 - [11-figure-reference-library-integration.md](11-figure-reference-library-integration.md)
-  - 图件参考库怎样接进 `prepare-figures`
-  - 哪些图先接
-  - 哪些图暂缓正式主链
+  - 图件参考库怎样被当前主链消费
+  - drawio 参考库如何作为 AI prompt / reference image / reference guide 输入
+  - `dbdia-er` 与 `PlantUML` 参考库如何保留确定性链路
 
 - [12-manual-approval-state-definition.md](12-manual-approval-state-definition.md)
   - 把人工确认点收成正式状态定义

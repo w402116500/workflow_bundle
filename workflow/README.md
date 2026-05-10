@@ -54,11 +54,14 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 其中：
 
 - `scaffold` 会生成 `docs/writing/project_profile.json` 与 `docs/writing/project_profile.md`
+- `intake` 会创建 `docs/writing/semantic_profile.json|md`，`extract` 会在未人工填写时用当前项目证据补成工作区语义草稿；领域词、角色、模块、实体、字段、关系、文献主题、截图旧域规则和 AI 生图禁词应写在这个 workspace-local profile，不应改 workflow 核心代码适配项目族
+- `extract` 自动生成的语义草稿会先标记为 `pending_review` 并请求 `project_profile_pending_review`；确认无误后用 `review-state clear` 接受该 profile，再继续正式写作和图件决策
 - `scaffold` 只会初始化 `polished_v3/` 中缺失或空白的章节骨架，不会覆盖已存在的正文文件
 - 大章节框架固定，小节结构按项目画像动态生成
 - `prepare-outline` 会在写作前生成 `docs/writing/thesis_outline.json` 与 `docs/writing/thesis_outline.md`，并展开到章节、小节、子小节层级，用于先锁定论文大纲和目录
 - `extract-code` 会先把第 5 章可直接引用的源码片段摘录到 `docs/materials/code_snippets/`，并同步生成白底黑字代码截图到 `docs/materials/code_screenshots/`
 - `extract` 会补充结构化论文资产，不只抽 summary；图、表、附录索引、代码入口、测试证据都会进入 `material_pack`
+- `extract` 会在语义 profile 准备好后刷新 `code_evidence_pack`，因此第 5 章代码证据模块应来自当前 workspace profile 或中性 fallback，不再由旧健康档案/溯源标题默认决定
 - `prepare-writing` 与 `prepare-chapter` 默认消费该 project profile，而不是旧的固定小节模板
 - `chapter packet` 会内置 `outline_snapshot` 与 `outline_sync`，用于记录写作包生成时所依据的大纲快照
 - `start-chapter` 会在 packet 基础上额外生成 `*.start.md` 开写 brief，便于直接进入单章执行
@@ -93,18 +96,19 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，使用 Gemini Generate Content 接口与 `gemini-3.1-flash-image-preview`；如需继续走 OpenAI Image 兼容链，可把 provider 改为 `zetatechs` 或 `zetatechs-openai-image`
 - `prepare-ai-figures` 不应继续只靠原始 `reference_images` 猜图法；如有教程图或样图，优先先抽成 `reference_guides`，再由图号消费 guide，`reference_images` 只能作为布局、图法、节点密度、线框风格和连线风格参考
 - `prepare-ai-figures` 不应继续使用泛化“学术插画”提示词；`ai_figure_specs` 中的 `diagram_type`、`intent`、`style_notes` 是内容真源，参考图不能覆盖当前项目语义
+- `prepare-ai-figures` 的默认实体/功能标签、允许出现的项目词和外域禁词优先读取 `docs/writing/semantic_profile.json`；如果要适配新的普通系统项目族，应先改该 workspace profile，而不是把新领域词表写进 workflow 核心
+- `semantics.enable_builtin_domain_packs` 默认是 `false`；只有迁移旧 fixture 或明确兼容历史健康档案/溯源工作区时才应打开，普通系统不要依赖它。
 - `prepare-ai-figures` 会统一给默认 prompt 与 `prompt_override` 追加通用生图合同；AI 图必须是白色背景、黑色字体、黑色线条，不能生成彩色图，不能复制参考图里的旧系统名称、旧模块名或旧图题
 - `release-preflight` 与 `prepare-figures` 会校验 AI PNG 是否对应当前 prompt/spec/contract version；如果只存在旧 PNG 或 dry-run manifest，会按 stale AI asset 阻断并要求重新真实执行 `prepare-ai-figures`
 - `er` 图通常不纳入这轮 guide 驱动优化，继续优先走 `er_figure_specs + dbdia-er` 的确定性链路
 - `prepare-ai-figures` 生成的 PNG 只应包含图主体，不能在图内重复写图号、图题、章节标题、页眉页脚或 `Fig.` / `Figure`；论文中的题注仍由正文 Markdown / DOCX 排版层负责
 - `prepare-ai-figures` 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 已属于发布前必备步骤；若这些图号缺少 AI PNG，`prepare-figures` 会直接阻断
 - 如果图号声明了 `reference_guides`，但 guide JSON 缺失或过期，则 `prepare-ai-figures` 与 `release-preflight` 会直接失败，要求先重新执行 `prepare-reference-guides`
-- AI PNG 准备完成后，仍需再执行一次 `prepare-figures`，由它统一解析确定性图件与 AI override，并回写最终 `figure_map`
+- AI PNG 准备完成后，仍需再执行一次 `prepare-figures`，由它统一解析 AI 主链图、确定性图件与静态图件，并回写最终 `figure_map`
 - `4.2` 与 `4.6` 继续优先保留确定性链路；其中：
   - `4.2` -> `dbdia-er`
   - `4.6` -> `PlantUML`
 - `prepare-figures` 会从项目原始文档和当前第 5 章结构中生成项目专属图资源，写入 `docs/images/generated/`，并作为唯一正式出口回写 `workspace.json.figure_map`
-- `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重复走确定性渲染
 - `prepare-figures` 会为每张生成图记录 `spec_hash`；当输入未变化时会直接复用已有 PNG，避免每次发布都重复走确定性渲染
 - drawio 家族现在不再作为默认正式发布链；相关参考资产和 guide 仍可继续作为 AI 主链的 prompt / reference image / reference guide 输入
 - `prepare-figures` 额外支持 `static_figure_specs`：可按图号显式声明某张图直接采用 workspace 内已验收的 PNG/JPG，而不是继续使用内置自动生成图

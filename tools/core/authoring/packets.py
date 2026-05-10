@@ -190,8 +190,21 @@ def merge_queue_entry(existing: dict[str, Any] | None, fresh: dict[str, Any], *,
     return merged
 
 
+def _read_json_object(path: Path) -> dict[str, Any] | None:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
 def write_packet_stub_if_missing(packet_path: Path, packet_stub: dict[str, Any], *, write_json) -> None:
     if packet_path.exists():
+        existing = _read_json_object(packet_path)
+        if str((existing or {}).get("packet_kind") or "") != "stub":
+            return
+        # Generated stubs are safe to refresh when outline or workspace semantics changes.
+        write_json(packet_path, packet_stub)
         return
     write_json(packet_path, packet_stub)
 

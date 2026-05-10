@@ -25,7 +25,7 @@ def build_asset_pipeline(
     empty_assets_fn,
 ) -> dict[str, Any]:
     blockchain_enabled = bool(section_inputs.get("blockchain_enabled"))
-    visual_assets = build_visual_assets_fn(project_root)
+    visual_assets = build_visual_assets_fn(project_root, section_inputs)
     derived_diagram_assets = build_derived_diagram_assets_fn(
         project_root,
         manifest,

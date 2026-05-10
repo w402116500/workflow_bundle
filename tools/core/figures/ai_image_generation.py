@@ -17,6 +17,20 @@ from urllib.request import Request, urlopen
 from PIL import Image, UnidentifiedImageError
 
 from core.shared.project_common import CHAIN_LABELS, load_workspace_context, make_relative, read_json, write_json
+from core.shared.semantic_profile import (
+    load_semantic_profile,
+    semantic_builtin_domain_packs_enabled,
+    semantic_entity_keys,
+    semantic_entity_functions,
+    semantic_entity_label,
+    semantic_forbidden_terms,
+    semantic_lookup_keys,
+    semantic_preferred_resources,
+    semantic_profile_is_configured,
+    semantic_resource_alias,
+    semantic_resource_priority,
+)
+from core.figures.specs import parse_sql_table_names
 from core.figures.reference_guides import load_reference_guides_for_names, reference_guide_dependency_entries
 
 
@@ -50,6 +64,7 @@ AI_GENERIC_FORBIDDEN_TEXT_MARKERS = (
 AI_DOMAIN_FORBIDDEN_TEXT_MARKERS = {
     "library": ("图书", "借阅", "续借", "归还", "书箱", "书籍", "图书管理员", "读者"),
     "commerce": ("商品购买", "购物车", "商品", "商家"),
+    "dormitory": ("宿舍", "床位", "调宿", "宿舍管理员"),
 }
 AI_DOMAIN_DETECTION_TOKENS = {
     "library": ("library", "book", "borrow", "return", "reader", "catalog", "图书", "借阅", "归还", "读者"),
@@ -58,9 +73,11 @@ AI_DOMAIN_DETECTION_TOKENS = {
 }
 AI_API_RESOURCE_LABELS = {
     "accommodation_order": "住宿申请",
+    "action": "操作权限",
     "apply_change": "调宿申请",
     "assing_bed": "宿舍分配",
     "assign_bed": "宿舍分配",
+    "audit_log": "审计日志",
     "book": "图书",
     "book_catalog": "图书目录",
     "borrow": "借阅",
@@ -69,6 +86,7 @@ AI_API_RESOURCE_LABELS = {
     "build": "楼栋",
     "cart": "购物车",
     "catalog": "目录",
+    "category": "分类",
     "class": "班级",
     "college": "学院",
     "comment": "评论",
@@ -77,6 +95,9 @@ AI_API_RESOURCE_LABELS = {
     "dorm_room": "宿舍",
     "dormitory_feedback_log": "宿舍反馈",
     "dormitory_room": "宿舍",
+    "exam": "考试",
+    "exam_record": "考试记录",
+    "exam_record_level": "成绩等级",
     "feedback": "反馈",
     "goods": "商品",
     "inventory": "库存",
@@ -87,8 +108,14 @@ AI_API_RESOURCE_LABELS = {
     "notice": "公告",
     "order": "订单",
     "order_item": "订单项",
+    "page": "页面",
     "payment": "支付",
     "product": "商品",
+    "question": "题目",
+    "question_category": "题目分类",
+    "question_level": "题目难度",
+    "question_option": "题目选项",
+    "question_type": "题目类型",
     "reader": "读者",
     "repair": "报修",
     "repair_work_order": "报修工单",
@@ -103,8 +130,21 @@ AI_API_RESOURCE_LABELS = {
     "stu_bed": "床位",
     "teacher": "教师",
     "user": "用户",
+    "upload_download": "文件上传下载",
     "work_order": "工单",
 }
+AI_API_RESOURCE_SKIP = frozenset(
+    {
+        "captcha",
+        "common",
+        "download",
+        "export",
+        "file",
+        "hibernate_sequence",
+        "import",
+        "upload",
+    }
+)
 AI_API_RESOURCE_ALIASES = {
     "auth": "user",
     "bookcatalog": "book_catalog",
@@ -130,12 +170,24 @@ AI_API_RESOURCE_ALIASES = {
     "dormitory_feedback_log": "dormitory_feedback_log",
     "dormitoryroom": "dormitory_room",
     "dormitory_room": "dormitory_room",
+    "examrecord": "exam_record",
+    "exam_record": "exam_record",
+    "examrecordlevel": "exam_record_level",
+    "exam_record_level": "exam_record_level",
     "login": "user",
     "logout": "user",
     "orders": "order",
     "orderitem": "order_item",
     "order_item": "order_item",
     "products": "product",
+    "questioncategory": "question_category",
+    "question_category": "question_category",
+    "questionlevel": "question_level",
+    "question_level": "question_level",
+    "questionoption": "question_option",
+    "question_option": "question_option",
+    "questiontype": "question_type",
+    "question_type": "question_type",
     "repairworkorder": "repair_work_order",
     "repair_work_order": "repair_work_order",
     "schoolmajor": "school_major",
@@ -144,6 +196,8 @@ AI_API_RESOURCE_ALIASES = {
     "signup": "user",
     "stubed": "stu_bed",
     "stu_bed": "stu_bed",
+    "uploaddownload": "upload_download",
+    "upload_download": "upload_download",
     "workorder": "work_order",
     "work_order": "work_order",
 }
@@ -161,12 +215,20 @@ AI_API_RESOURCE_PRIORITY = {
     "borrow_order": 80,
     "borrow": 85,
     "borrow_audit_log": 90,
+    "exam": 92,
+    "question": 94,
     "product": 95,
     "goods": 100,
+    "exam_record": 102,
     "order": 105,
     "order_item": 110,
+    "question_option": 112,
+    "question_type": 114,
     "cart": 115,
+    "question_category": 116,
+    "question_level": 118,
     "payment": 120,
+    "exam_record_level": 122,
     "reservation": 125,
     "seat": 130,
     "slot": 135,
@@ -188,12 +250,17 @@ AI_API_RESOURCE_PRIORITY = {
     "into": 240,
     "leave": 250,
     "menu": 260,
+    "action": 270,
+    "page": 280,
+    "upload_download": 290,
 }
 AI_FUNCTION_LABELS_BY_RESOURCE = {
     "accommodation_order": ("住宿申请", "住宿审核", "住宿记录"),
+    "action": ("操作权限", "权限配置"),
     "apply_change": ("调宿申请", "调宿审核", "调宿记录"),
     "assing_bed": ("宿舍分配", "床位分配", "分配记录"),
     "assign_bed": ("宿舍分配", "床位分配", "分配记录"),
+    "audit_log": ("审计日志", "操作记录"),
     "book": ("图书管理", "图书查询", "图书维护"),
     "book_catalog": ("图书目录", "图书管理", "库存维护"),
     "borrow": ("借阅登记", "归还处理", "借阅查询"),
@@ -202,6 +269,7 @@ AI_FUNCTION_LABELS_BY_RESOURCE = {
     "build": ("楼栋管理", "楼栋信息"),
     "cart": ("购物车管理", "商品选择"),
     "catalog": ("目录管理", "目录查询"),
+    "category": ("分类管理", "分类维护"),
     "class": ("班级管理", "班级信息"),
     "college": ("学院管理", "学院信息"),
     "comment": ("评论管理", "评价反馈"),
@@ -210,6 +278,9 @@ AI_FUNCTION_LABELS_BY_RESOURCE = {
     "dorm_room": ("宿舍管理", "宿舍信息", "宿舍查询"),
     "dormitory_feedback_log": ("宿舍反馈", "反馈记录"),
     "dormitory_room": ("宿舍管理", "宿舍信息", "宿舍查询"),
+    "exam": ("考试管理", "考试创建", "考试查询"),
+    "exam_record": ("考试记录", "答题记录", "成绩查询"),
+    "exam_record_level": ("成绩等级", "等级管理"),
     "feedback": ("反馈管理", "结果反馈"),
     "goods": ("商品管理", "商品查询", "商品维护"),
     "inventory": ("库存管理", "库存维护"),
@@ -220,8 +291,14 @@ AI_FUNCTION_LABELS_BY_RESOURCE = {
     "notice": ("公告管理", "公告发布", "公告查看"),
     "order": ("订单管理", "订单处理", "订单查询"),
     "order_item": ("订单明细", "明细管理"),
+    "page": ("页面管理", "页面权限"),
     "payment": ("支付管理", "支付记录"),
     "product": ("商品管理", "商品查询", "商品维护"),
+    "question": ("题目管理", "题目录入", "题目查询"),
+    "question_category": ("题目分类", "分类管理"),
+    "question_level": ("题目难度", "难度管理"),
+    "question_option": ("题目选项", "选项管理"),
+    "question_type": ("题目类型", "题型管理"),
     "reader": ("读者管理", "读者信息"),
     "repair": ("报修管理", "报修申请", "维修处理"),
     "repair_work_order": ("报修工单", "维修派单", "维修处理"),
@@ -236,6 +313,7 @@ AI_FUNCTION_LABELS_BY_RESOURCE = {
     "stu_bed": ("床位管理", "床位信息"),
     "teacher": ("教师管理", "教师信息"),
     "user": ("账号管理", "用户管理", "登录认证"),
+    "upload_download": ("文件管理", "上传下载"),
     "work_order": ("工单管理", "工单处理", "工单记录"),
 }
 DEFAULT_IMAGE_GENERATION_CONFIG = {
@@ -352,7 +430,12 @@ def _resolve_project_member_for_ai(project_root: Path, raw_path: str | None) -> 
     return path.resolve() if path.is_absolute() else (project_root / path).resolve()
 
 
-def _normalize_ai_api_resource(raw_resource: str) -> str:
+def _normalize_ai_api_resource(
+    raw_resource: str,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = False,
+) -> str:
     raw = str(raw_resource or "").strip().strip("/")
     if not raw:
         return ""
@@ -361,40 +444,68 @@ def _normalize_ai_api_resource(raw_resource: str) -> str:
     if not key:
         return ""
     compact = key.replace("_", "")
-    normalized = AI_API_RESOURCE_ALIASES.get(key) or AI_API_RESOURCE_ALIASES.get(compact) or key
+    semantic_alias = semantic_resource_alias(semantic_profile, key) or semantic_resource_alias(semantic_profile, compact)
+    builtin_alias = AI_API_RESOURCE_ALIASES.get(key) or AI_API_RESOURCE_ALIASES.get(compact) if enable_builtin_domain_packs else ""
+    normalized = semantic_alias or builtin_alias or key
     if normalized.endswith("ies") and len(normalized) > 3:
         normalized = normalized[:-3] + "y"
     elif normalized.endswith("s") and normalized not in {"classes"} and len(normalized) > 1:
         normalized = normalized[:-1]
-    return AI_API_RESOURCE_ALIASES.get(normalized, normalized)
+    profile_alias = semantic_resource_alias(semantic_profile, normalized)
+    if profile_alias:
+        return profile_alias
+    return AI_API_RESOURCE_ALIASES.get(normalized, normalized) if enable_builtin_domain_packs else normalized
 
 
-def _collect_resource(resources: list[str], seen: set[str], raw_resource: str) -> None:
-    resource = _normalize_ai_api_resource(raw_resource)
-    if not resource or resource in {"captcha", "common", "download", "export", "file", "import", "upload"}:
+def _collect_resource(
+    resources: list[str],
+    seen: set[str],
+    raw_resource: str,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = False,
+) -> None:
+    resource = _normalize_ai_api_resource(
+        raw_resource,
+        semantic_profile,
+        enable_builtin_domain_packs=enable_builtin_domain_packs,
+    )
+    if not resource or resource in AI_API_RESOURCE_SKIP:
         return
+    if semantic_profile_is_configured(semantic_profile):
+        allowed = set(semantic_entity_keys(semantic_profile))
+        if allowed and resource not in allowed:
+            return
     if resource in seen:
         return
     seen.add(resource)
     resources.append(resource)
 
 
-def _sql_table_resources_for_ai(project_root: Path, raw_database_path: str | None) -> list[str]:
+def _sql_table_resources_for_ai(
+    project_root: Path,
+    raw_database_path: str | None,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = False,
+) -> list[str]:
     database_path = _resolve_project_member_for_ai(project_root, raw_database_path)
     if database_path is None or not database_path.exists() or database_path.is_dir():
         return []
-    try:
-        text = database_path.read_text(encoding="utf-8", errors="ignore")
-    except OSError:
-        return []
     resources: list[str] = []
     seen: set[str] = set()
-    for table_name in re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?", text, flags=re.IGNORECASE):
-        _collect_resource(resources, seen, table_name)
+    for table_name in parse_sql_table_names(database_path):
+        _collect_resource(resources, seen, table_name, semantic_profile, enable_builtin_domain_packs=enable_builtin_domain_packs)
     return resources
 
 
-def _backend_controller_resources_for_ai(project_root: Path, raw_backend_path: str | None) -> list[str]:
+def _backend_controller_resources_for_ai(
+    project_root: Path,
+    raw_backend_path: str | None,
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = False,
+) -> list[str]:
     backend_dir = _resolve_project_member_for_ai(project_root, raw_backend_path)
     if backend_dir is None or not backend_dir.exists() or not backend_dir.is_dir():
         return []
@@ -403,11 +514,16 @@ def _backend_controller_resources_for_ai(project_root: Path, raw_backend_path: s
     for source_file in sorted(backend_dir.rglob("*Controller.java")):
         stem = re.sub(r"Controller$", "", source_file.stem)
         raw = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", stem).lower()
-        _collect_resource(resources, seen, raw)
+        _collect_resource(resources, seen, raw, semantic_profile, enable_builtin_domain_packs=enable_builtin_domain_packs)
     return resources
 
 
-def _project_resources_for_ai(manifest: dict[str, Any]) -> list[str]:
+def _project_resources_for_ai(
+    manifest: dict[str, Any],
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = False,
+) -> list[str]:
     project_root = Path(manifest.get("project_root") or "").expanduser()
     if not str(project_root):
         return []
@@ -415,10 +531,29 @@ def _project_resources_for_ai(manifest: dict[str, Any]) -> list[str]:
     source_paths = manifest.get("source_paths", {}) or {}
     resources: list[str] = []
     seen: set[str] = set()
-    for resource in _sql_table_resources_for_ai(project_root, source_paths.get("database")):
-        _collect_resource(resources, seen, resource)
-    for resource in _backend_controller_resources_for_ai(project_root, source_paths.get("backend")):
-        _collect_resource(resources, seen, resource)
+    if semantic_profile_is_configured(semantic_profile):
+        for resource in semantic_preferred_resources(semantic_profile) or semantic_entity_keys(semantic_profile):
+            _collect_resource(
+                resources,
+                seen,
+                resource,
+                semantic_profile,
+                enable_builtin_domain_packs=enable_builtin_domain_packs,
+            )
+    for resource in _sql_table_resources_for_ai(
+        project_root,
+        source_paths.get("database"),
+        semantic_profile,
+        enable_builtin_domain_packs=enable_builtin_domain_packs,
+    ):
+        _collect_resource(resources, seen, resource, semantic_profile, enable_builtin_domain_packs=enable_builtin_domain_packs)
+    for resource in _backend_controller_resources_for_ai(
+        project_root,
+        source_paths.get("backend"),
+        semantic_profile,
+        enable_builtin_domain_packs=enable_builtin_domain_packs,
+    ):
+        _collect_resource(resources, seen, resource, semantic_profile, enable_builtin_domain_packs=enable_builtin_domain_packs)
 
     frontend_dir = _resolve_project_member_for_ai(project_root, source_paths.get("frontend"))
     if frontend_dir is not None and frontend_dir.exists():
@@ -439,24 +574,53 @@ def _project_resources_for_ai(manifest: dict[str, Any]) -> list[str]:
                 parts = [part for part in path.split("/") if part]
                 if len(parts) < 2 or parts[0] != "api":
                     continue
-                _collect_resource(resources, seen, parts[1])
+                _collect_resource(resources, seen, parts[1], semantic_profile, enable_builtin_domain_packs=enable_builtin_domain_packs)
 
-    resources.sort(key=lambda item: (AI_API_RESOURCE_PRIORITY.get(item, 10_000), item))
+    resources.sort(
+        key=lambda item: (
+            semantic_resource_priority(
+                semantic_profile,
+                item,
+                AI_API_RESOURCE_PRIORITY.get(item, 10_000) if enable_builtin_domain_packs else 10_000,
+            ),
+            item,
+        )
+    )
     return resources[:14]
 
 
 def _detected_ai_domains(title: str, resources: list[str]) -> set[str]:
     haystack = " ".join([title, *resources]).lower()
+    english_words = set(re.findall(r"[a-z0-9]+", haystack))
     detected: set[str] = set()
     for domain, tokens in AI_DOMAIN_DETECTION_TOKENS.items():
-        if any(str(token).lower() in haystack for token in tokens):
-            detected.add(domain)
+        for raw_token in tokens:
+            token = str(raw_token).lower()
+            if re.search(r"[\u4e00-\u9fff]", token):
+                matched = token in haystack
+            else:
+                matched = token in english_words
+            if matched:
+                detected.add(domain)
+                break
     return detected
 
 
-def _default_forbidden_text_markers(title: str, resources: list[str]) -> list[str]:
+def _default_forbidden_text_markers(
+    title: str,
+    resources: list[str],
+    semantic_profile: dict[str, Any] | None = None,
+    *,
+    enable_builtin_domain_packs: bool = False,
+) -> list[str]:
+    profile_terms = semantic_forbidden_terms(semantic_profile)
     detected_domains = _detected_ai_domains(title, resources)
     markers: list[str] = list(AI_GENERIC_FORBIDDEN_TEXT_MARKERS)
+    if profile_terms:
+        markers.extend(profile_terms)
+        return _normalize_text_list(markers, limit=80)
+    if not enable_builtin_domain_packs:
+        return _normalize_text_list(markers, limit=80)
     for domain, domain_markers in AI_DOMAIN_FORBIDDEN_TEXT_MARKERS.items():
         if domain in detected_domains:
             continue
@@ -468,11 +632,27 @@ def _default_ai_semantic_label_map(config: dict[str, Any], workspace_root: Path)
     metadata = config.get("metadata", {}) or {}
     title = str(metadata.get("title", "") or "").strip() or "系统"
     manifest = _load_project_manifest_for_ai(config, workspace_root)
-    resources = _project_resources_for_ai(manifest)
-    entity_labels = [AI_API_RESOURCE_LABELS.get(resource, resource) for resource in resources]
+    semantic_profile = load_semantic_profile(config, workspace_root)
+    use_builtin_packs = semantic_builtin_domain_packs_enabled(config, semantic_profile)
+    resources = _project_resources_for_ai(
+        manifest,
+        semantic_profile,
+        enable_builtin_domain_packs=use_builtin_packs,
+    )
+    entity_labels = [
+        semantic_entity_label(semantic_profile, resource, AI_API_RESOURCE_LABELS.get(resource, resource) if use_builtin_packs else resource)
+        for resource in resources
+    ]
     function_labels: list[str] = []
     for resource in resources:
-        function_labels.extend(AI_FUNCTION_LABELS_BY_RESOURCE.get(resource, (AI_API_RESOURCE_LABELS.get(resource, resource),)))
+        profile_functions = semantic_entity_functions(semantic_profile, resource)
+        if profile_functions:
+            function_labels.extend(profile_functions)
+        elif use_builtin_packs:
+            function_labels.extend(AI_FUNCTION_LABELS_BY_RESOURCE.get(resource, (AI_API_RESOURCE_LABELS.get(resource, resource),)))
+        else:
+            label = semantic_entity_label(semantic_profile, resource, resource)
+            function_labels.append(label)
     entity_labels = _normalize_text_list(entity_labels, limit=40)
     function_labels = _normalize_text_list(function_labels, limit=60)
 
@@ -544,7 +724,7 @@ def _default_ai_semantic_label_map(config: dict[str, Any], workspace_root: Path)
         ],
         limit=60,
     )
-    return {
+    result = {
         "3.1": use_case_labels,
         "4.1": architecture_labels,
         "4.3": flow_labels,
@@ -552,6 +732,11 @@ def _default_ai_semantic_label_map(config: dict[str, Any], workspace_root: Path)
         "4.5": flow_labels,
         "5.1": function_structure_labels,
     }
+    figure_labels = (semantic_profile.get("figures") or {}).get("semantic_labels") if isinstance(semantic_profile.get("figures"), dict) else {}
+    if isinstance(figure_labels, dict):
+        for figure_no, labels in figure_labels.items():
+            result[str(figure_no)] = _normalize_text_list([*result.get(str(figure_no), []), *labels], limit=80)
+    return result
 
 
 def default_ai_mainline_specs(config: dict[str, Any], workspace_root: Path) -> dict[str, dict[str, Any]]:
@@ -560,9 +745,20 @@ def default_ai_mainline_specs(config: dict[str, Any], workspace_root: Path) -> d
     chain_platform = str(metadata.get("chain_platform", "") or "").strip().lower()
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform.upper()) if chain_platform else "普通信息系统"
     ref_map = _default_ai_reference_image_map()
+    semantic_profile = load_semantic_profile(config, workspace_root)
     semantic_map = _default_ai_semantic_label_map(config, workspace_root)
-    project_resources = _project_resources_for_ai(_load_project_manifest_for_ai(config, workspace_root))
-    forbidden_text_markers = _default_forbidden_text_markers(title, project_resources)
+    use_builtin_packs = semantic_builtin_domain_packs_enabled(config, semantic_profile)
+    project_resources = _project_resources_for_ai(
+        _load_project_manifest_for_ai(config, workspace_root),
+        semantic_profile,
+        enable_builtin_domain_packs=use_builtin_packs,
+    )
+    forbidden_text_markers = _default_forbidden_text_markers(
+        title,
+        project_resources,
+        semantic_profile,
+        enable_builtin_domain_packs=use_builtin_packs,
+    )
     defaults: dict[str, dict[str, Any]] = {
         "3.1": {
             "figure_no": "3.1",
@@ -608,9 +804,9 @@ def default_ai_mainline_specs(config: dict[str, Any], workspace_root: Path) -> d
             "figure_no": "5.1",
             "caption": "图5.1 系统功能结构图",
             "chapter": "第五章 系统实现",
-            "intent": f"绘制 {title} 的论文黑白功能结构图，顶部为系统名称，中间为角色或功能分组，底部为多个竖排窄矩形子功能模块。",
+            "intent": f"绘制 {title} 的论文黑白功能结构图，只允许三层结构：第一层为系统名称，第二层为一级功能模块，第三层为子功能点。",
             "diagram_type": "function_structure",
-            "style_notes": "必须保持参考图那种横向主总线、左右分组框、竖排窄模块、高密度论文技术图样式，不允许退化成左右两棵简化树。",
+            "style_notes": "必须是标准三层功能结构图：顶层系统名称、中层一级功能模块、底层子功能模块；禁止增加角色层、技术层、数据层、权限层或额外分组层，禁止画成四层或多层结构。",
         },
     }
     for figure_no, spec in defaults.items():
@@ -1035,10 +1231,14 @@ def _build_prompt(metadata: dict[str, Any], spec: dict[str, Any], reference_guid
     elif diagram_type == "function_structure":
         parts.extend(
             [
-                "图形规范：绘制树状功能结构图。",
-                "顶层是系统名称，下一层是一级功能模块，再下一层是子功能点，全部使用矩形框。",
-                "连线要求：使用正交连线或垂直树形连线，关系明确，不要复杂弯曲装饰。",
-                "布局要求：整体左右均衡，模块间距一致，类似毕业论文中的标准功能架构图。",
+                "图形规范：绘制标准三层树状功能结构图。",
+                "层级硬约束：全图只能有三层，从上到下依次是：第一层系统名称；第二层一级功能模块；第三层子功能点。",
+                "禁止层级：不得增加角色层、用户层、技术层、数据层、权限层、说明层或额外分组层；不得画成四层或多层功能结构图。",
+                "顶层要求：只放一个系统名称矩形框，居中显示。",
+                "中层要求：只放一级功能模块，横向展开并连接到顶层；一级模块标签应来自项目语义白名单中的模块类标签。",
+                "底层要求：只放子功能点，排列在对应一级模块下方；子功能点不得再向下拆分。",
+                "连线要求：只使用系统名称到一级模块、一级模块到子功能点两级正交连线；不得再从子功能点向下连线。",
+                "布局要求：整体左右均衡，模块间距一致，类似毕业论文中的标准三层功能架构图。",
                 "模块约束：同一个子功能标签最多出现一次；一级模块与子模块必须来自项目语义白名单，不得混入其他业务域。",
                 "可读性约束：子模块数量较多时优先分组和换行，不得把文字挤出框外或生成被裁切的右侧模块。",
             ]

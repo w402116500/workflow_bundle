@@ -549,7 +549,10 @@ def _detect_domain_key(
     flow_items: list[str],
     *,
     blockchain_enabled: bool = False,
+    allow_legacy_domain_packs: bool = False,
 ) -> str:
+    if not allow_legacy_domain_packs:
+        return "generic_blockchain" if blockchain_enabled else "general_system"
     text = " ".join([title] + api_items + page_names + flow_items).lower()
     trace_tokens = ["trace", "traceability", "logistics", "qrcode", "溯源", "二维码", "supply chain", "供应链"]
     health_tokens = ["health", "medical", "ehr", "patient", "doctor", "医疗", "病历", "患者", "医生"]

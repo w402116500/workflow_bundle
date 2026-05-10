@@ -15,6 +15,7 @@ from core.shared.project_common import (
     write_text,
     writing_output_paths,
 )
+from core.shared.semantic_profile import empty_semantic_profile, load_semantic_profile
 
 FIGURE_NO_RE = re.compile(r"^图(?P<figure_no>\d+\.\d+)\s*")
 SCAFFOLD_STUB_MARKERS = [
@@ -227,7 +228,13 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
     writing_paths = writing_output_paths(config, workspace_root)
     material_pack = read_json(material_paths["material_pack_json"])
 
-    project_profile = build_project_profile(manifest, material_pack)
+    semantic_profile_path = writing_paths.get("semantic_profile_json")
+    semantic_profile = empty_semantic_profile(source_path=semantic_profile_path, exists=False)
+    if semantic_profile_path is not None:
+        semantics_config = dict((config.get("semantics") or {}))
+        semantics_config["profile_json"] = str(semantic_profile_path)
+        semantic_profile = load_semantic_profile({"semantics": semantics_config}, workspace_root)
+    project_profile = build_project_profile(manifest, material_pack, semantic_profile)
     write_json(writing_paths["project_profile_json"], project_profile)
     write_text(writing_paths["project_profile_md"], render_project_profile_md(project_profile))
 

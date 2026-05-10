@@ -23,6 +23,23 @@ flowchart TD
     F --> G[第 6 批 fixture 和 selftest 收尾]
 ```
 
+## 当前补充：Workflow / Workspace 语义隔离
+
+泛化主线完成后，新的维护边界是“workflow core 不再为每个项目族继续堆词表”。当前已落地的隔离切片如下：
+
+- 项目/领域语义入口：`docs/writing/semantic_profile.json`。
+- 默认配置：`semantics.enable_builtin_domain_packs=false`。
+- 自动生成：`extract` 会在 profile 为空时从 SQL、API、页面、角色和流程证据生成 workspace-local 草稿。
+- 待审机制：自动生成的 profile 会标记 `metadata.review_status=pending_review`，并请求 `project_profile_pending_review`；人工确认后执行 `review-state clear` 接受。
+- 已接入链路：AI 生图、`dbdia-er`、写作画像、文献 query、代码证据、截图旧域规则。
+- 已验证：`python3 tools/cli.py selftest` 通过，summary 为 `/tmp/workflow_bundle_selftest_zxxk5fpi/selftest_summary.json`。
+
+剩余迁移项不再阻塞默认主链，但仍应作为后续维护目标：
+
+- 把旧健康档案/溯源兼容 pack 物理迁出 generic core module。
+- 对 `enable_builtin_domain_packs=true` 增加显式兼容 warning。
+- 深化 chapter packet、role matrix、screenshot map、literature query 的隔离回归。
+
 ## 第 0 批：基线与护栏
 
 ### 目标
@@ -145,7 +162,10 @@ python3 tools/cli.py selftest
 
 ### 目标
 
-把已经整理好的稳定图件参考库接进正式 workflow 主链。
+把已经整理好的图件参考库接进当前正式 workflow 主链：
+
+- drawio 家族论文主图作为 AI mainline 的参考输入
+- `dbdia-er` 与 `PlantUML` 作为保留的本地确定性链路
 
 ### 依赖前置
 
@@ -154,29 +174,36 @@ python3 tools/cli.py selftest
 ### 重点文件
 
 - [tools/core/figures/reference_library.py](/home/ub/myproject/workflow_bundle/tools/core/figures/reference_library.py:1)
+- [tools/core/figures/ai_image_generation.py](/home/ub/myproject/workflow_bundle/tools/core/figures/ai_image_generation.py:1)
 - [tools/core/figures/orchestrator.py](/home/ub/myproject/workflow_bundle/tools/core/figures/orchestrator.py:1)
-- figure spec 相关生成逻辑
+- figure spec、prompt manifest 和 final `figure_map` 相关逻辑
 
-### 当前建议先接的图
+### 当前正式主链
 
-- 功能结构图：`drawio`
-- 系统架构图：`drawio`
-- 流程图：`drawio`
+- 用例图：AI mainline
+- 系统架构图：AI mainline
+- 流程图：AI mainline
+- 功能结构图：AI mainline
 - E-R 图：`dbdia-er`
 - 时序图：`PlantUML`
 
-### 暂不作为稳定主链的图
+### drawio 参考库的当前角色
 
-- 用例图
+- 作为 AI prompt / reference image / reference guide 输入
+- 不再作为本地 `.drawio` 实例化或 `drawio-desktop` 导出链
+- 不再作为默认 `reference-source` 执行链
 
 ### 产出
 
-- `prepare-figures` 可消费参考库中的稳定模板
-- 默认正式导出件统一为 `png`
+- `prepare-ai-figures` 可消费 drawio 参考输入并生成 AI PNG
+- `prepare-figures` 统一登记 AI PNG、`dbdia-er` PNG、`PlantUML` PNG 到 `figure_map`
+- 默认正式导出件统一为 PNG
 
 ### 完成标志
 
-- 普通系统项目能按默认正式图链产出主要技术图
+- 普通系统项目能按当前混合主链产出主要技术图
+- drawio 家族缺少 AI PNG 时会被 `prepare-figures` / release 检查阻断
+- `4.2` 和 `4.6` 保留可重复生成侧车文件
 
 ## 第 5 批：人工确认点显式化
 

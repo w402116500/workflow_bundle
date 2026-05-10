@@ -38,11 +38,14 @@
 - `materials`
 - `tasks`
 - `workflow_state`
+- `semantics` 的路径字段
 - `writing`
 - `scaffold`
 - `build.chapter_order`
 
 这些字段主要定义产物路径和工作流约定。除非你要改目录结构或技能入口，否则建议沿用默认值。
+
+但 `docs/writing/semantic_profile.json` 的内容是项目语义配置，不是普通路径配置。`extract` 可自动生成草稿并挂 `project_profile_pending_review`，确认后执行 `review-state clear` 接受；如果要新增领域实体、字段、关系、角色、模块、文献主题或 AI 禁词，改该 workspace profile，不要改 workflow 核心代码。
 
 ### 3. 图件阶段按需打开
 
@@ -78,6 +81,7 @@
 - drawio 家族不再视为本地确定性正式主链。
 - 最终哪张图进入论文，以 `prepare-figures` 回写的 `figure_map` 为准。
 - `ER` 图通常继续优先使用 `er_figure_specs + dbdia-er`，而不是 AI 生图。
+- `semantics.enable_builtin_domain_packs=false` 是普通新项目默认值。只有旧健康档案/溯源兼容工作区或 fixture 显式需要时才打开。
 
 ## 和 WORKSPACE_SPEC 的关系
 

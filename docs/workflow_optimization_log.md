@@ -9,6 +9,79 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-10 (current-facing AI mainline terminology close-out)
+
+- Purpose: 收掉 drawio 家族切到 AI 主链后遗留在当前面向文档和运行时输出里的旧 `AI override` 叫法，避免维护者误以为 AI 图仍是旁路或兼容分支。
+- Changes:
+  - `workflow/README.md`、`workflow/09-testing-and-regression.md`、`tools/README.md` 统一改为 AI 主链图 / AI mainline asset 口径。
+  - `docs/workflow_generalization_strategy/06-12*.md` 与索引同步为当前主链：
+    - drawio 家族：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 走 AI mainline
+    - `4.2` 走 `dbdia-er`
+    - `4.6` 走 `PlantUML`
+  - `docs/repo_orientation/*.md`、`docs/dbdia_er_workflow_reference/`、`docs/plantuml_workflow_reference/` 同步现行术语。
+  - `tools/core/figures/orchestrator.py` 和 `tools/core/runtime/workspace_checks_report.py` 的用户可见阻断文案改为 AI mainline wording。
+  - `tools/core/validation/selftest_stage_ai_figures.py` 的回归命令标签与断言文本同步到 AI mainline wording。
+- Boundary:
+  - `override_builtin` 配置字段和 `ai_override_*` 内部函数名暂时保留，避免破坏既有 workspace config 与内部调用兼容。
+  - `CHANGELOG.md` 历史版本、`docs/releases/` 和旧开发日志中的 `AI override` 保留历史语境，不作为当前运行口径。
+- Validation:
+  - `python3 -m py_compile tools/core/figures/orchestrator.py tools/core/runtime/workspace_checks_report.py tools/core/validation/selftest_stage_ai_figures.py`
+  - targeted terminology sweep over active docs/code: no remaining `AI override` hits outside historical logs/release notes
+  - `git diff --check`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest --summary`
+    - `ordinary_system_validated_fixture_count: 10`
+    - `ordinary_system_pending_edge_families: []`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_c6o6puj6/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - `ordinary_system_validated_fixture_count: 10`
+
+## 2026-05-10 (review-found SQL ER and AI domain fixes)
+
+- Purpose: 修复复审发现的 live risks：在线考试类 SQL E-R 真源会因单行表定义/inline 主键/表选项解析不足产生伪关系或错误中文标签，AI 域检测会因英文子串匹配把 `embedded` 误判为宿舍域。
+- Issues found:
+  - SQL 表解析按行扫描字段，遇到 `CREATE TABLE exam (exam_id bigint primary key, exam_name varchar(...));` 这类单行定义时只识别第一个字段。
+  - inline `primary key` 未被标记为主键，后续外键推断会把 `exam.exam_id` 误判成指向 `exam_record` 的关系，生成反向伪关系。
+  - table comment 从字段 body 中提取，字段注释如 `COMMENT '主键,编号'` 会被误当成表名来源；`DEFAULT CHARSET ... COMMENT` 与 `` `schema`.`table` `` 表名也未被稳定覆盖。
+  - 复审构造 SQL 发现注释中的 `CREATE TABLE`、`PRIMARY KEY USING BTREE (...)`、转义引号注释和 `记录表` 标签过度裁剪仍是实际风险。
+  - AI prompt 的 SQL resource 扫描仍有一份旧 `CREATE TABLE` 正则，schema-qualified 表名会绕过 E-R 修复并以 raw label 进入语义白名单。
+  - AI domain detection 对英文 token 使用 substring matching，`embedded` 会命中 dormitory token `bed`，导致宿舍禁词没有被加入普通项目 prompt 禁词列表。
+- Changes:
+  - `tools/core/figures/specs.py`
+    - SQL table body 改为按顶层逗号拆分，避免单行字段定义丢失。
+    - 支持 inline `PRIMARY KEY` 与 table-level `PRIMARY KEY(...)`。
+    - SQL table scanner 改为匹配 `CREATE TABLE` 后扫描成对括号，再从 table options 提取表级 `COMMENT`，同时接受 `DEFAULT CHARSET ... COMMENT`、表注释内部分号和 schema-qualified 表名。
+    - SQL scanner 会跳过 `--`、`#` 和 `/* ... */` 注释中的伪建表语句，支持 `PRIMARY KEY USING BTREE (...)`，并正确读取 `COMMENT='分类表;业务''分类'` 这类转义注释。
+    - 主键/外键类字段注释不再优先作为展示标签，避免把 `主键,编号` 收敛成 `_主键_`。
+    - 中文标签压缩不再把 `考试记录表` 裁成 `考试`，避免实体名丢失业务含义。
+    - `parse_sql_table_names()` 作为公共 helper 被 E-R fallback 与 AI prompt resource scanning 复用，避免两条链路的 SQL 表名理解漂移。
+    - E-R 关系推断继续跳过已标记主键字段，避免主键被误作外键。
+  - `tools/core/figures/ai_image_generation.py`
+    - SQL table resource 扫描改为复用 `parse_sql_table_names()`。
+    - 新增 `audit_log -> 审计日志` 标签，避免 schema-qualified 审计表进入 AI prompt 时暴露 `audit_log服务`。
+    - CJK token 继续用包含匹配。
+    - 英文 domain token 改为基于 `[a-z0-9]+` 分词的整词匹配，避免子串误判。
+  - `tools/core/selftest.py`
+    - 新增 online-exam SQL E-R DSL regression，直接断言核心中文实体、有效关系、`hibernate_sequence` 过滤和无反向主键伪关系。
+    - 新增表级 COMMENT、`DEFAULT CHARSET ... COMMENT`、表注释内部分号/转义引号、SQL 注释伪建表、`PRIMARY KEY USING BTREE`、schema-qualified 表名、含逗号字段注释、`记录表` 标签、主键标签 fallback 和 AI SQL-resource 中文标签 regression。
+    - 新增 `Embedded Device Monitoring System` 域检测 regression，确保 dormitory 禁词仍被加入 forbidden markers。
+- Validation:
+  - targeted local SQL/AI reproduction
+  - targeted `sql_parser_ai_resource_check`
+  - `python3 -m py_compile tools/core/figures/specs.py tools/core/figures/ai_image_generation.py tools/core/selftest.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest --summary`
+    - `ordinary_system_validated_fixture_count: 10`
+    - `ordinary_system_pending_edge_families: []`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_y8g2o7kn/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - `ordinary_system_validated_fixture_count: 10`
+
 ## 2026-05-09 (real GitHub split-layout acceptance and AI recovery hardening)
 
 - Purpose: 用一个真实 GitHub 普通系统开源项目复验当前 generalized mainline，覆盖前后端分离布局、AI 主链图恢复、确定性 `dbdia-er`/`PlantUML` 图生成与 release 链路。
@@ -4996,3 +5069,108 @@
   - `python3 tools/cli.py selftest --summary`
   - latest domain-aware prompt regression: `python3 tools/cli.py selftest --summary` passed at `2026-05-10 00:57:37 +0800`
   - full selftest summary `/tmp/workflow_bundle_selftest_y3t7xsy_/selftest_summary.json` recorded `status=0`.
+
+## 2026-05-10 (real online-exam regression and SQL E-R density guard)
+
+- Purpose: 再选一个真实 GitHub 普通系统项目复验 AI 主链、`dbdia-er`、`PlantUML` 和 release 链，确认工作流不是只在宿舍/图书/报修项目族上偶然通过。
+- Source project:
+  - GitHub repo: `lsgwr/spring-boot-online-exam`
+  - project clone: `/tmp/workflow_bundle_real_online_exam_project`
+  - workspace: `/tmp/workflow_bundle_real_online_exam_workspace`
+- Issues found:
+  - AI prompt semantics still leaked raw exam-domain resources such as `exam_record` and `question_type`.
+  - Framework table `hibernate_sequence` entered the semantic/resource candidate set.
+  - `4.2` E-R source failed dbdia parsing because long Chinese SQL comments with commas, hyphens, and explanatory text were used as diagram labels.
+  - Full SQL-backed E-R rendered too many entities/fields for thesis layout, producing an over-tall `1662x6248` image.
+- Changes:
+  - `tools/core/figures/ai_image_generation.py`
+    - added exam/question resource aliases, Chinese semantic labels, function labels, and priority order
+    - added `hibernate_sequence` to AI resource skip rules
+    - added dormitory terms to cross-domain forbidden markers for non-dormitory projects
+  - `tools/core/figures/specs.py`
+    - added exam/question E-R labels, token translations, relationship labels, fallback columns, and skip rules
+    - compacted overlong/unsafe SQL comment labels before dbdia source generation
+    - skipped common technical migration/scheduler tables in SQL E-R input
+    - capped SQL-backed E-R to core entities, limited attributes, and limited relationships
+    - avoided inferring relationships from primary key columns
+  - `tools/core/selftest.py`
+    - added an online-exam detection regression to protect Chinese exam semantics and prevent raw table-name/sequence-table leakage.
+- Validation:
+  - `python3 tools/cli.py smoke-intake --project-root /tmp/workflow_bundle_real_online_exam_project --title "在线考试系统" --out /tmp/workflow_bundle_real_online_exam_workspace --chain auto --min-refs 1 --max-refs 1 --skip-research-sidecar`
+  - `python3 tools/cli.py prepare-ai-figures --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json --dry-run --force`
+  - `python3 tools/cli.py prepare-ai-figures --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json --force`
+  - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-preflight --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-build --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+- Results:
+  - AI figures regenerated as real `1264x848` PNGs.
+  - Compact `4.2` E-R output reduced to `1659x3562` with 8 core entities and 3 relationships.
+  - Final DOCX: `/tmp/workflow_bundle_real_online_exam_workspace/word_output/thesis-workspace.docx`
+  - Final release verify: passed; expected figure captions `8`, missing figure captions `0`.
+
+## 2026-05-10 (5.1 function-structure three-layer contract)
+
+- Purpose: 修复用户指出的 `5.1` 功能结构图层级错误，正式收紧默认 AI 主链，避免功能结构图被画成四层。
+- Issue:
+  - `5.1` 是功能结构图，不应出现四层结构。
+  - 正式合同应为三层：系统名称、一级功能模块、子功能点。
+- Changes:
+  - `tools/core/figures/ai_image_generation.py`
+    - `5.1` default intent 改为只允许三层结构。
+    - function-structure prompt 增加层级硬约束：第一层系统名称、第二层一级功能模块、第三层子功能点。
+    - 明确禁止角色层、用户层、技术层、数据层、权限层、说明层或额外分组层。
+  - `tools/core/figures/orchestrator.py`
+    - release missing-AI default for `5.1` 同步改为三层合同。
+  - `workflow/templates/workspace-config.template.json`
+    - workspace 模板中的 `5.1` intent/style_notes 同步改为三层约束。
+  - `workflow/06-ai-prompt-guide.md`
+    - 功能结构图 AI 模板说明同步为三层结构。
+  - `tools/core/selftest.py`
+    - 新增 `5.1` prompt 与 prompt manifest 断言，防止旧的“角色/功能分组”措辞回流。
+- Real workspace validation:
+  - workspace: `/tmp/workflow_bundle_real_online_exam_workspace`
+  - synced workflow assets to current bundle signature `2a6aa8b10956`
+  - `python3 tools/cli.py prepare-ai-figures --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json --force`
+  - `python3 tools/cli.py check-workspace --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py prepare-figures --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-preflight --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-build --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+  - `python3 tools/cli.py release-verify --config /tmp/workflow_bundle_real_online_exam_workspace/workflow/configs/workspace.json`
+- Results:
+  - `5.1` prompt manifest contains the exact three-layer contract and no longer contains the old `角色/功能分组` wording.
+  - `5.1` regenerated to `/tmp/workflow_bundle_real_online_exam_workspace/docs/images/generated_ai/fig5-1-ai.png`.
+  - Final release verify passed with expected figure captions `8` and missing figure captions `0`.
+
+## 2026-05-10 (workspace semantic profile isolation)
+
+- Purpose: 开始把项目/领域语义从 workflow 核心迁到 workspace-local profile，避免为了适配更多普通系统项目族继续修改核心词表。
+- Changes:
+  - Added `tools/core/shared/semantic_profile.py` as the shared schema/path/loader/resolver layer.
+  - Added `tools/core/extraction/semantic_profile_builder.py` to generate a workspace-local semantic draft from SQL, API, frontend pages, roles, and business-flow evidence.
+  - Added `semantics.profile_json`, `semantics.profile_md`, and `semantics.enable_builtin_domain_packs=false` to generated configs and the workspace template.
+  - `intake` now creates `docs/writing/semantic_profile.json|md`.
+  - `extract` now fills blank semantic profiles from current project evidence without overwriting user-filled effective profiles.
+  - Generated semantic profiles are marked `metadata.review_status=pending_review`; `extract` requests `project_profile_pending_review`, and `review-state clear` marks that generated profile as `reviewed`.
+  - `extract` now generates/loads semantic profile before rebuilding `code_evidence_pack`, so Chapter 5 code modules are consistent with workspace semantics.
+  - AI figure defaults now prefer workspace profile resource labels, function labels, priorities, and forbidden terms.
+  - `dbdia-er` generation now prefers workspace profile entity labels, field labels, preferred resources, fallback columns, and relationship labels.
+  - Writing project-profile generation now accepts workspace profile domain, roles, modules, and core flows; custom domains default to general-system asset contracts unless explicitly configured.
+  - Literature query expansion, screenshot legacy profile rules, and code-evidence legacy domain specs are now gated behind workspace profile data or explicit `enable_builtin_domain_packs=true`.
+  - Current-facing docs now identify semantic profile data as the correct place for new project-family semantics.
+- Validation so far:
+  - `python3 -m py_compile tools/core/shared/semantic_profile.py tools/core/extraction/semantic_profile_builder.py tools/core/extract.py tools/core/intake.py tools/core/scaffold.py tools/core/writing.py tools/core/authoring/chapter_profile.py tools/core/figures/ai_image_generation.py tools/core/figures/specs.py`
+  - `python3 -m py_compile tools/core/shared/semantic_profile.py tools/core/extraction/semantic_profile_builder.py tools/core/extract.py tools/cli.py tools/core/selftest.py`
+  - `python3 tools/cli.py version`
+  - targeted semantic-profile builder smoke with `PYTHONPATH=tools`.
+  - targeted ordinary-system fixture probe for auto-generated semantic profile and no legacy health/traceability code modules.
+  - targeted library fixture probe for explicit workspace semantic profile and no legacy health/traceability code modules.
+  - `python3 tools/cli.py selftest`
+    - summary: `/tmp/workflow_bundle_selftest_zxxk5fpi/selftest_summary.json`
+    - fixture_status: `0`
+    - ordinary_system_coverage_status: `0`
+    - ordinary_system_validated_fixture_count: `10`
+- Remaining:
+  - Physically migrate compatibility domain packs out of generic core modules.
+  - Add visible compatibility warnings when `enable_builtin_domain_packs=true` is used.
+  - Deepen packet/role-matrix/screenshot/literature isolation regressions.

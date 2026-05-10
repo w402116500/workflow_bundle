@@ -23,6 +23,7 @@ MATERIAL_PACK_SCHEMA_VERSION = 10
 PROJECT_PROFILE_SCHEMA_VERSION = 17
 CHAPTER_PACKET_SCHEMA_VERSION = 13
 CODE_EVIDENCE_SCHEMA_VERSION = 3
+SEMANTIC_PROFILE_SCHEMA_VERSION = 1
 
 ASSET_BUCKET_ORDER = [
     "figures",
@@ -156,6 +157,11 @@ def build_workspace_config(project_root: Path, title: str, workspace_root: Path,
             "workspace_lock_json": "docs/workflow/workspace.lock.json",
             "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json",
         },
+        "semantics": {
+            "profile_json": "docs/writing/semantic_profile.json",
+            "profile_md": "docs/writing/semantic_profile.md",
+            "enable_builtin_domain_packs": False,
+        },
         "writing": {
             "project_profile_json": "docs/writing/project_profile.json",
             "project_profile_md": "docs/writing/project_profile.md",
@@ -280,7 +286,10 @@ def workflow_state_paths(config: dict[str, Any], workspace_root: Path) -> dict[s
 
 def writing_output_paths(config: dict[str, Any], workspace_root: Path) -> dict[str, Path]:
     writing = config.get("writing", {})
+    semantics = config.get("semantics", {}) if isinstance(config.get("semantics"), dict) else {}
     return {
+        "semantic_profile_json": workspace_root / semantics.get("profile_json", "docs/writing/semantic_profile.json"),
+        "semantic_profile_md": workspace_root / semantics.get("profile_md", "docs/writing/semantic_profile.md"),
         "project_profile_json": workspace_root / writing.get("project_profile_json", "docs/writing/project_profile.json"),
         "project_profile_md": workspace_root / writing.get("project_profile_md", "docs/writing/project_profile.md"),
         "thesis_outline_json": workspace_root / writing.get("thesis_outline_json", "docs/writing/thesis_outline.json"),

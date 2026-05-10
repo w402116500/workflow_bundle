@@ -12,9 +12,18 @@
 - 修复 `prepare-ai-figures` 在批量 Gemini 生图中断后只在最后落盘 manifest 的问题；现在每处理一张图都会 checkpoint `prompt_manifest.json` 与 summary，并通过真实非 dry-run 状态与图像质量门禁恢复中断批次，避免 dry-run/selftest 图被晋升为正式资产。
 - 修复 AI 生图判断层误收占位/异常小图的问题：`prepare-ai-figures`、`prepare-figures` 与 `release-preflight` 现在会实际检查 AI PNG 的体积、尺寸、近空白程度和像素方差；dry-run/selftest 占位图不再能被自动采纳为正式图，provider 返回 JPEG 字节时也会归一化为真正 PNG。
 - 修复 AI 主链有效 PNG 仍可能出现错域文字或乱码模块的问题：默认 AI prompt 现在会从项目源代码中推导语义白名单，并按当前项目域动态生成禁词，避免宿舍项目修复误伤图书管理等其他普通系统；`4.1` 架构图与 `5.1` 功能结构图会优先使用当前项目标签，Gemini 偶发返回空图时也会按可恢复错误自动重试。
+- 修复 `5.1` 功能结构图可能被 AI 画成四层结构的问题：默认 prompt、release 缺省补全和 workspace 模板现在都明确要求只允许“系统名称 / 一级功能模块 / 子功能点”三层，并禁止角色层、技术层、数据层、权限层或额外分组层。
 - 修复无数据库 SQL 的普通系统 `4.2` E-R 图兜底过弱的问题：当前会在后端实体不足时从前端 API 资源推导中文核心实体、属性和关系，并对 API 兜底 ER 做正文友好的实体/属性/关系收敛，避免生成 `实体/字段` 占位图或过高画布。
+- 修复真实在线考试开源项目复验暴露的考试域泛化缺口：AI 生图语义与 `4.2` E-R fallback 现在会把 `exam/question/exam_record/question_type` 等资源转换为中文考试、题目、考试记录、题型等论文图标签，并排除 `hibernate_sequence` 等技术表；完整 SQL E-R 会收敛到核心实体、有限字段和有限关系，避免 SQL 长注释导致 dbdia 语法失败或图像过高。
+- 修复在线考试 SQL E-R 收敛的主键/关系误判：SQL 表解析现在支持单行 `CREATE TABLE (...)`、顶层逗号拆分、inline `PRIMARY KEY`、table-level `PRIMARY KEY(...)`、表级 `COMMENT`、`DEFAULT CHARSET ... COMMENT`、表注释内部分号和 schema-qualified 表名，避免把主键字段误当外键、把字段注释误当表注释或生成反向伪关系。
+- 修复 AI prompt SQL 资源扫描与 E-R SQL 解析不一致的问题：AI 主链现在复用同一 SQL 表名解析逻辑，并将 `audit_log` 等通用审计表转换为中文语义标签，避免 schema-qualified SQL 表以 raw English label 进入生图提示词。
+- 修复 AI 域检测的英文子串误判：英文域 token 现在按词边界/分词匹配，避免 `embedded` 这类普通项目标题因为包含 `bed` 子串而误判为宿舍域。
+- 修复工作流与工作区语义耦合问题：`semantic_profile.json` 现在作为 workspace-local 语义真源驱动 AI 生图、`dbdia-er`、写作画像、文献 query、代码证据和截图旧域规则；`enable_builtin_domain_packs` 默认关闭，健康档案/溯源等旧域包不会再被标题或弱关键词隐式激活。
+- 修复自动生成语义 profile 静默进入正式链路的问题：`extract` 生成的 `docs/writing/semantic_profile.json` 会标记为 `pending_review`，CLI 会自动挂起 `project_profile_pending_review`；执行 `review-state clear` 后才会把该 profile 标记为 `reviewed`。
+- 修复 `extract` 中语义 profile 与代码证据不同步的问题：现在先根据 SQL/API/页面/角色/流程证据生成或读取工作区 profile，再刷新 `code_evidence_pack`，保证 Chapter 5 代码证据模块来自当前工作区语义而不是旧默认域。
 - 修复 Gemini 图像生成与参考规范抽取报错可能把 `key=` 查询参数带入错误消息的问题；相关 endpoint 日志现在统一脱敏为 `key=<redacted>`。
 - 修复 `ai_figure_specs` 只写最小覆盖项时未继承默认 AI 主链图配置的问题；现在 `enabled/override_builtin` 这类局部配置会自动合并默认 caption、intent、diagram_type 与参考图，避免 `prepare-ai-figures --dry-run` 因缺少 caption 阻断。
+- 统一当前面向文档与运行时阻断文案中的 AI 图件叫法：drawio 家族正式称为 AI 主链图，`check-workspace` / `release-preflight` / `prepare-figures` 不再输出旧的 AI override 术语；历史 release note 与旧日志仍保留历史语境。
 - 规范通用 `dbdia-er` E-R 自动生成输出：生成器现在参考 `docs/dbdia_er_workflow_reference` 的中文 Chen 风格样例，把 SQL/entity 英文表名和字段名转换为中文实体、属性和关系展示标签，同时保持关系名唯一。
 - 收紧 AI 主链生图通用合同：`prepare-ai-figures` 现在会对默认 prompt 与 `prompt_override` 统一追加白色背景、黑色字体、黑色线条、无图内题注、参考图只做版式参考、不得复制旧参考文字等约束；`prompt_contract_version` 会进入 manifest 与 `spec_hash`，发布前检查也会阻断 prompt/spec/contract 已变化但 AI PNG 未重新真实准备的 stale 资产。
 - 完成旧项目混入审计收口：普通系统 intake 不再把无链项目写成 `chain_platform=fabric`，写作包、material pack、AI prompt、DOCX 默认关键词和溯源分支均去除会进入普通系统主链的 Fabric/FISCO/健康档案/茶叶溯源旧默认。

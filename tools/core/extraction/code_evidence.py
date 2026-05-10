@@ -18,6 +18,17 @@ from core.shared.project_common import (
     write_json,
     write_text,
 )
+from core.shared.semantic_profile import (
+    load_semantic_profile,
+    normalize_semantic_key,
+    semantic_builtin_domain_packs_enabled,
+    semantic_domain,
+    semantic_entity_functions,
+    semantic_entity_label,
+    semantic_entity_keys,
+    semantic_modules,
+    semantic_profile_is_configured,
+)
 
 CODE_SCREENSHOT_FONT_ENV_VAR = "THESIS_CODE_SCREENSHOT_FONT"
 CODE_SCREENSHOT_BUNDLED_FONT_RELATIVE_PATHS = [
@@ -96,7 +107,9 @@ def _code_screenshot_font_candidates() -> list[Path]:
     return deduped
 
 
-def _detect_domain_key(title: str, *, blockchain_enabled: bool = False) -> str:
+def _detect_domain_key(title: str, *, blockchain_enabled: bool = False, allow_legacy_domain_packs: bool = False) -> str:
+    if not allow_legacy_domain_packs:
+        return "general_system"
     lowered = title.lower()
     trace_tokens = ["trace", "traceability", "logistics", "qrcode", "溯源", "二维码", "supply chain", "供应链"]
     health_tokens = ["health", "medical", "ehr", "patient", "doctor", "健康", "医疗", "病历", "患者", "医生"]
@@ -107,6 +120,62 @@ def _detect_domain_key(title: str, *, blockchain_enabled: bool = False) -> str:
     if blockchain_enabled and health_score > 0:
         return "health_record"
     return "general_system"
+
+
+def _module_specs_from_semantic_profile(profile: dict[str, Any] | None) -> list[dict[str, Any]]:
+    specs: list[dict[str, Any]] = []
+    modules = semantic_modules(profile)
+    if not modules:
+        modules = [
+            {
+                "key": entity_key,
+                "label": semantic_entity_label(profile, entity_key, entity_key),
+                "functions": semantic_entity_functions(profile, entity_key),
+            }
+            for entity_key in semantic_entity_keys(profile)
+        ]
+    for index, module in enumerate(modules, start=1):
+        label = str(module.get("label") or module.get("title") or module.get("name") or "").strip()
+        key = normalize_semantic_key(module.get("key") or label or f"module_{index}") or f"module_{index}"
+        raw_keywords: list[Any] = []
+        for field in ("keywords", "patterns", "backend_keywords", "frontend_keywords"):
+            value = module.get(field)
+            if isinstance(value, list):
+                raw_keywords.extend(value)
+            elif value:
+                raw_keywords.append(value)
+        for subfunction in module.get("subfunctions") or module.get("functions") or []:
+            if isinstance(subfunction, dict):
+                raw_keywords.append(subfunction.get("label") or subfunction.get("name") or "")
+                value = subfunction.get("keywords")
+                if isinstance(value, list):
+                    raw_keywords.extend(value)
+                elif value:
+                    raw_keywords.append(value)
+            else:
+                raw_keywords.append(subfunction)
+        if label:
+            raw_keywords.append(label)
+        raw_keywords.append(key)
+        raw_keywords.extend(part for part in key.split("_") if part)
+        keywords: list[str] = []
+        for item in raw_keywords:
+            clean = str(item or "").strip()
+            if clean and clean not in keywords:
+                keywords.append(clean)
+        if not keywords:
+            keywords = [key.replace("_", ""), key]
+        specs.append(
+            {
+                "key": key,
+                "label": label or key,
+                "backend_keywords": keywords,
+                "frontend_keywords": keywords,
+                "backend_preferred_paths": keywords[:8],
+                "frontend_preferred_paths": keywords[:8],
+            }
+        )
+    return specs
 
 
 def _module_specs(domain_key: str) -> list[dict[str, Any]]:
@@ -713,9 +782,23 @@ def build_code_evidence_pack(ctx: dict[str, Any], output_paths: dict[str, Path] 
     backend_files = _list_backend_files(backend_dir)
     frontend_files = _list_frontend_files(frontend_dir)
 
+    semantic_profile = load_semantic_profile(ctx["config"], workspace_root)
+    semantic_configured = semantic_profile_is_configured(semantic_profile)
+    builtin_packs_enabled = semantic_builtin_domain_packs_enabled(ctx["config"], semantic_profile)
+    configured_domain = semantic_domain(semantic_profile)
     blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
-    domain_key = _detect_domain_key(manifest.get("title", ""), blockchain_enabled=blockchain_enabled)
-    module_specs = _module_specs(domain_key)
+    domain_key = (
+        configured_domain.get("key")
+        if semantic_configured and configured_domain.get("key")
+        else _detect_domain_key(
+            manifest.get("title", ""),
+            blockchain_enabled=blockchain_enabled,
+            allow_legacy_domain_packs=builtin_packs_enabled,
+        )
+    )
+    module_specs = _module_specs_from_semantic_profile(semantic_profile) if semantic_configured else []
+    if not module_specs:
+        module_specs = _module_specs(domain_key if builtin_packs_enabled or domain_key == "general_system" else "general_system")
     entries: list[dict[str, Any]] = []
     module_summary: list[dict[str, Any]] = []
     selected_code_screenshot_font: str | None = None
