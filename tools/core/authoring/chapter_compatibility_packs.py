@@ -6,6 +6,39 @@ from typing import Any
 # Historical writing/chapter module contracts. These packs are only for
 # explicit health-record/traceability compatibility profiles, not generic
 # workspace defaults.
+LEGACY_DOMAIN_TOKEN_GROUPS = {
+    "traceability": ["traceability", "trace", "supply chain", "logistics", "溯源", "物流", "供应链", "二维码"],
+    "health_record": ["health", "ehr", "medical", "健康档案", "病历", "医疗", "诊疗", "患者", "医生"],
+}
+
+LEGACY_ROLE_ALIAS_PAIRS = [
+    ("患者", "患者"),
+    ("医生", "医生"),
+    ("加工厂", "加工厂"),
+    ("质检机构", "质检机构"),
+    ("物流商", "物流商"),
+    ("经销商", "经销商"),
+    ("消费者", "消费者"),
+    ("监管", "监管方"),
+    ("生产方", "生产方"),
+    ("producer", "生产方"),
+    ("manufacturer", "生产方"),
+    ("farmer", "生产方"),
+    ("processor", "加工厂"),
+    ("inspector", "质检机构"),
+    ("logistics", "物流商"),
+    ("dealer", "经销商"),
+    ("consumer", "消费者"),
+    ("regulator", "监管方"),
+]
+
+CHAPTER5_LEGACY_MODULE_SCORE_RULES = [
+    (["tracecode", "qrcode", "二维码", "trace", "溯源", "追溯"], 140),
+    (["record", "flow", "stage", "流程", "记录", "流转", "档案"], 60),
+    (["batch", "origin", "material", "main", "主档", "批次", "产地", "原料"], 40),
+    (["warning", "regulator", "freeze", "监管", "预警"], 20),
+]
+
 HEALTH_RECORD_MODULE_SPECS: list[dict[str, Any]] = [
     {
         "key": "identity",

@@ -28,6 +28,7 @@
 - 继续收口章节画像兼容边界：旧健康档案/溯源章节模块、资产合同、默认核心流程和 Chapter 5 截图要求已从通用 `authoring/chapter_profile.py` 移到 `authoring/chapter_compatibility_packs.py`，未知域 Chapter 6 测试表兜底也去除了旧溯源导向的 `batch/trace/regulator` 命名。
 - 继续收口角色职责兼容边界：旧健康档案/溯源角色职责矩阵行已从通用 `extraction/assets.py` 和 `extraction/summaries.py` 移到 `extraction/compatibility_domain_packs.py`，通用抽取模块只保留中性角色职责兜底。
 - 继续收口角色识别兼容边界：旧健康档案/溯源角色 patterns 和 alias groups 已从通用 `extraction/specs.py` 移到 `extraction/compatibility_domain_packs.py`，当前保持组合导出兼容，后续可按 workspace semantic profile 显式激活。
+- 继续收口写作画像兼容 hint：旧健康档案/溯源领域 token、角色 alias pairs 和 Chapter 5 截图排序规则已从通用 `authoring/chapter_profile.py` 移到 `authoring/chapter_compatibility_packs.py`，当前保持显式导入兼容，后续可按 workspace semantic profile 激活。
 - 修复 Gemini 图像生成与参考规范抽取报错可能把 `key=` 查询参数带入错误消息的问题；相关 endpoint 日志现在统一脱敏为 `key=<redacted>`。
 - 修复 `ai_figure_specs` 只写最小覆盖项时未继承默认 AI 主链图配置的问题；现在 `enabled/override_builtin` 这类局部配置会自动合并默认 caption、intent、diagram_type 与参考图，避免 `prepare-ai-figures --dry-run` 因缺少 caption 阻断。
 - 统一当前面向文档与运行时阻断文案中的 AI 图件叫法：drawio 家族正式称为 AI 主链图，`check-workspace` / `release-preflight` / `prepare-figures` 不再输出旧的 AI override 术语；历史 release note 与旧日志仍保留历史语境。

@@ -1348,5 +1348,6 @@ If work continues, prioritize in this order:
   - The chapter-profile split moved health-record/traceability module definitions, asset contracts, core flows, and Chapter 5 screenshot requirements out of generic chapter profile logic.
   - The role-responsibility split moved health-record/traceability role matrix rows out of generic extraction assets/summaries into the compatibility-domain pack.
   - The role-alias split moved health-record/traceability role patterns and alias groups out of generic extraction specs into the compatibility-domain pack.
-  - Remaining role alias/order activation plus compatibility scoring/ranking hints still need deeper profile-driven isolation.
+  - The chapter-hint split moved legacy domain tokens, role alias pairs, and Chapter 5 screenshot ranking hints out of generic chapter profile logic.
+  - Remaining compatibility activation still needs deeper profile-driven isolation; several imports remain behavior-preserving static compatibility calls.
   - Conflict downgrade and review-state behavior for ambiguous semantic evidence still needs regression coverage.

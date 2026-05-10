@@ -1300,3 +1300,12 @@
     - `python3 -m py_compile tools/core/extraction/compatibility_domain_packs.py tools/core/extraction/specs.py tools/core/extract.py`
     - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
     - `python3 tools/cli.py selftest --summary`
+  - Committed as `7a1c39f workflow: split role alias packs`.
+- Next chapter-profile hint physical-migration slice completed:
+  - Moved legacy domain-detection token groups, role alias pairs, and Chapter 5 screenshot-ranking hint rules out of `tools/core/authoring/chapter_profile.py`.
+  - `tools/core/authoring/chapter_compatibility_packs.py` now owns `LEGACY_DOMAIN_TOKEN_GROUPS`, `LEGACY_ROLE_ALIAS_PAIRS`, and `CHAPTER5_LEGACY_MODULE_SCORE_RULES`.
+  - `chapter_profile.py` now imports those compatibility hints explicitly and keeps behavior unchanged until profile-driven activation is wired.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py`
+    - targeted `_run_general_system_fixture_stage(...)` probe with 59 assertions
+    - `python3 tools/cli.py selftest --summary`

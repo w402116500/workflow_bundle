@@ -3,7 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 from core.authoring.chapter_compatibility_packs import (
+    CHAPTER5_LEGACY_MODULE_SCORE_RULES,
     HEALTH_RECORD_MODULE_SPECS,
+    LEGACY_DOMAIN_TOKEN_GROUPS,
+    LEGACY_ROLE_ALIAS_PAIRS,
     TRACEABILITY_MODULE_SPECS,
     chapter5_screenshot_requirements as compatibility_chapter5_screenshot_requirements,
     default_core_flows as compatibility_default_core_flows,
@@ -105,19 +108,13 @@ def _chapter5_screenshot_module_order(modules: list[dict[str, Any]]) -> list[int
         text_chunks.extend(_subfunction_label(item, "") for item in module.get("subfunctions", []))
         lowered = " ".join(text_chunks).lower()
         score = 0
-        # Prefer externally visible query/trace modules over internal stage/result pages.
-        if any(token in lowered for token in ["tracecode", "qrcode", "二维码", "trace", "溯源", "追溯"]):
-            score += 140
         if any(token in lowered for token in ["query", "audit", "查询", "审计"]):
             score += 60
         if any(token in lowered for token in ["result", "display", "结果", "展示"]):
             score += 20
-        if any(token in lowered for token in ["record", "flow", "stage", "流程", "记录", "流转", "档案"]):
-            score += 60
-        if any(token in lowered for token in ["batch", "origin", "material", "main", "主档", "批次", "产地", "原料"]):
-            score += 40
-        if any(token in lowered for token in ["warning", "regulator", "freeze", "监管", "预警"]):
-            score += 20
+        for tokens, weight in CHAPTER5_LEGACY_MODULE_SCORE_RULES:
+            if any(token in lowered for token in tokens):
+                score += weight
         candidates.append((score, index))
 
     for _, index in sorted(candidates, key=lambda item: (-item[0], item[1])):
@@ -184,8 +181,8 @@ def derive_domain_profile(
         return {"key": "general_system", "label": "通用信息系统"}
     text = _collect_text(material_pack, manifest)
     blockchain_enabled = bool((manifest.get("project_capabilities") or {}).get("blockchain"))
-    trace_tokens = ["traceability", "trace", "supply chain", "logistics", "溯源", "物流", "供应链", "二维码"]
-    health_tokens = ["health", "ehr", "medical", "健康档案", "病历", "医疗", "诊疗", "患者", "医生"]
+    trace_tokens = LEGACY_DOMAIN_TOKEN_GROUPS["traceability"]
+    health_tokens = LEGACY_DOMAIN_TOKEN_GROUPS["health_record"]
     trace_score = sum(1 for token in trace_tokens if token in text)
     health_score = sum(1 for token in health_tokens if token in text)
     if blockchain_enabled and trace_score >= 2 and trace_score >= health_score:
@@ -202,8 +199,6 @@ def derive_roles(material_pack: dict[str, Any]) -> list[str]:
     roles: list[str] = []
     mapping = [
         ("administrator", "管理员"),
-        ("患者", "患者"),
-        ("医生", "医生"),
         ("管理员", "管理员"),
         ("教师", "教师"),
         ("学生", "学生"),
@@ -223,22 +218,6 @@ def derive_roles(material_pack: dict[str, Any]) -> list[str]:
         ("部门主管", "部门负责人"),
         ("会签人", "会签人"),
         ("会签", "会签人"),
-        ("加工厂", "加工厂"),
-        ("质检机构", "质检机构"),
-        ("物流商", "物流商"),
-        ("经销商", "经销商"),
-        ("消费者", "消费者"),
-        ("监管", "监管方"),
-        ("生产方", "生产方"),
-        ("producer", "生产方"),
-        ("manufacturer", "生产方"),
-        ("farmer", "生产方"),
-        ("processor", "加工厂"),
-        ("inspector", "质检机构"),
-        ("logistics", "物流商"),
-        ("dealer", "经销商"),
-        ("consumer", "消费者"),
-        ("regulator", "监管方"),
         ("admin", "管理员"),
         ("teacher", "教师"),
         ("student", "学生"),
@@ -256,6 +235,7 @@ def derive_roles(material_pack: dict[str, Any]) -> list[str]:
         ("countersigner", "会签人"),
         ("co-signer", "会签人"),
     ]
+    mapping.extend(LEGACY_ROLE_ALIAS_PAIRS)
     lowered = text.lower()
     for raw, label in mapping:
         if raw.lower() in lowered and label not in roles:

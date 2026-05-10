@@ -5295,3 +5295,18 @@
 - Remaining:
   - Wire role alias activation to workspace semantic profile / explicit compatibility gates.
   - Continue isolating compatibility scoring hints and add artifact-grep regressions over generated packets.
+
+## 2026-05-10 (chapter-profile hint compatibility pack split)
+
+- Purpose: 将写作画像中剩余的旧健康档案/溯源领域 token、角色 alias 和 Chapter 5 截图排序 hint 从通用 `chapter_profile.py` 中拆出，收窄通用写作画像文件携带旧项目族语义的范围。
+- Changes:
+  - Added `LEGACY_DOMAIN_TOKEN_GROUPS`, `LEGACY_ROLE_ALIAS_PAIRS`, and `CHAPTER5_LEGACY_MODULE_SCORE_RULES` to `tools/core/authoring/chapter_compatibility_packs.py`.
+  - `tools/core/authoring/chapter_profile.py` now imports those compatibility hints explicitly instead of keeping the old-domain lists inline.
+  - Runtime behavior is unchanged in this slice; the next step is profile-driven activation instead of static compatibility imports.
+- Validation:
+  - `python3 -m py_compile tools/core/authoring/chapter_compatibility_packs.py tools/core/authoring/chapter_profile.py`
+  - targeted `_run_general_system_fixture_stage(...)` probe passed with 59 assertions.
+  - `python3 tools/cli.py selftest --summary` passed with 10 ordinary-system fixture families and no pending edge families.
+- Remaining:
+  - Wire compatibility hint activation to workspace semantic profile / explicit compatibility gates.
+  - Add artifact-grep regressions over generated chapter packets and release summaries.
