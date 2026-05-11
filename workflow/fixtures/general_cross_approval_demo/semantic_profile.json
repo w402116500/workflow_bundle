@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "general_system",
+    "label": "跨部门审批系统",
+    "base_profile": "general_system",
+    "source": "fixture"
+  },
+  "roles": [
+    "管理员",
+    "申请人",
+    "审核员",
+    "部门负责人",
+    "会签人"
+  ],
+  "modules": [],
+  "entities": {
+    "approval_user": {
+      "key": "approval_user",
+      "label": "审批用户",
+      "priority": 10,
+      "functions": [
+        "用户维护",
+        "部门角色管理"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "用户编号",
+          "is_primary": true
+        },
+        {
+          "name": "username",
+          "label": "用户名称"
+        },
+        {
+          "name": "department_id",
+          "label": "部门编号"
+        }
+      ]
+    },
+    "approval_template": {
+      "key": "approval_template",
+      "label": "审批模板",
+      "priority": 20,
+      "functions": [
+        "模板维护",
+        "升级规则配置"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "模板编号",
+          "is_primary": true
+        },
+        {
+          "name": "template_name",
+          "label": "模板名称"
+        },
+        {
+          "name": "escalation_rule",
+          "label": "升级规则"
+        }
+      ]
+    },
+    "application_record": {
+      "key": "application_record",
+      "label": "申请记录",
+      "priority": 30,
+      "functions": [
+        "申请提交",
+        "状态查询"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "申请编号",
+          "is_primary": true
+        },
+        {
+          "name": "applicant_id",
+          "label": "申请人编号"
+        },
+        {
+          "name": "application_status",
+          "label": "申请状态"
+        }
+      ]
+    },
+    "approval_task": {
+      "key": "approval_task",
+      "label": "审批任务",
+      "priority": 40,
+      "functions": [
+        "任务分派",
+        "审批处理"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "任务编号",
+          "is_primary": true
+        },
+        {
+          "name": "application_id",
+          "label": "申请编号"
+        },
+        {
+          "name": "node_status",
+          "label": "节点状态"
+        }
+      ]
+    },
+    "countersign_record": {
+      "key": "countersign_record",
+      "label": "会签记录",
+      "priority": 50,
+      "functions": [
+        "会签处理",
+        "会签反馈"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "会签编号",
+          "is_primary": true
+        },
+        {
+          "name": "application_id",
+          "label": "申请编号"
+        },
+        {
+          "name": "countersign_status",
+          "label": "会签状态"
+        }
+      ]
+    }
+  },
+  "fields": {},
+  "relationships": [
+    {
+      "from": "approval_template",
+      "to": "application_record",
+      "label": "定义流程"
+    },
+    {
+      "from": "application_record",
+      "to": "approval_task",
+      "label": "生成任务"
+    },
+    {
+      "from": "application_record",
+      "to": "countersign_record",
+      "label": "发起会签"
+    }
+  ],
+  "preferred_resources": [
+    "approval_user",
+    "approval_template",
+    "application_record",
+    "approval_task",
+    "countersign_record"
+  ],
+  "figures": {
+    "forbidden_terms": [
+      "图书",
+      "借阅",
+      "宿舍",
+      "床位",
+      "考试",
+      "题目"
+    ],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "申请提交",
+      "审批任务处理",
+      "会签反馈"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture",
+    "source": "fixture",
+    "project_family": "multi-step-cross-department-approval",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

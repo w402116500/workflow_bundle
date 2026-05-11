@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "traceability",
+    "label": "溯源管理系统",
+    "base_profile": "traceability",
+    "source": "fixture"
+  },
+  "roles": [
+    "管理员",
+    "生产方",
+    "加工厂",
+    "质检机构",
+    "物流商",
+    "经销商",
+    "消费者",
+    "监管方"
+  ],
+  "modules": [],
+  "entities": {},
+  "fields": {},
+  "relationships": [],
+  "preferred_resources": [],
+  "figures": {
+    "forbidden_terms": [],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "批次创建",
+      "溯源查询",
+      "监管审核"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture",
+    "source": "fixture",
+    "project_family": "traceability",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

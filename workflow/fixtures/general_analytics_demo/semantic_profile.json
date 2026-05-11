@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "general_system",
+    "label": "数据分析系统",
+    "base_profile": "general_system",
+    "source": "fixture"
+  },
+  "roles": [
+    "管理员",
+    "运营员",
+    "审计员"
+  ],
+  "modules": [],
+  "entities": {
+    "analytics_user": {
+      "key": "analytics_user",
+      "label": "分析用户",
+      "priority": 10,
+      "functions": [
+        "用户维护",
+        "角色管理"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "用户编号",
+          "is_primary": true
+        },
+        {
+          "name": "username",
+          "label": "用户名称"
+        },
+        {
+          "name": "operator_role",
+          "label": "操作角色"
+        }
+      ]
+    },
+    "indicator_definition": {
+      "key": "indicator_definition",
+      "label": "指标定义",
+      "priority": 20,
+      "functions": [
+        "指标维护",
+        "阈值配置"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "指标编号",
+          "is_primary": true
+        },
+        {
+          "name": "indicator_name",
+          "label": "指标名称"
+        },
+        {
+          "name": "warning_threshold",
+          "label": "预警阈值"
+        }
+      ]
+    },
+    "dashboard_card": {
+      "key": "dashboard_card",
+      "label": "看板卡片",
+      "priority": 30,
+      "functions": [
+        "卡片配置",
+        "看板展示"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "卡片编号",
+          "is_primary": true
+        },
+        {
+          "name": "indicator_id",
+          "label": "指标编号"
+        },
+        {
+          "name": "card_title",
+          "label": "卡片标题"
+        }
+      ]
+    },
+    "warning_record": {
+      "key": "warning_record",
+      "label": "预警记录",
+      "priority": 40,
+      "functions": [
+        "预警生成",
+        "预警处理"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "预警编号",
+          "is_primary": true
+        },
+        {
+          "name": "indicator_id",
+          "label": "指标编号"
+        },
+        {
+          "name": "handling_status",
+          "label": "处理状态"
+        }
+      ]
+    },
+    "report_export": {
+      "key": "report_export",
+      "label": "报表导出",
+      "priority": 50,
+      "functions": [
+        "报表生成",
+        "导出记录"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "导出编号",
+          "is_primary": true
+        },
+        {
+          "name": "dashboard_id",
+          "label": "看板编号"
+        },
+        {
+          "name": "export_status",
+          "label": "导出状态"
+        }
+      ]
+    }
+  },
+  "fields": {},
+  "relationships": [
+    {
+      "from": "indicator_definition",
+      "to": "dashboard_card",
+      "label": "展示指标"
+    },
+    {
+      "from": "indicator_definition",
+      "to": "warning_record",
+      "label": "触发预警"
+    },
+    {
+      "from": "dashboard_card",
+      "to": "report_export",
+      "label": "生成报表"
+    }
+  ],
+  "preferred_resources": [
+    "analytics_user",
+    "indicator_definition",
+    "dashboard_card",
+    "warning_record",
+    "report_export"
+  ],
+  "figures": {
+    "forbidden_terms": [
+      "图书",
+      "借阅",
+      "宿舍",
+      "床位",
+      "考试",
+      "题目"
+    ],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "指标维护",
+      "预警处理",
+      "报表导出"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture",
+    "source": "fixture",
+    "project_family": "analytics-heavy-backoffice",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

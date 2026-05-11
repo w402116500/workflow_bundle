@@ -33,6 +33,7 @@
 - 修复写作画像旧 hint 默认激活问题：`patient/doctor/producer` 角色 alias、Chapter 5 旧域截图要求和溯源截图排序 hint 现在仅在 workspace semantic profile 明确使用健康档案/溯源旧域或开启 builtin domain packs 时激活，普通系统默认章节画像不再继承这些旧项目族行为。
 - 继续收口图件语义兼容边界：图书、宿舍、考试、审批、商品、报修、预约等 AI 图与 E-R 兼容词表已从 `figures/specs.py` / `figures/ai_image_generation.py` 移到 `figures/semantic_compatibility_packs.py`，默认图件/E-R 运行仍需 workspace semantic profile 或显式 builtin domain packs 才会使用这些项目族语义。
 - 修复旧 Fabric trace fixture 仍依赖隐式溯源语义的问题：selftest 现在为该历史 fixture 写入显式 reviewed `traceability` semantic profile 后再刷新材料和写作资产，保留旧 fixture role-matrix 覆盖，同时不为 AI prompt 开启全局 builtin domain packs。
+- 完成 fixture/example 语义迁移：普通系统 fixture 族现在各自携带 reviewed `semantic_profile.json`，在线考试和健康档案覆盖改为 `workflow/fixtures/profile_examples/*.semantic_profile.json`，selftest 不再在代码中硬编码这些普通系统语义；新增 artifact-grep 回归覆盖 prompt manifest、material pack、chapter packets、thesis outline、figure map 和 release summaries，防止旧健康档案/溯源/链路语义重新混入无 profile 普通系统。
 - 修复 Gemini 图像生成与参考规范抽取报错可能把 `key=` 查询参数带入错误消息的问题；相关 endpoint 日志现在统一脱敏为 `key=<redacted>`。
 - 修复 `ai_figure_specs` 只写最小覆盖项时未继承默认 AI 主链图配置的问题；现在 `enabled/override_builtin` 这类局部配置会自动合并默认 caption、intent、diagram_type 与参考图，避免 `prepare-ai-figures --dry-run` 因缺少 caption 阻断。
 - 统一当前面向文档与运行时阻断文案中的 AI 图件叫法：drawio 家族正式称为 AI 主链图，`check-workspace` / `release-preflight` / `prepare-figures` 不再输出旧的 AI override 术语；历史 release note 与旧日志仍保留历史语境。

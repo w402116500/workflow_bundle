@@ -1354,6 +1354,9 @@ If work continues, prioritize in this order:
   - The figure semantic compatibility split moved ordinary-system project-family labels, aliases, priorities, E-R relationship names, and frontend API fallback columns out of the core figure flow files into an explicit compatibility pack.
   - Default figure/E-R runtime now remains neutral unless workspace semantic profile data or an explicit builtin compatibility gate supplies project-family semantics.
   - The bundled Fabric trace selftest fixture must now carry an explicit reviewed `traceability` semantic profile. This preserves historical fixture coverage without reopening ordinary-system implicit old-domain behavior or AI cross-domain forbidden terms.
-  - Remaining compatibility risk is now concentrated in artifact-level regression coverage over generated packets/manifests and broader conflict downgrade behavior.
-  - A separate migration step is still needed to move ordinary-system fixture families from builtin compatibility data into fixture/example semantic profiles.
-  - Conflict downgrade and review-state behavior for ambiguous semantic evidence still needs regression coverage.
+  - The ordinary-system fixture families now carry explicit fixture-owned semantic profiles for library, repair, reservation, dormitory, dashboard, approval, analytics, cross-approval, and public-service coverage.
+  - The old traceability fixture now carries `workflow/fixtures/fabric_trace_demo/semantic_profile.json`; health-record and online-exam coverage lives under explicit profile examples.
+  - `general_system_demo` intentionally remains no-profile so selftest still proves the neutral generated-profile path requests `project_profile_pending_review`.
+  - Artifact-level regressions now grep prompt manifests, material packs, chapter packets, thesis outline, figure maps, build summaries, and release summaries for old health/traceability/blockchain leakage.
+  - Conflict regressions now cover no-chain medical/traceability titles, `embedded` not matching dormitory `bed`, and `question` not implying exam-question semantics without an explicit profile.
+  - Remaining compatibility risk is now narrower: compatibility tables still exist for explicit legacy/profile modes, but the tested default path no longer consumes them implicitly.

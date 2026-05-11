@@ -37,38 +37,6 @@ def _write_offline_ai_fixture_image(path: Path, figure_no: str, size: tuple[int,
     image.save(path, format="PNG", compress_level=0)
 
 
-def _legacy_traceability_semantic_profile(title: str) -> dict[str, Any]:
-    return {
-        "schema_version": 1,
-        "domain": {
-            "key": "traceability",
-            "label": "溯源管理系统",
-            "base_profile": "traceability",
-            "source": "selftest-legacy-fixture",
-        },
-        "roles": ["管理员", "生产方", "加工厂", "质检机构", "物流商", "经销商", "消费者", "监管方"],
-        "modules": [],
-        "entities": {},
-        "fields": {},
-        "relationships": [],
-        "preferred_resources": [],
-        "figures": {
-            "forbidden_terms": [],
-            "semantic_labels": {},
-        },
-        "writing": {
-            "core_flows": ["批次创建", "溯源查询", "监管审核"],
-        },
-        "metadata": {
-            "title": title,
-            "owner": "workspace",
-            "source": "selftest",
-            "review_status": "reviewed",
-            "review_required": False,
-        },
-    }
-
-
 def run_fixture_stage(
     out_root: Path,
     *,
@@ -164,7 +132,8 @@ def run_fixture_stage(
             write_json(config_path, config_payload)
             semantic_profile_path = fixture_workspace / str(semantics["profile_json"])
             semantic_profile_path.parent.mkdir(parents=True, exist_ok=True)
-            write_json(semantic_profile_path, _legacy_traceability_semantic_profile("Workflow Bundle Selftest Fixture"))
+            fixture_semantic_profile = read_json(fixture_project_root / "semantic_profile.json")
+            write_json(semantic_profile_path, fixture_semantic_profile)
             for index, refresh_cmd in enumerate(("extract", "scaffold", "prepare-writing"), start=2):
                 refresh_result, _, _ = run_command_fn(
                     [python_executable, str(cli_path), refresh_cmd, "--config", str(config_path)],

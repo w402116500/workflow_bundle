@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "general_system",
+    "label": "图书管理系统",
+    "base_profile": "general_system",
+    "source": "fixture"
+  },
+  "roles": [
+    "管理员",
+    "教师",
+    "学生"
+  ],
+  "modules": [],
+  "entities": {
+    "book_catalog": {
+      "key": "book_catalog",
+      "label": "图书目录",
+      "priority": 10,
+      "functions": [
+        "图书管理",
+        "图书查询",
+        "库存维护"
+      ],
+      "columns": [
+        {
+          "name": "book_id",
+          "label": "图书编号",
+          "is_primary": true
+        },
+        {
+          "name": "book_name",
+          "label": "图书名称"
+        },
+        {
+          "name": "category_name",
+          "label": "目录分类"
+        }
+      ]
+    },
+    "borrow_order": {
+      "key": "borrow_order",
+      "label": "借阅记录",
+      "priority": 20,
+      "functions": [
+        "借阅登记",
+        "归还处理",
+        "借阅查询"
+      ],
+      "columns": [
+        {
+          "name": "order_id",
+          "label": "记录编号",
+          "is_primary": true
+        },
+        {
+          "name": "book_id",
+          "label": "图书编号"
+        },
+        {
+          "name": "borrower_role",
+          "label": "借阅人"
+        }
+      ]
+    },
+    "borrow_audit_log": {
+      "key": "borrow_audit_log",
+      "label": "借阅审计",
+      "priority": 30,
+      "functions": [
+        "借阅审计",
+        "操作记录"
+      ],
+      "columns": [
+        {
+          "name": "log_id",
+          "label": "日志编号",
+          "is_primary": true
+        },
+        {
+          "name": "order_id",
+          "label": "记录编号"
+        },
+        {
+          "name": "operation_type",
+          "label": "操作类型"
+        }
+      ]
+    }
+  },
+  "fields": {},
+  "relationships": [
+    {
+      "from": "book_catalog",
+      "to": "borrow_order",
+      "label": "关联图书"
+    },
+    {
+      "from": "borrow_order",
+      "to": "borrow_audit_log",
+      "label": "记录操作"
+    }
+  ],
+  "preferred_resources": [
+    "book_catalog",
+    "borrow_order",
+    "borrow_audit_log"
+  ],
+  "figures": {
+    "forbidden_terms": [
+      "宿舍",
+      "床位",
+      "调宿",
+      "宿舍管理员"
+    ],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "图书查询",
+      "借阅登记",
+      "归还处理"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture",
+    "source": "fixture",
+    "project_family": "library-management",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

@@ -63,11 +63,11 @@ Workflow/workspace semantic isolation implementation
 ### Phase 27: Figure Semantic Isolation
 - [x] Replace global AI figure domain/resource/function label tables with a semantic resolver fed by workspace profile and extracted evidence.
 - [x] Move remaining library, commerce, dormitory, repair, reservation, exam/question, and approval-like figure compatibility semantics out of core figure flow files into explicit compatibility packs.
-- [ ] Migrate the ordinary-system figure compatibility packs into fixture/example semantic profiles instead of relying on builtin compatibility data.
+- [x] Migrate the ordinary-system figure compatibility packs into fixture/example semantic profiles instead of relying on builtin compatibility data.
 - [x] Replace global E-R exact labels, token labels, frontend API aliases, preferred resources, fallback columns, and relationship labels with workspace-aware semantic lookup.
 - [x] Keep default figure/E-R runtime fallback neutral by requiring semantic profile data or explicit builtin compatibility gates for project-family labels.
 - [x] Add tests for profile-owned AI/E-R/code-evidence semantics, missing-profile neutral behavior, and wrong-domain leakage prevention.
-- **Status:** implemented for workspace-profile lookup, default neutral gating, and physical split of figure/E-R compatibility tables; remaining work is fixture/example semantic-profile migration.
+- **Status:** complete for the current isolation slice; ordinary-system figure semantics are now covered by fixture/example semantic profiles instead of builtin default data.
 
 ### Phase 28: Formal Writing Semantic Isolation
 - [x] Move `derive_domain_profile` behavior from hardcoded domain detection to explicit workspace profile plus neutral fallback.
@@ -80,8 +80,8 @@ Workflow/workspace semantic isolation implementation
 - [x] Gate legacy role patterns, page-role candidates, and alias groups behind workspace/profile-driven compatibility activation instead of always-combined generic tables.
 - [x] Move custom workspace chapter module selection into semantic profile input with general-system asset-contract fallback.
 - [x] Gate health/traceability literature query themes behind explicit builtin-domain-pack selection and profile evidence.
-- [ ] Add deeper tests proving formal chapter packets and role matrices do not inherit health, traceability, library, dormitory, exam, or repair semantics unless configured or evidenced.
-- **Status:** implemented for domain/profile/module selection plus chapter compatibility-pack, role-responsibility, role-alias physical splits, role-alias activation gating, chapter-hint physical split, and chapter-hint activation gating; deeper artifact/packet regressions remain.
+- [x] Add deeper tests proving formal chapter packets and role matrices do not inherit health, traceability, library, dormitory, exam, or repair semantics unless configured or evidenced.
+- **Status:** complete for the current isolation slice; formal artifacts, chapter packets, role matrices, and AI prompt manifests are protected by explicit-profile/no-profile regressions plus artifact grep.
 
 ### Phase 29: Evidence, Screenshot, And Domain-Pack Isolation
 - [x] Gate Chapter 5 legacy health/traceability screenshot profile rules behind explicit builtin-domain-pack selection.
@@ -95,31 +95,31 @@ Workflow/workspace semantic isolation implementation
 - [x] Gate health-record/traceability role patterns, page-role candidates, and alias groups behind explicit semantic profile or builtin compatibility activation.
 - [x] Ensure no implicit title-only detection can activate a legacy domain pack without workspace capability/profile confirmation.
 - [x] Preserve compatibility only for explicitly configured historical workspaces, with visible warnings when legacy packs are used.
-- **Status:** implemented for runtime gating plus extraction, screenshot, figure-payload, chapter-profile, role-responsibility, role-alias splits, role-alias activation gating, and chapter-profile hint activation gating; deeper artifact/packet regressions remain.
+- **Status:** complete for runtime gating plus extraction, screenshot, figure-payload, chapter-profile, role-responsibility, role-alias splits, role-alias activation gating, chapter-profile hint activation gating, and downstream artifact/packet regressions.
 
 ### Phase 30: Workspace Generation And Migration
 - [x] During `extract`, emit a workspace-local semantic profile draft from extracted SQL/API/code/docs evidence when no effective profile exists.
 - [x] Mark generated semantic profiles as `pending_review` until the user or workflow reviewer accepts them.
 - [x] Update workspace templates to show semantic profile configuration without making ordinary users hand-write large configs.
-- [ ] Migrate bundled fixtures to carry explicit semantic profiles, so selftest still covers library, dormitory, repair, reservation, analytics, approval, public-service, exam, health-record, and traceability cases without global defaults.
+- [x] Migrate bundled fixtures to carry explicit semantic profiles, so selftest still covers library, dormitory, repair, reservation, analytics, approval, public-service, exam, health-record, and traceability cases without global defaults.
 - [x] Add compatibility notes for existing workspaces generated before semantic-profile isolation.
-- **Status:** in progress
+- **Status:** complete for bundled ordinary fixtures, traceability fixture, and exam/health-record example profiles.
 
 ### Phase 31: Isolation Regression Matrix
 - [x] Add a no-profile ordinary-system regression proving the workflow stays neutral and does not inject old project domains.
 - [x] Add explicit-profile regressions proving configured semantics drive AI prompts, E-R labels, chapter modules, and code-evidence modules.
-- [ ] Add conflict regressions such as medical title without blockchain capability, `embedded` not matching dormitory bed, and `question` not always meaning exam question.
-- [ ] Add artifact-grep regressions over generated prompt manifests, material packs, chapter packets, thesis outline, figure map, and release summaries.
+- [x] Add conflict regressions such as medical title without blockchain capability, `embedded` not matching dormitory bed, and `question` not always meaning exam question.
+- [x] Add artifact-grep regressions over generated prompt manifests, material packs, chapter packets, thesis outline, figure map, and release summaries.
 - [x] Run full `python3 tools/cli.py selftest` after the final isolation patch set.
-- **Status:** current isolation regression slice complete; deeper compatibility-pack migration remains.
+- **Status:** complete for the current isolation regression matrix.
 
 ### Phase 32: Docs, Versioning, And Release Close-out
 - [x] Update `workflow/README.md`, `WORKSPACE_SPEC.md`, `WORKFLOW_CONFIG_EXAMPLE.md`, `WORKSPACE_CONFIG_FIELD_REFERENCE.md`, `AI_FIGURE_CONTRACT.md`, and command map docs.
 - [x] Update `docs/workflow_generalization_strategy/` with the new isolation architecture and a migration checklist.
 - [x] Update `docs/repo_orientation/` so maintainers know semantic packs are workspace/profile data, not core logic.
 - [x] Update `CHANGELOG.md`, `docs/workflow_optimization_log.md`, `findings.md`, and `progress.md`.
-- [ ] Commit in subsystem-sized batches after green validation, following existing version-management rules.
-- **Status:** planned
+- [x] Commit in subsystem-sized batches after green validation, following existing version-management rules.
+- **Status:** complete for the current semantic-isolation implementation batch.
 
 ### Generalization Batch 0: Baseline & Guards
 - [x] Read current implementation docs and confirm the generalized execution order

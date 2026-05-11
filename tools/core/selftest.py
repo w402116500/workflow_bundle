@@ -14,7 +14,7 @@ from core.figures.ai_image_generation import (
     resolved_ai_figure_entries,
 )
 from core.figures.payloads import _build_use_case_payload
-from core.authoring.chapter_profile import _chapter5_screenshot_module_order, derive_roles
+from core.authoring.chapter_profile import _chapter5_screenshot_module_order, build_project_profile, derive_roles
 from core.shared.bundle_version import bundle_version_info
 from core.docx.build import resolve_output_docx_path
 from core.docformat.facade import _load_document_format_profiles
@@ -32,7 +32,7 @@ from core.figures.specs import (
 from core.figures.reference_library import load_reference_library_records, summarize_reference_library
 from core.intake import detect_source_paths, detect_stack
 from core.shared.project_common import MATERIAL_SECTION_ORDER, load_workspace_context, read_json, write_json
-from core.shared.semantic_profile import load_semantic_profile
+from core.shared.semantic_profile import empty_semantic_profile, load_semantic_profile
 from core.runtime_state import ACTIVE_WORKSPACE_POINTER_PATH
 from core.workspace_checks import run_workspace_check
 from core.validation.selftest_assertions import (
@@ -101,6 +101,7 @@ GENERAL_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fi
 GENERAL_ANALYTICS_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_analytics_demo"
 GENERAL_CROSS_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_cross_approval_demo"
 GENERAL_PUBLIC_SERVICE_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_public_service_demo"
+FIXTURE_PROFILE_EXAMPLES_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "profile_examples"
 GENERAL_SYSTEM_MODULE_FAMILIES = ["identity", "service", "content", "query", "security"]
 GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
     "identity-test-table",
@@ -112,6 +113,7 @@ GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
     "nonfunctional-test-table",
 ]
 AI_MAINLINE_FIGURES = ("3.1", "4.1", "4.3", "4.4", "4.5", "5.1")
+FIXTURE_SEMANTIC_PROFILE_JSON = "semantic_profile.json"
 
 
 def _write_offline_ai_fixture_image(path: Path, figure_no: str, size: tuple[int, int] = (1200, 800)) -> None:
@@ -298,229 +300,23 @@ GENERAL_SYSTEM_FIXTURE_COVERAGE = [
 ]
 
 
-def _semantic_profile_for_fixture_family(project_family: str, fixture_title: str) -> dict[str, Any]:
-    base = {
-        "schema_version": 1,
-        "domain": {
-            "key": "general_system",
-            "label": fixture_title,
-            "base_profile": "general_system",
-            "source": "selftest-fixture-profile",
-        },
-        "roles": ["管理员", "教师", "学生"],
-        "modules": [],
-        "entities": {},
-        "relationships": [],
-        "preferred_resources": [],
-        "figures": {
-            "forbidden_terms": [],
-            "semantic_labels": {},
-        },
-        "writing": {},
-        "metadata": {
-            "owner": "fixture",
-            "project_family": project_family,
-        },
-    }
-    if project_family == "library-management":
-        base["entities"] = {
-            "book_catalog": {
-                "label": "图书目录",
-                "priority": 10,
-                "functions": ["图书管理", "图书查询", "库存维护"],
-                "columns": [
-                    {"name": "book_id", "label": "图书编号", "is_primary": True},
-                    {"name": "book_name", "label": "图书名称"},
-                    {"name": "category_name", "label": "目录分类"},
-                ],
-            },
-            "borrow_order": {
-                "label": "借阅记录",
-                "priority": 20,
-                "functions": ["借阅登记", "归还处理", "借阅查询"],
-                "columns": [
-                    {"name": "order_id", "label": "记录编号", "is_primary": True},
-                    {"name": "book_id", "label": "图书编号"},
-                    {"name": "borrower_role", "label": "借阅人"},
-                ],
-            },
-            "borrow_audit_log": {
-                "label": "借阅审计",
-                "priority": 30,
-                "functions": ["借阅审计", "操作记录"],
-                "columns": [
-                    {"name": "log_id", "label": "日志编号", "is_primary": True},
-                    {"name": "order_id", "label": "记录编号"},
-                    {"name": "operation_type", "label": "操作类型"},
-                ],
-            },
-        }
-        base["relationships"] = [
-            {"from": "book_catalog", "to": "borrow_order", "label": "关联图书"},
-            {"from": "borrow_order", "to": "borrow_audit_log", "label": "记录操作"},
-        ]
-        base["preferred_resources"] = ["book_catalog", "borrow_order", "borrow_audit_log"]
-        base["figures"]["forbidden_terms"] = ["宿舍", "床位", "调宿", "宿舍管理员"]
-    elif project_family == "dormitory-property":
-        base["entities"] = {
-            "dormitory_room": {
-                "label": "宿舍",
-                "priority": 10,
-                "functions": ["宿舍管理", "宿舍查询", "宿舍状态维护"],
-                "columns": [
-                    {"name": "room_id", "label": "宿舍编号", "is_primary": True},
-                    {"name": "building_name", "label": "楼栋名称"},
-                    {"name": "room_no", "label": "宿舍号"},
-                ],
-            },
-            "accommodation_order": {
-                "label": "住宿申请",
-                "priority": 20,
-                "functions": ["住宿申请", "住宿审核", "住宿记录"],
-                "columns": [
-                    {"name": "order_id", "label": "申请编号", "is_primary": True},
-                    {"name": "room_id", "label": "宿舍编号"},
-                    {"name": "order_status", "label": "申请状态"},
-                ],
-            },
-            "repair_work_order": {
-                "label": "报修工单",
-                "priority": 30,
-                "functions": ["报修管理", "维修派单", "维修处理"],
-                "columns": [
-                    {"name": "work_order_id", "label": "工单编号", "is_primary": True},
-                    {"name": "room_id", "label": "宿舍编号"},
-                    {"name": "repair_category", "label": "报修类型"},
-                ],
-            },
-            "dormitory_feedback_log": {
-                "label": "宿舍反馈",
-                "priority": 40,
-                "functions": ["宿舍反馈", "反馈记录"],
-                "columns": [
-                    {"name": "log_id", "label": "日志编号", "is_primary": True},
-                    {"name": "related_order_id", "label": "关联单号"},
-                    {"name": "feedback_type", "label": "反馈类型"},
-                ],
-            },
-        }
-        base["relationships"] = [
-            {"from": "dormitory_room", "to": "accommodation_order", "label": "关联住宿"},
-            {"from": "dormitory_room", "to": "repair_work_order", "label": "关联报修"},
-            {"from": "repair_work_order", "to": "dormitory_feedback_log", "label": "记录反馈"},
-        ]
-        base["preferred_resources"] = ["dormitory_room", "accommodation_order", "repair_work_order", "dormitory_feedback_log"]
-        base["figures"]["forbidden_terms"] = ["图书", "借阅", "续借", "归还", "书箱", "书籍", "图书管理员", "读者"]
-    return base
+def _fixture_semantic_profile_path(project_root: Path) -> Path:
+    return project_root / FIXTURE_SEMANTIC_PROFILE_JSON
 
 
-def _exam_detection_semantic_profile(title: str) -> dict[str, Any]:
-    return {
-        "schema_version": 1,
-        "domain": {
-            "key": "general_system",
-            "label": title,
-            "base_profile": "general_system",
-            "source": "selftest-fixture-profile",
-        },
-        "roles": ["管理员", "教师", "学生"],
-        "entities": {
-            "exam": {
-                "label": "考试",
-                "priority": 10,
-                "functions": ["考试管理", "考试创建", "考试查询"],
-                "columns": [
-                    {"name": "exam_id", "label": "考试编号", "is_primary": True},
-                    {"name": "exam_name", "label": "考试名称"},
-                ],
-            },
-            "question": {
-                "label": "题目",
-                "priority": 20,
-                "functions": ["题目管理", "题目录入", "题目查询"],
-                "columns": [
-                    {"name": "question_id", "label": "题目编号", "is_primary": True},
-                    {"name": "question_name", "label": "题目名称"},
-                    {"name": "question_type_id", "label": "题型编号"},
-                ],
-            },
-            "exam_record": {
-                "label": "考试记录",
-                "priority": 30,
-                "functions": ["考试记录", "答题记录", "成绩查询"],
-                "columns": [
-                    {"name": "exam_record_id", "label": "考试记录ID", "is_primary": True},
-                    {"name": "exam_id", "label": "考试编号"},
-                    {"name": "exam_joiner_id", "label": "考生编号"},
-                ],
-            },
-            "question_option": {
-                "label": "题目选项",
-                "priority": 40,
-                "functions": ["题目选项", "选项管理"],
-                "columns": [
-                    {"name": "option_id", "label": "选项编号", "is_primary": True},
-                    {"name": "question_id", "label": "题目编号"},
-                    {"name": "option_name", "label": "选项内容"},
-                ],
-            },
-            "question_type": {
-                "label": "题目类型",
-                "priority": 50,
-                "functions": ["题目类型", "题型管理"],
-                "columns": [
-                    {"name": "type_id", "label": "类型编号", "is_primary": True},
-                    {"name": "type_name", "label": "类型名称"},
-                ],
-            },
-            "audit_log": {
-                "label": "审计日志",
-                "priority": 60,
-                "functions": ["审计日志", "操作记录"],
-                "columns": [
-                    {"name": "log_id", "label": "日志编号", "is_primary": True},
-                    {"name": "exam_id", "label": "考试编号"},
-                    {"name": "action_name", "label": "操作名称"},
-                ],
-            },
-            "category": {
-                "label": "分类",
-                "priority": 70,
-                "functions": ["分类管理", "分类维护"],
-                "columns": [
-                    {"name": "category_id", "label": "分类编号", "is_primary": True},
-                    {"name": "category_name", "label": "分类名称"},
-                ],
-            },
-        },
-        "relationships": [
-            {"from": "exam", "to": "exam_record", "label": "产生记录"},
-            {"from": "question", "to": "question_option", "label": "设置选项"},
-            {"from": "question_type", "to": "question", "label": "定义题型"},
-            {"from": "exam", "to": "audit_log", "label": "记录操作"},
-        ],
-        "preferred_resources": [
-            "exam",
-            "question",
-            "exam_record",
-            "question_option",
-            "question_type",
-            "audit_log",
-            "category",
-        ],
-        "figures": {
-            "forbidden_terms": ["宿舍", "床位", "调宿", "图书", "借阅", "归还"],
-            "semantic_labels": {
-                "4.1": ["考试管理", "题目管理", "考试记录", "审计日志表", "分类表"],
-                "5.1": ["在线考试系统", "考试管理", "题目管理", "考试记录"],
-            },
-        },
-        "writing": {},
-        "metadata": {
-            "owner": "selftest",
-            "project_family": "online-exam",
-        },
-    }
+def _profile_example_path(name: str) -> Path:
+    return FIXTURE_PROFILE_EXAMPLES_ROOT / f"{name}.semantic_profile.json"
+
+
+def _load_fixture_semantic_profile(project_root: Path) -> dict[str, Any]:
+    profile_path = _fixture_semantic_profile_path(project_root)
+    if not profile_path.exists():
+        return {}
+    return read_json(profile_path)
+
+
+def _load_profile_example(name: str) -> dict[str, Any]:
+    return read_json(_profile_example_path(name))
 CURRENT_WORKSPACE_EXAMPLE_CONFIG = PRIMARY_WORKFLOW_ROOT / "workflow" / "configs" / "current_workspace.json"
 SELFTEST_DOCX_NAME = "selftest_release.docx"
 CHAPTER5_BRIEF_EXPECTED = [
@@ -703,6 +499,21 @@ def _record_chapter_hint_activation_assertions(stage: dict[str, Any]) -> None:
     }
     default_roles = derive_roles(material_pack, include_legacy_aliases=False)
     legacy_roles = derive_roles(material_pack, include_legacy_aliases=True)
+    health_profile = _load_profile_example("health_record")
+    health_project_profile = build_project_profile(
+        {
+            "title": "Health Record Explicit Profile Fixture",
+            "chain_platform": "fabric",
+            "project_capabilities": {"blockchain": True},
+        },
+        {"sections": {}},
+        health_profile,
+    )
+    health_chapter5_assets = (
+        health_project_profile.get("chapter_profile", {})
+        .get("05-系统实现.md", {})
+        .get("required_assets", [])
+    )
     modules = [
         {"key": "identity", "label": "用户与身份管理", "subfunctions": []},
         {"key": "service", "label": "服务管理", "subfunctions": []},
@@ -737,6 +548,21 @@ def _record_chapter_hint_activation_assertions(stage: dict[str, Any]) -> None:
         default_order != legacy_order and legacy_order[:2] == [0, 2],
         {"default": default_order, "legacy": legacy_order},
         "explicit legacy Chapter 5 screenshot ordering no longer prioritizes trace modules",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_health_record_profile_example_keeps_compatibility_contract",
+        (health_project_profile.get("metadata") or {}).get("domain_key") == "health_record"
+        and {"患者", "医生"}.issubset(set(health_project_profile.get("roles") or []))
+        and any("健康档案" in str(module.get("label") or "") for module in health_project_profile.get("core_modules") or [])
+        and any("档案" in str(asset.get("section") or "") or "医生" in str(asset.get("section") or "") for asset in health_chapter5_assets),
+        {
+            "metadata": health_project_profile.get("metadata"),
+            "roles": health_project_profile.get("roles"),
+            "modules": health_project_profile.get("core_modules"),
+            "chapter5_assets": health_chapter5_assets,
+        },
+        "explicit health-record profile example no longer activates the legacy health-record chapter contract",
     )
 
 
@@ -788,6 +614,95 @@ def _record_figure_semantic_compatibility_assertions(stage: dict[str, Any]) -> N
         legacy_alias == "exam_record",
         legacy_alias,
         "explicit builtin-domain-pack frontend API resource normalization broke compatibility aliases",
+    )
+
+
+def _artifact_text(path: Path) -> str:
+    if not path.exists() or not path.is_file():
+        return ""
+    if path.suffix.lower() == ".json":
+        return json.dumps(read_json(path), ensure_ascii=False, sort_keys=True)
+    if path.suffix.lower() in {".md", ".txt"}:
+        return path.read_text(encoding="utf-8", errors="replace")
+    return ""
+
+
+def _record_ordinary_artifact_isolation_assertions(
+    stage: dict[str, Any],
+    *,
+    stage_name: str,
+    workspace_root: Path,
+    config_path: Path,
+    include_ordinary_family_terms: bool = False,
+) -> None:
+    output_dir = workspace_root / "word_output"
+    config_payload = read_json(config_path)
+    artifact_sources: list[tuple[str, str]] = []
+    for path in [
+        workspace_root / "docs" / "images" / "generated_ai" / "prompt_manifest.json",
+        workspace_root / "docs" / "materials" / "material_pack.json",
+        workspace_root / "docs" / "materials" / "material_pack.md",
+        workspace_root / "docs" / "writing" / "thesis_outline.json",
+        workspace_root / "docs" / "writing" / "thesis_outline.md",
+        output_dir / "build_summary.json",
+        output_dir / "release_summary.json",
+    ]:
+        artifact_sources.append((str(path.relative_to(workspace_root)) if path.exists() else str(path), _artifact_text(path)))
+    packet_dir = workspace_root / "docs" / "writing" / "chapter_packets"
+    if packet_dir.exists():
+        for path in sorted(packet_dir.glob("*")):
+            if path.suffix.lower() in {".json", ".md"}:
+                artifact_sources.append((str(path.relative_to(workspace_root)), _artifact_text(path)))
+    artifact_sources.append(("workflow/configs/workspace.json::figure_map", json.dumps(config_payload.get("figure_map") or {}, ensure_ascii=False, sort_keys=True)))
+
+    prohibited_markers = [
+        "Hyperledger Fabric",
+        "FISCO BCOS",
+        "chaincode",
+        "链码",
+        "智能合约",
+        "健康档案",
+        "病历",
+        "患者",
+        "医生",
+        "溯源码",
+        "生产方",
+        "加工厂",
+        "质检机构",
+        "物流商",
+        "经销商",
+        "监管方",
+    ]
+    if include_ordinary_family_terms:
+        prohibited_markers.extend(
+            [
+                "图书管理",
+                "借阅登记",
+                "借阅记录",
+                "宿舍管理",
+                "床位分配",
+                "调宿申请",
+                "报修工单",
+                "考试管理",
+                "考试记录",
+                "题目管理",
+                "题目选项",
+            ]
+        )
+
+    hits: list[dict[str, str]] = []
+    for source_name, text in artifact_sources:
+        if not text:
+            continue
+        for marker in prohibited_markers:
+            if marker in text:
+                hits.append({"artifact": source_name, "marker": marker})
+    _record_assertion(
+        stage,
+        f"{stage_name}_artifact_semantic_isolation_grep",
+        not hits,
+        hits[:30],
+        f"{stage_name} generated formal artifacts leaked old-domain or unrelated semantic markers",
     )
 
 
@@ -1160,30 +1075,29 @@ def _run_generic_general_system_fixture_stage(
         ctx = load_workspace_context(config_path)
         manifest = ctx["manifest"]
         workspace_root = ctx["workspace_root"]
-        fixture_semantic_profile = _semantic_profile_for_fixture_family(project_family, fixture_title)
+        fixture_profile_source_path = _fixture_semantic_profile_path(project_root)
+        fixture_semantic_profile = _load_fixture_semantic_profile(project_root)
         if fixture_semantic_profile.get("entities"):
             semantic_profile_path = workspace_root / "docs" / "writing" / "semantic_profile.json"
             write_json(semantic_profile_path, fixture_semantic_profile)
-            scaffold_with_profile_cmd = [
-                sys.executable,
-                str(_bundle_cli_path()),
-                "scaffold",
-                "--config",
-                str(config_path),
-            ]
-            scaffold_with_profile_result, _, _ = _run_command(scaffold_with_profile_cmd, "02a-scaffold-with-semantic-profile", logs_dir)
-            stage["commands"].append(scaffold_with_profile_result)
-            _require(scaffold_with_profile_result["returncode"] == 0, "scaffold failed after fixture semantic profile injection")
-            prepare_outline_with_profile_cmd = [
-                sys.executable,
-                str(_bundle_cli_path()),
-                "prepare-outline",
-                "--config",
-                str(config_path),
-            ]
-            prepare_outline_with_profile_result, _, _ = _run_command(prepare_outline_with_profile_cmd, "02b-prepare-outline-with-semantic-profile", logs_dir)
-            stage["commands"].append(prepare_outline_with_profile_result)
-            _require(prepare_outline_with_profile_result["returncode"] == 0, "prepare-outline failed after fixture semantic profile injection")
+            for step_index, refresh_cmd in enumerate(("extract", "scaffold", "prepare-outline"), start=1):
+                refresh_with_profile_cmd = [
+                    sys.executable,
+                    str(_bundle_cli_path()),
+                    refresh_cmd,
+                    "--config",
+                    str(config_path),
+                ]
+                refresh_with_profile_result, _, _ = _run_command(
+                    refresh_with_profile_cmd,
+                    f"02{chr(96 + step_index)}-{refresh_cmd}-with-semantic-profile",
+                    logs_dir,
+                )
+                stage["commands"].append(refresh_with_profile_result)
+                _require(
+                    refresh_with_profile_result["returncode"] == 0,
+                    f"{refresh_cmd} failed after fixture semantic profile injection",
+                )
             review_clear_after_profile_cmd = [
                 sys.executable,
                 str(_bundle_cli_path()),
@@ -1209,6 +1123,22 @@ def _run_generic_general_system_fixture_stage(
         _record_role_alias_activation_assertions(stage)
         _record_chapter_hint_activation_assertions(stage)
         _record_figure_semantic_compatibility_assertions(stage)
+        if fixture_semantic_profile.get("entities"):
+            active_semantic_metadata = active_semantic_profile.get("metadata") if isinstance(active_semantic_profile.get("metadata"), dict) else {}
+            _record_assertion(
+                stage,
+                f"{stage_name}_semantic_profile_from_fixture_file",
+                fixture_profile_source_path.exists()
+                and active_semantic_metadata.get("owner") == "fixture"
+                and active_semantic_metadata.get("project_family") == project_family
+                and active_semantic_metadata.get("review_status") == "reviewed"
+                and active_semantic_metadata.get("review_required") is False,
+                {
+                    "source_path": str(fixture_profile_source_path),
+                    "metadata": active_semantic_metadata,
+                },
+                f"{stage_name} should consume an explicit fixture-owned semantic profile instead of builtin compatibility data",
+            )
 
         _record_assertion(
             stage,
@@ -1835,6 +1765,13 @@ def _run_generic_general_system_fixture_stage(
         release_verify_result, _, _ = _run_command(release_verify_cmd, "24-release-verify-final-delivery-review", logs_dir)
         stage["commands"].append(release_verify_result)
         _require(release_verify_result["returncode"] == 0, "release-verify failed while checking final delivery review request")
+        _record_ordinary_artifact_isolation_assertions(
+            stage,
+            stage_name=stage_name,
+            workspace_root=workspace_root,
+            config_path=config_path,
+            include_ordinary_family_terms=stage_name == "general_system_fixture",
+        )
         review_state_after_release_verify = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
         _record_assertion(
             stage,
@@ -2135,7 +2072,7 @@ def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
             },
         }
         exam_semantic_profile_path = exam_workspace / "docs" / "writing" / "semantic_profile.json"
-        write_json(exam_semantic_profile_path, _exam_detection_semantic_profile("在线考试系统"))
+        write_json(exam_semantic_profile_path, _load_profile_example("online_exam"))
         exam_semantic_profile = load_semantic_profile(exam_config, exam_workspace)
         exam_frontend_details = _frontend_api_entity_details(
             exam_project,
@@ -2169,6 +2106,44 @@ def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
             max_relationships=8,
             max_columns_per_entity=4,
         )
+        question_no_profile_config = {
+            "metadata": {"title": "Question Feedback System"},
+            "project_manifest": "workflow/configs/project_manifest.json",
+            "image_generation": {"enabled": True},
+            "semantics": {
+                "profile_json": "docs/writing/semantic_profile.json",
+                "enable_builtin_domain_packs": False,
+            },
+        }
+        question_no_profile_workspace = out_root / "question_feedback_no_profile_workspace"
+        (question_no_profile_workspace / "workflow" / "configs").mkdir(parents=True, exist_ok=True)
+        write_json(
+            question_no_profile_workspace / "workflow" / "configs" / "project_manifest.json",
+            {
+                "project_root": str(exam_project),
+                "source_paths": {
+                    "frontend": "frontend",
+                    "backend": "backend",
+                    "database": "doc/sql/exam.sql",
+                },
+            },
+        )
+        question_no_profile = empty_semantic_profile(
+            source_path=question_no_profile_workspace / "docs" / "writing" / "semantic_profile.json",
+            exists=False,
+        )
+        question_no_profile_details = _frontend_api_entity_details(
+            exam_project,
+            "frontend",
+            question_no_profile,
+            enable_builtin_domain_packs=False,
+        )
+        question_no_profile_labels = [str(item.get("label") or "") for item in question_no_profile_details]
+        question_no_profile_ai_specs = resolved_ai_figure_entries(question_no_profile_config, question_no_profile_workspace)
+        question_no_profile_ai_labels = [
+            str(item)
+            for item in (question_no_profile_ai_specs.get("4.1", {}).get("semantic_labels") or [])
+        ]
         product_sql_detail = next((item for item in exam_sql_details if item.get("table") == "product"), {})
         category_sql_detail = next((item for item in exam_sql_details if item.get("table") == "category"), {})
         audit_sql_detail = next((item for item in exam_sql_details if item.get("table") == "audit_log"), {})
@@ -2299,6 +2274,24 @@ def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
                 _has_5_1_three_layer_contract(exam_5_1_prompt),
                 exam_5_1_prompt,
                 "online exam figure 5.1 prompt did not enforce the three-layer function-structure contract",
+            ),
+            (
+                "online_exam_profile_example_source",
+                ((exam_semantic_profile.get("metadata") or {}).get("owner") == "fixture-example")
+                and ((exam_semantic_profile.get("metadata") or {}).get("project_family") == "online-exam")
+                and ((exam_semantic_profile.get("metadata") or {}).get("review_status") == "reviewed"),
+                exam_semantic_profile.get("metadata"),
+                "online exam semantic profile should come from a fixture/example profile, not selftest hardcoded runtime defaults",
+            ),
+            (
+                "question_no_profile_does_not_mean_exam_question",
+                not any(label in question_no_profile_labels for label in ("考试", "题目", "考试记录", "题目选项"))
+                and not any(label in question_no_profile_ai_labels for label in ("考试管理", "题目管理", "考试记录", "题目选项")),
+                {
+                    "frontend_labels": question_no_profile_labels,
+                    "ai_labels": question_no_profile_ai_labels,
+                },
+                "a no-profile workspace containing question-like names should not inherit exam semantic labels",
             ),
             (
                 "online_exam_sql_er_inline_primary_keys",

@@ -5362,3 +5362,36 @@
 - Remaining:
   - Migrate ordinary-system fixture/example semantics from the builtin compatibility pack into fixture-local semantic profiles.
   - Add artifact-grep regressions over generated prompt manifests, material packs, chapter packets, figure maps, and release summaries.
+
+## 2026-05-11 (fixture semantic profile migration and artifact isolation regressions)
+
+- Purpose: 将普通系统族、在线考试、健康档案和旧溯源 fixture 的测试语义从运行时硬编码迁移到 fixture/example profile 数据，继续推进 workflow 与 workspace 隔离。
+- Changes:
+  - Added fixture-owned `semantic_profile.json` files for library, repair, reservation, dormitory, dashboard, approval, analytics, cross-approval, public-service, and the Fabric trace fixture.
+  - Added `workflow/fixtures/profile_examples/online_exam.semantic_profile.json` and `health_record.semantic_profile.json` for non-bundled family examples.
+  - `tools/core/selftest.py` now loads fixture/example profiles from disk instead of constructing ordinary-system profile dictionaries in code.
+  - Ordinary fixture selftest now refreshes `extract -> scaffold -> prepare-outline` after injecting a fixture profile, ensuring code evidence, project profile, thesis outline, E-R labels, and AI prompt semantics all consume the same workspace-local profile.
+  - `general_system_demo` remains a no-profile fixture, preserving the regression that `extract` generates a pending semantic profile instead of silently accepting inferred semantics.
+  - Added artifact-grep regression coverage over generated prompt manifests, material packs, chapter packets, thesis outline, figure map, build summary, and release summary.
+  - Added conflict coverage proving `question` without an online-exam profile does not inherit exam semantics; existing no-chain medical/traceability and `embedded`/`bed` checks remain in the same regression matrix.
+- Validation:
+  - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_orchestrator.py`
+  - JSON validation for new fixture/profile-example JSON files.
+  - `python3 tools/cli.py selftest --summary`
+  - targeted `_run_general_system_fixture_stage(...)` follow-up after adding explicit health-profile activation coverage:
+    - `/tmp/workflow_bundle_targeted_fixture_7bbr14b6`
+    - status `0`
+    - assertions `73`
+  - targeted `_run_general_system_fixture_stage(...)` and `_run_general_library_fixture_stage(...)` probe passed:
+    - `/tmp/workflow_bundle_targeted_fixture_bofyp150`
+    - statuses `0 / 0`
+    - assertions `72 / 74`
+  - `python3 tools/cli.py selftest` passed:
+    - summary `/tmp/workflow_bundle_selftest_iuyc2nz3/selftest_summary.json`
+    - `fixture_status=0`
+    - `ordinary_system_coverage_status=0`
+    - `ordinary_system_validated_fixture_count=10`
+    - stage assertions `892`, failures `0`
+    - active workspace pointer remained absent after the run
+- Remaining:
+  - No remaining item for this subsystem-sized semantic-isolation batch.

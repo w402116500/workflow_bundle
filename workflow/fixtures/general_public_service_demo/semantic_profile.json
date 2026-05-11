@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "general_system",
+    "label": "公共服务办理系统",
+    "base_profile": "general_system",
+    "source": "fixture"
+  },
+  "roles": [
+    "管理员",
+    "市民",
+    "客服",
+    "运营员"
+  ],
+  "modules": [],
+  "entities": {
+    "service_user": {
+      "key": "service_user",
+      "label": "服务用户",
+      "priority": 10,
+      "functions": [
+        "用户维护",
+        "角色管理"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "用户编号",
+          "is_primary": true
+        },
+        {
+          "name": "username",
+          "label": "用户名称"
+        },
+        {
+          "name": "operator_role",
+          "label": "操作角色"
+        }
+      ]
+    },
+    "service_category": {
+      "key": "service_category",
+      "label": "服务分类",
+      "priority": 20,
+      "functions": [
+        "服务分类维护",
+        "启用状态管理"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "分类编号",
+          "is_primary": true
+        },
+        {
+          "name": "category_name",
+          "label": "分类名称"
+        },
+        {
+          "name": "enabled_flag",
+          "label": "启用标记"
+        }
+      ]
+    },
+    "service_request": {
+      "key": "service_request",
+      "label": "服务请求",
+      "priority": 30,
+      "functions": [
+        "请求提交",
+        "办理进度查询"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "请求编号",
+          "is_primary": true
+        },
+        {
+          "name": "citizen_id",
+          "label": "市民编号"
+        },
+        {
+          "name": "request_status",
+          "label": "请求状态"
+        }
+      ]
+    },
+    "assignment_record": {
+      "key": "assignment_record",
+      "label": "派单记录",
+      "priority": 40,
+      "functions": [
+        "工单派发",
+        "办理跟踪"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "派单编号",
+          "is_primary": true
+        },
+        {
+          "name": "request_id",
+          "label": "请求编号"
+        },
+        {
+          "name": "assignment_status",
+          "label": "派单状态"
+        }
+      ]
+    },
+    "evaluation_record": {
+      "key": "evaluation_record",
+      "label": "评价记录",
+      "priority": 50,
+      "functions": [
+        "办理评价",
+        "反馈统计"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "label": "评价编号",
+          "is_primary": true
+        },
+        {
+          "name": "request_id",
+          "label": "请求编号"
+        },
+        {
+          "name": "score",
+          "label": "评分"
+        }
+      ]
+    }
+  },
+  "fields": {},
+  "relationships": [
+    {
+      "from": "service_category",
+      "to": "service_request",
+      "label": "归类请求"
+    },
+    {
+      "from": "service_request",
+      "to": "assignment_record",
+      "label": "生成派单"
+    },
+    {
+      "from": "service_request",
+      "to": "evaluation_record",
+      "label": "产生评价"
+    }
+  ],
+  "preferred_resources": [
+    "service_user",
+    "service_category",
+    "service_request",
+    "assignment_record",
+    "evaluation_record"
+  ],
+  "figures": {
+    "forbidden_terms": [
+      "图书",
+      "借阅",
+      "宿舍",
+      "床位",
+      "考试",
+      "题目"
+    ],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "请求提交",
+      "派单办理",
+      "评价反馈"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture",
+    "source": "fixture",
+    "project_family": "non-campus-public-service",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

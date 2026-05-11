@@ -1339,3 +1339,30 @@
     - targeted `_run_fixture_stage(...)` probe with 117 assertions
     - `python3 tools/cli.py selftest --summary`
     - `python3 tools/cli.py selftest`
+  - Fixture/profile migration completed after the split:
+    - added fixture-owned `semantic_profile.json` files for library, repair, reservation, dormitory, dashboard, approval, analytics, cross-approval, public-service, and the legacy Fabric trace fixture.
+    - added profile-example packs for online-exam and health-record under `workflow/fixtures/profile_examples/`.
+    - ordinary fixture selftest now copies reviewed fixture profiles into the temporary workspace and refreshes `extract -> scaffold -> prepare-outline`, so code evidence, chapter contracts, E-R labels, and AI prompt labels come from fixture/workspace data instead of builtin default semantics.
+    - `general_system_demo` intentionally remains no-profile to protect the neutral `pending_review` auto-generation path.
+    - artifact-level grep now scans generated prompt manifests, material packs, chapter packets, thesis outline, figure map, and release summaries for old health/traceability/blockchain leakage; the no-profile fixture also blocks unrelated ordinary-family phrases.
+    - conflict regressions now cover no-chain medical/traceability figure payloads, `embedded` not matching dormitory `bed`, and `question` not inheriting exam semantics without an explicit online-exam profile.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/selftest.py tools/core/validation/selftest_orchestrator.py`
+    - JSON validation for the new fixture/profile examples via `python3 -m json.tool`
+    - `python3 tools/cli.py selftest --summary`
+    - targeted `_run_general_system_fixture_stage(...)` follow-up after adding explicit health-profile activation coverage:
+      - `/tmp/workflow_bundle_targeted_fixture_7bbr14b6`
+      - status: `0`
+      - assertions: `73`
+    - targeted `_run_general_system_fixture_stage(...)` + `_run_general_library_fixture_stage(...)` probe:
+      - `/tmp/workflow_bundle_targeted_fixture_bofyp150`
+      - statuses: `0 / 0`
+      - assertions: `72 / 74`
+    - full `python3 tools/cli.py selftest`
+      - summary: `/tmp/workflow_bundle_selftest_iuyc2nz3/selftest_summary.json`
+      - fixture_status: `0`
+      - ordinary_system_coverage_status: `0`
+      - ordinary_system_validated_fixture_count: `10`
+      - stage_assertions_count: `892`
+      - stage_assertion_failures: `0`
+      - active workspace pointer remained absent after the run
