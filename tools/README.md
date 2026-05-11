@@ -26,7 +26,8 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 当前项目接入能力的边界：
 
 - 只支持本地项目路径
-- 只支持 `FISCO BCOS` 和 `Hyperledger Fabric`
+- 默认支持本地普通软件系统项目，并通过 workspace-local `semantic_profile.json` 承接领域语义
+- `FISCO BCOS` 和 `Hyperledger Fabric` 是可识别的区块链扩展分支，不再代表唯一支持范围
 
 推荐入口：
 

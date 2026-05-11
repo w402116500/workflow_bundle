@@ -75,10 +75,13 @@
 
 - `main`
   - 指向当前通用核心线
-  - 当前对应 `v0.7.0`
+  - 当前对应 `v0.8.1`
 - `release/vX.Y.Z-generic`
-  - 保留通用核心版本的发布分支
+  - 保留早期通用核心版本的发布分支
   - 应与对应正式 semver tag 对齐
+- `release/vX.Y.Z`
+  - 保留当前稳定版本的发布分支
+  - 发布后可按需合并回 `main`，但不移动既有 semver tag
 - `companion/<school-template>`
   - 承载学校模板专属增量
   - 不直接替代 `main`
@@ -89,8 +92,9 @@
 
 当前仓库的正式拓扑为：
 
-- `main` -> `v0.7.0` generic core
-- `release/v0.7.0-generic` -> `v0.7.0`
+- `main` -> `v0.8.1` current generic core
+- `release/v0.8.1` -> `v0.8.1` stable release branch
+- `release/v0.7.0-generic` -> `v0.7.0` historical generic core branch
 - `companion/cqcst-template` -> `v0.7.0-cqcst.1`
 - `legacy/v0.6.5-school-template` -> 旧学校模板主线备份
 
