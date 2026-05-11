@@ -44,34 +44,29 @@
      - `docs/workflow_optimization_log.md`
      - `workflow_bundle/docs/workflow_optimization_log.md`
 10. 明确 workflow 回归约束。
-
-- 如果 AI 修改的是 `workflow_bundle/` 下的工具、技能、脚本或工作流文档，结束前应运行 `python3 workflow_bundle/tools/cli.py selftest`。
-- 如需同时覆盖真实 workspace 发布链，再运行 `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`。
-
-1. 明确版本治理约束。
-
-- 如果本轮涉及 workflow 发布、bundle 打包、远端仓库清理或正式提交流程，先执行 `python3 workflow_bundle/tools/cli.py version`。
-- 需要发版时，以根目录 `VERSION` 为单一真源，并同步检查 `CHANGELOG.md` 是否已补齐本次变更。
-- 预发布版本优先使用语义化版本的 RC 形式，例如 `0.5.0-rc1`，不要再用临时中文 tag 代替正式版本号。
-
-1. 明确 AI 插图约束。
-
-- 当前正式图件策略已经调整：
-  - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
-  - `dbdia-er`：`4.2`
-  - `PlantUML`：`4.6`
-- 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，`prepare-ai-figures` 是发布前必须先执行的 AI 主链前置步骤。
-- 这些图号的默认 AI spec 会由 workflow 自动合并；workspace 可以只保留默认配置，也可以在 `ai_figure_specs` 中局部覆盖 `enabled=true`、`override_builtin=true`、`intent`、`style_notes` 或参考 guide。无论是否手写完整 spec，发布前都必须先运行一次 `prepare-ai-figures` 并生成真实 PNG。
-- 当前 workflow 默认走 `zetatechs-gemini` provider；若执行环境需要回退到 OpenAI Image 兼容链，应显式把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`。
-- 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
-- 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；工具会按 provider 能力选择 Gemini 多模态输入或 OpenAI Image edit 请求。
-- 参考图只能作为布局、图法、节点密度、线框风格和连线风格参考，不能作为内容真源；当前项目语义必须来自 `caption`、`intent`、`diagram_type`、`style_notes` 和项目画像。
-- 项目族语义必须优先落到工作区 `docs/writing/semantic_profile.json`。如果发现 AI 图或 E-R 图需要新增领域实体、字段、关系、角色、模块或禁用外域词，先修改该 workspace profile，再重新执行 `prepare-ai-figures` / `prepare-figures`；不要为了单个项目继续修改 workflow 核心词表。
-- AI 图色彩必须限定为白色背景、黑色字体、黑色线条；即使 `prompt_override` 或参考图没有写明，`prepare-ai-figures` 也会统一追加该约束，禁止彩色、渐变和高饱和装饰色。
-- `prompt_override` 不是绕过全局约束的逃逸口；工具仍会追加无图内题注、无旧参考文字残留、无水印、无页眉页脚等通用合同。
-- 改动 prompt、参考图、guide 或全局生图策略后，不能继续沿用旧 AI PNG；发布前检查会根据 `prompt_manifest.json` 中的当前 `prompt_contract_version` 与 `spec_hash` 判断 stale 状态，要求重新真实执行 `prepare-ai-figures`。
-- AI 图本体只能保留图主体，不能在 PNG 内重复写图号、图题、章节名、页眉页脚、`Fig.` / `Figure` 或边缘装饰标签；题注由正文和 DOCX 排版层负责。
-- `4.2` 与 `4.6` 仍优先走确定性链路，不在这次 AI 主链切换范围内。
+    - 如果 AI 修改的是 `workflow_bundle/` 下的工具、技能、脚本或工作流文档，结束前应运行 `python3 workflow_bundle/tools/cli.py selftest`。
+    - 如需同时覆盖真实 workspace 发布链，再运行 `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`。
+11. 明确版本治理约束。
+    - 如果本轮涉及 workflow 发布、bundle 打包、远端仓库清理或正式提交流程，先执行 `python3 workflow_bundle/tools/cli.py version`。
+    - 需要发版时，以根目录 `VERSION` 为单一真源，并同步检查 `CHANGELOG.md` 是否已补齐本次变更。
+    - 预发布版本优先使用语义化版本的 RC 形式，例如 `0.5.0-rc1`，不要再用临时中文 tag 代替正式版本号。
+12. 明确 AI 插图约束。
+    - 当前正式图件策略已经调整：
+      - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+      - `dbdia-er`：`4.2`
+      - `PlantUML`：`4.6`
+    - 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，`prepare-ai-figures` 是发布前必须先执行的 AI 主链前置步骤。
+    - 这些图号的默认 AI spec 会由 workflow 自动合并；workspace 可以只保留默认配置，也可以在 `ai_figure_specs` 中局部覆盖 `enabled=true`、`override_builtin=true`、`intent`、`style_notes` 或参考 guide。无论是否手写完整 spec，发布前都必须先运行一次 `prepare-ai-figures` 并生成真实 PNG。
+    - 当前 workflow 默认走 `zetatechs-gemini` provider；若执行环境需要回退到 OpenAI Image 兼容链，应显式把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`。
+    - 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
+    - 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；工具会按 provider 能力选择 Gemini 多模态输入或 OpenAI Image edit 请求。
+    - 参考图只能作为布局、图法、节点密度、线框风格和连线风格参考，不能作为内容真源；当前项目语义必须来自 `caption`、`intent`、`diagram_type`、`style_notes` 和项目画像。
+    - 项目族语义必须优先落到工作区 `docs/writing/semantic_profile.json`。如果发现 AI 图或 E-R 图需要新增领域实体、字段、关系、角色、模块或禁用外域词，先修改该 workspace profile，再重新执行 `prepare-ai-figures` / `prepare-figures`；不要为了单个项目继续修改 workflow 核心词表。
+    - AI 图色彩必须限定为白色背景、黑色字体、黑色线条；即使 `prompt_override` 或参考图没有写明，`prepare-ai-figures` 也会统一追加该约束，禁止彩色、渐变和高饱和装饰色。
+    - `prompt_override` 不是绕过全局约束的逃逸口；工具仍会追加无图内题注、无旧参考文字残留、无水印、无页眉页脚等通用合同。
+    - 改动 prompt、参考图、guide 或全局生图策略后，不能继续沿用旧 AI PNG；发布前检查会根据 `prompt_manifest.json` 中的当前 `prompt_contract_version` 与 `spec_hash` 判断 stale 状态，要求重新真实执行 `prepare-ai-figures`。
+    - AI 图本体只能保留图主体，不能在 PNG 内重复写图号、图题、章节名、页眉页脚、`Fig.` / `Figure` 或边缘装饰标签；题注由正文和 DOCX 排版层负责。
+    - `4.2` 与 `4.6` 仍优先走确定性链路，不在这次 AI 主链切换范围内。
 
 ## 3. 提示前你最好准备好的信息
 

@@ -481,3 +481,8 @@ Workflow/workspace semantic isolation implementation
   - third layer: child function items
   - forbidden: role/user/technology/data/permission/extra grouping layers
   - real online-exam workspace regenerated all AI mainline figures and passed release verify again
+- As of the latest 2026-05-11 documentation sync, current-facing docs no longer describe `fabric_trace_demo` as the only retained fixture:
+  - `README.md` distinguishes the smoke fixture, ordinary-system regression fixtures, and semantic-profile examples
+  - `workflow/09-testing-and-regression.md` documents `selftest --summary` and the 10-family coverage summary
+  - `workflow/06-ai-prompt-guide.md` ordered-list formatting is repaired
+  - validation passed with `selftest --summary`, bundle sync, and `git diff --check`

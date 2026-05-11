@@ -1382,3 +1382,11 @@
       - stage_assertions_count: `895`
       - stage_assertion_failures: `0`
       - active workspace pointer remained absent after the run
+- Fixture coverage documentation sync:
+  - `README.md` now describes `fabric_trace_demo` as the minimal smoke fixture and separately documents the `general_*_demo` ordinary-system regression fixtures plus `profile_examples`.
+  - `workflow/09-testing-and-regression.md` now lists `selftest --summary` as the quick coverage diagnostic and records the expected 10-family ordinary-system summary.
+  - `workflow/06-ai-prompt-guide.md` numbering is fixed so workflow regression, version governance, and AI-figure constraints remain in the same ordered list.
+  - Validation passed:
+    - `python3 tools/cli.py selftest --summary`
+    - `bash workflow/scripts/check_bundle_sync.sh`
+    - `git diff --check`

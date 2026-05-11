@@ -5,12 +5,14 @@
 ## 1. 官方入口
 
 - `python3 workflow_bundle/tools/cli.py selftest`
+- `python3 workflow_bundle/tools/cli.py selftest --summary`
 - `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
 - `bash workflow_bundle/workflow/scripts/selftest.sh`
 
 其中：
 
 - 默认 `selftest` 只运行 bundle 自带 fixture 的冷启动回归
+- `selftest --summary` 是只读 coverage 诊断入口，用于快速查看 widened ordinary-system 覆盖范围，不运行完整 fixture/release 回归
 - 传入 `--workspace-config` 后，会在 fixture 回归之后追加真实 workspace 的 Linux 发布回归
 - 默认输出目录是系统临时目录；如需指定位置，可传 `--out-root <path>`
 - `selftest` 现在在隔离的 `WORKFLOW_ACTIVE_WORKSPACE_POINTER` 下运行，不再污染全局 active workspace 指针
@@ -41,6 +43,21 @@
 - 目标章节的 `packet_outline_status` 仍为 `current`
 - fixture `material_pack["sections"]` 仍保持 `MATERIAL_SECTION_ORDER`
 - `docs/materials/material_pack.md`、`docs/materials/source_inventory.md`、`docs/materials/missing_items.md` 仍会生成
+
+### 2.1.1 Ordinary-System 覆盖摘要
+
+当前 bundle 还保留多类 `workflow/fixtures/general_*_demo/` 普通系统 fixture 和 `workflow/fixtures/profile_examples/` 语义 profile 示例，用于验证 widened `general_system` 合同不再只覆盖最小 CRUD 项目。
+
+快速查看覆盖范围：
+
+- `python3 workflow_bundle/tools/cli.py selftest --summary`
+
+当前摘要应至少报告：
+
+- `ordinary_system_validated_fixture_count = 10`
+- `ordinary_system_pending_edge_families = []`
+
+这类摘要是 coverage 诊断，不替代完整 `selftest`。当修改普通系统语义、fixture profile、AI prompt、E-R fallback 或 artifact-grep 断言时，仍应运行完整 `python3 workflow_bundle/tools/cli.py selftest`。
 
 ### 2.2 真实 workspace 发布回归
 

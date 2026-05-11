@@ -1360,3 +1360,16 @@ If work continues, prioritize in this order:
   - Artifact-level regressions now grep prompt manifests, material packs, chapter packets, thesis outline, figure maps, build summaries, and release summaries for old health/traceability/blockchain leakage.
   - Conflict regressions now cover no-chain medical/traceability titles, `embedded` not matching dormitory `bed`, and `question` not implying exam-question semantics without an explicit profile.
   - Remaining compatibility risk is now narrower: compatibility tables still exist for explicit legacy/profile modes, but the tested default path no longer consumes them implicitly.
+
+## Fixture Coverage Documentation Finding
+
+- Symptom:
+  - `README.md` still stated that `workflow/fixtures/fabric_trace_demo/` was the only fixture retained in the bundle.
+  - `workflow/09-testing-and-regression.md` described the fixture cold-start path but did not document the `selftest --summary` ordinary-system coverage diagnostic.
+  - `workflow/06-ai-prompt-guide.md` had broken Markdown numbering around workflow regression, version governance, and AI-figure constraints.
+- Root cause:
+  - The ordinary-system fixture expansion and semantic-profile migration updated runtime behavior and release notes, but a small current-facing documentation pocket still reflected the older single-fixture wording.
+- Fix:
+  - README fixture wording now distinguishes minimal smoke fixture, ordinary-system regression fixtures, and profile examples.
+  - Testing docs now describe `selftest --summary` and the expected 10-family ordinary-system coverage summary.
+  - Prompt-guide numbering was normalized without changing the underlying workflow rules.

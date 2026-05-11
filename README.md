@@ -118,11 +118,13 @@
 - `tools/examples/health_record/`
 - 任意 workspace 下的正文、材料包、DOCX 产物
 
-当前唯一保留在 bundle 内的 fixture 是最小 smoke fixture：
+当前 bundle 内保留的 fixture 分两类：
 
-- `workflow/fixtures/fabric_trace_demo/`
+- `workflow/fixtures/fabric_trace_demo/`：最小 smoke fixture，用于验证新 workspace 的 intake -> prepare-writing 冷启动链，不作为正文实例。
+- `workflow/fixtures/general_*_demo/`：ordinary-system 泛化回归 fixture，用于覆盖资产管理、图书、报修、预约、宿舍、看板、审批、分析、多部门流转和公共服务等项目族。
+- `workflow/fixtures/profile_examples/`：非 bundled 项目族的 semantic profile 示例，例如在线考试和健康档案。
 
-它用于验证新 workspace 的 intake -> prepare-writing 冷启动链，而不是作为正文实例。
+其中 `python3 workflow_bundle/tools/cli.py selftest --summary` 会汇总当前 ordinary-system fixture 覆盖情况；完整 `selftest` 仍保留最小 fixture 冷启动链和普通系统覆盖断言。
 
 需要注意：
 

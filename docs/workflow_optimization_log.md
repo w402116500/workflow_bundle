@@ -5449,3 +5449,16 @@
     - `ordinary_system_validated_fixture_count=10`
     - stage assertions `895`, failures `0`
     - active workspace pointer remained absent after the run
+
+## 2026-05-11 (fixture coverage documentation sync)
+
+- Purpose: 同步当前文档对 bundle fixture 覆盖面的描述，避免 README 和测试文档仍把 `fabric_trace_demo` 误写成唯一保留 fixture。
+- Changes:
+  - Updated `README.md` to distinguish the minimal `fabric_trace_demo` smoke fixture, `general_*_demo` ordinary-system regression fixtures, and `profile_examples` semantic-profile examples.
+  - Updated `workflow/09-testing-and-regression.md` to list `selftest --summary` as the ordinary-system coverage diagnostic entrypoint.
+  - Added the expected coverage summary shape: `ordinary_system_validated_fixture_count=10` and `ordinary_system_pending_edge_families=[]`.
+  - Fixed Markdown numbering in `workflow/06-ai-prompt-guide.md` so workflow regression, version governance, and AI-figure constraints remain one continuous numbered list.
+- Validation:
+  - `python3 tools/cli.py selftest --summary`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `git diff --check`
