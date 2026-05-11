@@ -97,7 +97,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
   - AI mainline：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
   - `dbdia-er`：E-R 图
   - `PlantUML`：时序图
-- `prepare-ai-figures` 是 drawio 家族论文技术图的发布前置步骤，不再是可选旁路
+- `prepare-ai-figures` 是 drawio 家族论文技术图的正式主链前置步骤
 - 对 `use_case`、`architecture`、`flowchart`、`function_structure` 这类图，推荐先把说明文档和已验收样图冻结到 `docs/images/reference_guides_src/`，再执行 `prepare-reference-guides`
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，并以 `gemini-3.1-flash-image-preview` 作为默认模型；如需继续走 OpenAI Image 兼容链，可把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`
 - `ai_figure_specs` 建议为每张图补齐 `diagram_type`、`intent`、`style_notes` 与 `reference_guides`，把“项目语义真源”和“图法规范”拆开；通用约束见 `workflow/AI_FIGURE_CONTRACT.md`

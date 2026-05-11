@@ -90,7 +90,7 @@
   - 推荐优先用于 `use_case`、`architecture`、`function_structure`；`ER` 图通常继续走本地 `dbdia-er`
 - `python3 workflow_bundle/tools/cli.py normalize-citations --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json> [--fig <图号>] [--force] [--dry-run]`
-  - 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，这是正式主链前置步骤，不再只是可选旁路
+  - 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，这是正式主链前置步骤
   - 会统一注入 `workflow/AI_FIGURE_CONTRACT.md` 所述的白底黑字黑线、无图内题注、参考图只做版式参考等合同约束
 - `python3 workflow_bundle/tools/cli.py check-workspace --config <workspace.json>`
 - `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`

@@ -49,7 +49,7 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 10. 如果本轮启用了 `reference_guides`，先执行 `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace-dir>/workflow/configs/workspace.json`
 11. 完成正文后先执行 `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
 12. 然后执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
-12. 如果本轮修改了 workflow 工具、workflow 技能或 workflow 文档，再执行 `python3 workflow_bundle/tools/cli.py selftest`
+13. 如果本轮修改了 workflow 工具、workflow 技能或 workflow 文档，再执行 `python3 workflow_bundle/tools/cli.py selftest`
 
 其中：
 
@@ -91,7 +91,7 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - widened `general_system` 当前已经通过 10 类普通系统项目族回归验证；如需判断某个真实新项目是否适合直接走这条 ordinary-system generalized mainline，先读：
   - `docs/workflow_generalization_strategy/13-ordinary-system-validation-coverage-matrix.md`
   - `docs/workflow_generalization_strategy/14-ordinary-system-applicability-and-boundaries.md`
-- `prepare-ai-figures` 现在对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 不再只是旁路，而是正式主链前置步骤；这些图号必须先准备 AI PNG，后续 `prepare-figures` 才能继续统一登记 `figure_map`
+- `prepare-ai-figures` 现在对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 是正式主链前置步骤；这些图号必须先准备 AI PNG，后续 `prepare-figures` 才能继续统一登记 `figure_map`
 - 原 `drawio` deterministic 主链已退出上述图号的默认正式执行面；不再把 `use_case / architecture / flowchart / function_structure` 当成本地默认真源
 - `prepare-ai-figures` 当前默认走 `zetatechs-gemini` provider，使用 Gemini Generate Content 接口与 `gemini-3.1-flash-image-preview`；如需继续走 OpenAI Image 兼容链，可把 provider 改为 `zetatechs` 或 `zetatechs-openai-image`
 - `prepare-ai-figures` 不应继续只靠原始 `reference_images` 猜图法；如有教程图或样图，优先先抽成 `reference_guides`，再由图号消费 guide，`reference_images` 只能作为布局、图法、节点密度、线框风格和连线风格参考
