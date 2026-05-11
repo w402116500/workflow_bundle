@@ -147,9 +147,10 @@ def build_workspace_check_result(
                 )
             else:
                 detail = str(entry.get("detail") or "").strip()
+                expected_path = str(entry.get("expected_path") or entry.get("path") or "").strip()
                 suffix = f"; {detail}" if detail else ""
                 rendered_ai_entries.append(
-                    f"图{entry['figure_no']}: AI mainline asset is blocked ({reason or 'unknown'}) at {entry['expected_path']}{suffix}"
+                    f"图{entry['figure_no']}: AI mainline asset is blocked ({reason or 'unknown'}) at {expected_path or '<unknown>'}{suffix}"
                 )
         _append_simple_block(lines, "Blocking AI mainline figure issues", rendered_ai_entries)
     else:

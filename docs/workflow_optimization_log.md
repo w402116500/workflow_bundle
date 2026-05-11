@@ -5395,3 +5395,28 @@
     - active workspace pointer remained absent after the run
 - Remaining:
   - No remaining item for this subsystem-sized semantic-isolation batch.
+
+## 2026-05-11 (required AI mainline preflight blocker)
+
+- Purpose: 将 `prepare-figures` 已经执行的 AI 主链硬阻断前移到 `check-workspace` / `release-preflight`，避免发布前检查只覆盖手写 `override_builtin=true` spec，却漏掉默认 AI 主链图未准备、`image_generation.enabled=false` 或默认 spec 不可用的情况。
+- Changes:
+  - Added `required_ai_mainline_blocking_entries(...)` in `tools/core/figures/orchestrator.py`.
+  - `tools/core/runtime/workspace_checks_execution.py` now merges explicit AI override blockers with required AI mainline blockers.
+  - Required AI mainline blocking allows an explicit `static_figure_specs.<fig>.override_builtin=true` replacement, so already accepted static PNGs remain a deliberate escape hatch.
+  - `tools/core/runtime/workspace_checks_report.py` now renders AI mainline blockers defensively when `expected_path` is absent.
+  - Updated `workflow/06-ai-prompt-guide.md`, `workflow/08-dual-platform-release.md`, and `workflow/09-testing-and-regression.md` to state that the six AI mainline figures are default release prerequisites, not only hand-written override specs.
+- Validation:
+  - `python3 -m py_compile tools/core/figures/orchestrator.py tools/core/runtime/workspace_checks_execution.py tools/core/runtime/workspace_checks_report.py tools/core/workspace_checks.py tools/core/validation/selftest_stage_ai_figures.py`
+  - targeted `_run_fixture_stage(...)` probe:
+    - `/tmp/workflow_bundle_ai_preflight_probe_f6ua1de7`
+    - status `0`
+    - assertions `120`
+    - new disabled-image-generation preflight assertions passed
+  - `python3 tools/cli.py selftest --summary`
+  - `python3 tools/cli.py selftest` passed:
+    - summary `/tmp/workflow_bundle_selftest_r35h7tg0/selftest_summary.json`
+    - `fixture_status=0`
+    - `ordinary_system_coverage_status=0`
+    - `ordinary_system_validated_fixture_count=10`
+    - stage assertions `895`, failures `0`
+    - active workspace pointer remained absent after the run

@@ -599,6 +599,40 @@ def run_ai_figure_guide_override_checks(
     require_fn(assertion["ok"], "prepare-ai-figures should not be the final figure_map writer")
 
     current_ai_config = read_json(config_path)
+    disabled_ai_config = dict(current_ai_config)
+    disabled_ai_generation = dict(disabled_ai_config.get("image_generation") or {})
+    disabled_ai_generation["enabled"] = False
+    disabled_ai_config["image_generation"] = disabled_ai_generation
+    write_json(config_path, disabled_ai_config)
+    disabled_ai_preflight_cmd = [python_executable, str(cli_path), "release-preflight", "--config", str(config_path)]
+    disabled_ai_preflight_result, disabled_ai_preflight_stdout, _ = run_command_fn(
+        disabled_ai_preflight_cmd,
+        "12d-release-preflight-ai-mainline-disabled",
+        logs_dir,
+    )
+    stage["commands"].append(disabled_ai_preflight_result)
+    for label, ok, actual in (
+        (
+            "fixture_ai_preflight_disabled_status",
+            disabled_ai_preflight_result["returncode"] != 0,
+            disabled_ai_preflight_result["returncode"],
+        ),
+        (
+            "fixture_ai_preflight_disabled_required_numbers",
+            all(figure_no in disabled_ai_preflight_stdout for figure_no in ("3.1", "4.3", "4.4", "4.5", "5.1")),
+            disabled_ai_preflight_stdout,
+        ),
+        (
+            "fixture_ai_preflight_static_override_exempt",
+            "图4.1:" not in disabled_ai_preflight_stdout,
+            disabled_ai_preflight_stdout,
+        ),
+    ):
+        assertion = {"label": label, "ok": ok, "actual": actual}
+        stage["assertions"].append(assertion)
+        require_fn(assertion["ok"], "release-preflight must block missing required AI mainline assets even when image_generation is disabled")
+    write_json(config_path, current_ai_config)
+
     ai_output_rel, ai_output_path = ai_figure_output_paths_fn(current_ai_config, fixture_workspace, "5.1")
     if ai_output_path.exists():
         ai_output_path.unlink()

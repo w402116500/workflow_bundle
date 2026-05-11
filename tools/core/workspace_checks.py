@@ -5,7 +5,11 @@ from pathlib import Path
 from typing import Any
 
 from core.figures.ai_image_generation import ai_override_blocking_entries
-from core.figures.orchestrator import figure_runtime_blocking_entries, resolved_figure_map
+from core.figures.orchestrator import (
+    figure_runtime_blocking_entries,
+    required_ai_mainline_blocking_entries,
+    resolved_figure_map,
+)
 from core.runtime.workspace_checks_markdown import (
     FIGURE_MARKER_RE,
     FIGURE_PLACEHOLDER_RE,
@@ -246,6 +250,7 @@ def _collect_workspace_check_report_inputs(config_path: Path) -> dict[str, Any]:
         writing_output_paths_fn=writing_output_paths,
         build_workspace_check_context_fn=_build_workspace_check_context,
         ai_override_blocking_entries_fn=ai_override_blocking_entries,
+        required_ai_mainline_blocking_entries_fn=required_ai_mainline_blocking_entries,
         figure_runtime_blocking_entries_fn=figure_runtime_blocking_entries,
         figure_integration_blocking_entries_fn=_figure_integration_blocking_entries,
         chapter5_page_screenshot_blocking_entries_fn=_chapter5_page_screenshot_blocking_entries,

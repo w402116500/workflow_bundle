@@ -1366,3 +1366,19 @@
       - stage_assertions_count: `892`
       - stage_assertion_failures: `0`
       - active workspace pointer remained absent after the run
+- Post-review AI preflight hardening:
+  - Added a required AI mainline blocker to `check-workspace` / `release-preflight` for `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`.
+  - The blocker now catches disabled image generation or missing default AI-mainline resolution before release, while allowing explicit `static_figure_specs` replacement for an already accepted PNG.
+  - Updated release and AI prompt docs so they no longer describe the check as only applying to hand-written `override_builtin=true` specs.
+  - Validation passed:
+    - `python3 -m py_compile tools/core/figures/orchestrator.py tools/core/runtime/workspace_checks_execution.py tools/core/runtime/workspace_checks_report.py tools/core/workspace_checks.py tools/core/validation/selftest_stage_ai_figures.py`
+    - targeted `_run_fixture_stage(...)` probe passed with the new `release-preflight-ai-mainline-disabled` assertions
+    - `python3 tools/cli.py selftest --summary`
+    - full `python3 tools/cli.py selftest`
+      - summary: `/tmp/workflow_bundle_selftest_r35h7tg0/selftest_summary.json`
+      - fixture_status: `0`
+      - ordinary_system_coverage_status: `0`
+      - ordinary_system_validated_fixture_count: `10`
+      - stage_assertions_count: `895`
+      - stage_assertion_failures: `0`
+      - active workspace pointer remained absent after the run

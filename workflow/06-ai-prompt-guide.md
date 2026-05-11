@@ -61,7 +61,7 @@
   - `dbdia-er`：`4.2`
   - `PlantUML`：`4.6`
 - 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，`prepare-ai-figures` 不再只是可选旁路，而是发布前必须先执行的前置步骤。
-- 这些图号必须在 `ai_figure_specs` 中显式设置 `enabled=true`、`override_builtin=true`，并在发布前先运行一次 `prepare-ai-figures`。
+- 这些图号的默认 AI spec 会由 workflow 自动合并；workspace 可以只保留默认配置，也可以在 `ai_figure_specs` 中局部覆盖 `enabled=true`、`override_builtin=true`、`intent`、`style_notes` 或参考 guide。无论是否手写完整 spec，发布前都必须先运行一次 `prepare-ai-figures` 并生成真实 PNG。
 - 当前 workflow 默认走 `zetatechs-gemini` provider；若执行环境需要回退到 OpenAI Image 兼容链，应显式把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`。
 - 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
 - 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；工具会按 provider 能力选择 Gemini 多模态输入或 OpenAI Image edit 请求。

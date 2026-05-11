@@ -11,6 +11,7 @@ def collect_workspace_check_report_inputs(
     writing_output_paths_fn: Callable[..., dict[str, Path]],
     build_workspace_check_context_fn: Callable[..., dict[str, Any]],
     ai_override_blocking_entries_fn: Callable[..., list[dict[str, Any]]],
+    required_ai_mainline_blocking_entries_fn: Callable[..., list[dict[str, Any]]],
     figure_runtime_blocking_entries_fn: Callable[..., list[dict[str, Any]]],
     figure_integration_blocking_entries_fn: Callable[..., list[dict[str, Any]]],
     chapter5_page_screenshot_blocking_entries_fn: Callable[..., list[dict[str, Any]]],
@@ -57,7 +58,10 @@ def collect_workspace_check_report_inputs(
         "citation_order_entries": warning_summary["citation_order_entries"],
         "citation_reuse_entries": warning_summary["citation_reuse_entries"],
         "citation_sentence_entries": warning_summary["citation_sentence_entries"],
-        "ai_figure_blocking_entries": ai_override_blocking_entries_fn(cfg_path),
+        "ai_figure_blocking_entries": [
+            *ai_override_blocking_entries_fn(cfg_path),
+            *required_ai_mainline_blocking_entries_fn(config, ctx["manifest"], workspace_root),
+        ],
         "figure_runtime_entries": figure_runtime_blocking_entries_fn(config, ctx["manifest"], workspace_root),
         "figure_integration_blocking_entries": figure_integration_blocking_entries_fn(
             config,

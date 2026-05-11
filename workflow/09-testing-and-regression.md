@@ -76,7 +76,7 @@
 - `prepare-ai-figures --dry-run` 可以正确读取 `image_generation` 与 `ai_figure_specs`，并生成 `ai_figure_prepare_summary.json`
 - `prepare-ai-figures` 不应直接改写 `figure_map`；准备好 AI PNG 后，必须再执行一次 `prepare-figures` 才能把最终条目登记到 `figure_map`
 - 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，若未先准备 AI PNG，则 `prepare-figures` 必须直接失败，不允许回退到旧 drawio 确定性链
-- 若某个内置图号在 `ai_figure_specs` 中声明了 `override_builtin=true`，但对应本地 PNG 尚未准备完成，`release-preflight` 必须直接失败，而不是静默回退到旧图
+- 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，若对应本地 PNG 尚未准备完成、prompt/spec 已过期、图片质量不合格，或 `image_generation.enabled=false` 导致默认 AI spec 不可用，`release-preflight` 必须直接失败，而不是静默回退到旧图
 - 当覆盖图已经准备完成时，后续 `prepare-figures` 必须保留 `figure_map` 中的 AI 条目，而不是重新覆盖为内置渲染结果
 - 抽查 AI PNG 时，图内不应出现图号、图题、章节标题、页眉页脚、`Fig.` / `Figure`、边缘竖排标签或其他非图主体装饰文字
 - 抽查 `prompt_manifest.json` 时，对应图号应记录当前 `prompt_contract_version`，prompt 应包含白底黑字黑线、参考图只做布局/图法参考、不得复制旧系统名/旧模块名/旧图题等合同约束

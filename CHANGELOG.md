@@ -20,6 +20,7 @@
 - 修复 AI 域检测的英文子串误判：英文域 token 现在按词边界/分词匹配，避免 `embedded` 这类普通项目标题因为包含 `bed` 子串而误判为宿舍域。
 - 修复工作流与工作区语义耦合问题：`semantic_profile.json` 现在作为 workspace-local 语义真源驱动 AI 生图、`dbdia-er`、写作画像、文献 query、代码证据和截图旧域规则；`enable_builtin_domain_packs` 默认关闭，健康档案/溯源等旧域包不会再被标题或弱关键词隐式激活。
 - 修复自动生成语义 profile 静默进入正式链路的问题：`extract` 生成的 `docs/writing/semantic_profile.json` 会标记为 `pending_review`，CLI 会自动挂起 `project_profile_pending_review`；执行 `review-state clear` 后才会把该 profile 标记为 `reviewed`。
+- 修复 `release-preflight` 对默认 AI 主链图阻断不够严格的问题：`check-workspace` / `release-preflight` 现在会检查 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 是否存在可用 AI 主链配置与已准备 PNG；即使 `image_generation.enabled=false` 或未手写 `ai_figure_specs`，也会明确阻断，除非该图号显式使用已验收 `static_figure_specs` 替代。
 - 修复 `extract` 中语义 profile 与代码证据不同步的问题：现在先根据 SQL/API/页面/角色/流程证据生成或读取工作区 profile，再刷新 `code_evidence_pack`，保证 Chapter 5 代码证据模块来自当前工作区语义而不是旧默认域。
 - 修复旧领域包兼容开关不可见的问题：当 workspace 显式设置 `semantics.enable_builtin_domain_packs=true` 时，`extract`、`check-workspace` 和 release preflight 报告会输出兼容 warning，提示该开关仅用于历史健康档案/溯源工作区或 fixture。
 - 继续收口旧领域包物理边界：旧健康档案/溯源角色顺序、溯源模块映射表和安全风险表已从通用 `extraction/specs.py` 移到 `extraction/compatibility_domain_packs.py`，调用点显式导入兼容包，避免把历史兼容数据误当普通抽取规格。

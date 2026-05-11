@@ -9,7 +9,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from core.figures.ai_image_generation import ai_override_blocking_entries, resolved_ai_figure_entries, _enabled_ai_specs
+from core.figures.ai_image_generation import (
+    ai_figure_output_paths,
+    ai_override_blocking_entries,
+    resolved_ai_figure_entries,
+    _enabled_ai_specs,
+)
 from core.figures import integration as _orchestration_mod
 from core.figures.payloads import (
     _build_sequence_payload,
@@ -182,7 +187,7 @@ def _required_ai_figure_defaults(config: dict[str, Any], manifest: dict[str, Any
     project_profile = _load_project_profile(config, workspace_root)
     profile_metadata = (project_profile.get("metadata") or {}) if isinstance(project_profile, dict) else {}
     domain_key = str(profile_metadata.get("domain_key") or "").strip().lower() or "general_system"
-    use_case_payload = _build_use_case_payload(config, manifest, workspace_root, project_profile)
+    use_case_payload = _build_use_case_payload(config, manifest, workspace_root, project_profile) or {}
 
     flow_intents: dict[str, str]
     if domain_key == "traceability":
@@ -259,18 +264,29 @@ def _missing_required_ai_entries(config: dict[str, Any], manifest: dict[str, Any
     defaults = _required_ai_figure_defaults(config, manifest, workspace_root)
     enabled_specs = _enabled_ai_specs(config, workspace_root)
     ai_entries = resolved_ai_figure_entries(config, workspace_root)
+    explicit_static_specs = _build_configured_static_specs(config, workspace_root, FigureSpec)
     missing: list[dict[str, Any]] = []
     for figure_no in sorted(AI_REQUIRED_FIGURE_NUMBERS):
+        static_spec = explicit_static_specs.get(figure_no)
+        if static_spec is not None and static_spec.override_builtin:
+            continue
         spec = enabled_specs.get(figure_no)
         entry = ai_entries.get(figure_no)
-        if spec and entry and entry.get("builtin_override") and entry.get("ready"):
+        if entry and entry.get("builtin_override"):
             continue
         default_spec = defaults[figure_no]
+        reason = "required-ai-mainline-not-ready"
+        image_generation = config.get("image_generation") if isinstance(config.get("image_generation"), dict) else {}
         detail = "missing enabled ai_figure_specs entry"
+        if image_generation.get("enabled") is False:
+            detail = "image_generation.enabled is false"
         if spec and not spec.get("override_builtin"):
             detail = "override_builtin is false"
         elif spec and entry and not entry.get("ready"):
             detail = entry.get("blocking_reason") or "prepared AI image is missing"
+        output_rel = str((entry or {}).get("path") or "")
+        if not output_rel:
+            output_rel, _ = ai_figure_output_paths(config, workspace_root, figure_no)
         missing.append(
             {
                 "figure_no": figure_no,
@@ -278,10 +294,20 @@ def _missing_required_ai_entries(config: dict[str, Any], manifest: dict[str, Any
                 "chapter": default_spec["chapter"],
                 "diagram_type": default_spec["diagram_type"],
                 "intent": default_spec["intent"],
+                "expected_path": output_rel,
+                "reason": reason,
                 "detail": detail,
             }
         )
     return missing
+
+
+def required_ai_mainline_blocking_entries(
+    config: dict[str, Any],
+    manifest: dict[str, Any],
+    workspace_root: Path,
+) -> list[dict[str, Any]]:
+    return _missing_required_ai_entries(config, manifest, workspace_root)
 
 
 def resolved_figure_map(
