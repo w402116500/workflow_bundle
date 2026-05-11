@@ -9,6 +9,35 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-11 (prepare v0.8.1 release cut)
+
+- Purpose: 将 `v0.8.0` 后已经验证通过的 AI 主链、workspace semantic isolation、AI PNG 质量门禁和 release preflight 阻断收口为正式补丁版本，避免继续停留在已被旧 tag 占用的 `0.8.0` 版本号上。
+- Changes:
+  - 根层 `VERSION` 更新为 `0.8.1`。
+  - `CHANGELOG.md` 将当前 `Unreleased` 修复批次落成 `0.8.1 - 2026-05-11`，并把 `Unreleased` 置为空。
+  - 新增 `docs/releases/v0.8.1.md`，说明 AI mainline、语义隔离、质量门禁、release preflight 和 ordinary-system coverage。
+  - `docs/releases/README.md` 与 `workflow/11-versioning-and-release.md` 同步当前版本。
+  - `workflow/README.md` 清理最后一处“AI 旁路”当前口径，改为“AI 主链图准备”。
+- Boundary:
+  - `docs/releases/v0.8.0.md` 保持历史快照，不回写其当时的 deterministic drawio / optional AI 描述。
+  - 本次只做 release prep 与当前口径修整，不改变 CLI 阶段顺序和图件主链实现。
+- Validation:
+  - `python3 tools/cli.py version`
+    - version: `0.8.1`
+    - suggested_tag: `v0.8.1`
+    - tag_exists: `false`
+  - `python3 tools/cli.py selftest --summary`
+    - `ordinary_system_validated_fixture_count: 10`
+    - `ordinary_system_pending_edge_families: []`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 -m compileall -q tools`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_avsveinl/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - `ordinary_system_validated_fixture_count: 10`
+
 ## 2026-05-10 (current-facing AI mainline terminology close-out)
 
 - Purpose: 收掉 drawio 家族切到 AI 主链后遗留在当前面向文档和运行时输出里的旧 `AI override` 叫法，避免维护者误以为 AI 图仍是旁路或兼容分支。

@@ -1,9 +1,13 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.8.0`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.8.1`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
 
 ## [Unreleased]
+
+暂无未发布变更。
+
+## [0.8.1] - 2026-05-11
 
 ### Fixed
 
@@ -84,8 +88,8 @@
   - `content`
   - `query`
   - `security`
-- deterministic figure mainline 在 v0.8.0 发布时曾收口到 reference-library path；后续 Unreleased 已把 drawio 家族正式切到 AI mainline，仅保留 `dbdia-er` 与 `PlantUML` 作为确定性图链。
-- AI figures 在 v0.8.0 发布时仍是 explicit optional side lane；后续 Unreleased 已把 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 提升为正式 AI 主链。
+- deterministic figure mainline 在 v0.8.0 发布时曾收口到 reference-library path；后续 `0.8.1` 已把 drawio 家族正式切到 AI mainline，仅保留 `dbdia-er` 与 `PlantUML` 作为确定性图链。
+- AI figures 在 v0.8.0 发布时仍是 explicit optional side lane；后续 `0.8.1` 已把 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1` 提升为正式 AI 主链。
 - `prepare-figures` 已开始把 stable builtin 图绑定到 `reference_library` 合同，并写回：
   - `reference_library_id`
   - `reference_template_input`

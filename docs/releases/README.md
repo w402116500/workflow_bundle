@@ -14,6 +14,8 @@
 
 ## 当前记录
 
+- `v0.8.1.md`
+  - AI 主链、workspace semantic profile 隔离、AI PNG 质量门禁、release preflight 阻断和 widened ordinary-system coverage 的 patch 版本。
 - `v0.8.0.md`
   - generalized ordinary-system mainline、deterministic figure mainline、review-state runtime 与 widened ordinary-system validation 的 minor 版本。
 - `v0.7.2.md`
