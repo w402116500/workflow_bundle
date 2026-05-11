@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 
-from core.verify_citation_links import main as verify_main
+from core.validation.citation_links import main as verify_main
 
 
 def main() -> int:

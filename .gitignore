@@ -7,8 +7,9 @@ __pycache__/
 
 workflow/configs/active_workspace.json
 docs/workflow/
-
+docs/figure_tooling_playground/
 # figure runtime cache
 vendor/dbdia/build/
 vendor/graphviz_wasm/node_modules/
+vendor/drawio_desktop/
 vendor/plantuml/

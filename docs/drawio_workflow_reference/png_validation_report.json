@@ -1,0 +1,115 @@
+{
+  "status": "ok",
+  "checked": 6,
+  "failures": [],
+  "items": [
+    {
+      "diagram_id": "function_structure",
+      "title": "功能结构图",
+      "primary_export": "campus_market_function_structure_exported.png",
+      "stats": {
+        "size": [
+          1471,
+          653
+        ],
+        "nonwhite_pixels": 41070,
+        "nonwhite_bbox": [
+          0,
+          0,
+          1469,
+          651
+        ]
+      }
+    },
+    {
+      "diagram_id": "system_architecture",
+      "title": "系统架构图",
+      "primary_export": "campus_market_architecture_exported.png",
+      "stats": {
+        "size": [
+          1322,
+          802
+        ],
+        "nonwhite_pixels": 60906,
+        "nonwhite_bbox": [
+          0,
+          0,
+          1321,
+          801
+        ]
+      }
+    },
+    {
+      "diagram_id": "use_case_user_basic",
+      "title": "普通用户基础用例图",
+      "primary_export": "campus_market_use_case_user_exported.png",
+      "stats": {
+        "size": [
+          647,
+          610
+        ],
+        "nonwhite_pixels": 21571,
+        "nonwhite_bbox": [
+          0,
+          0,
+          646,
+          609
+        ]
+      }
+    },
+    {
+      "diagram_id": "use_case_user_complex",
+      "title": "普通用户复杂用例图",
+      "primary_export": "campus_market_use_case_user_complex_exported.png",
+      "stats": {
+        "size": [
+          892,
+          718
+        ],
+        "nonwhite_pixels": 42878,
+        "nonwhite_bbox": [
+          0,
+          0,
+          891,
+          717
+        ]
+      }
+    },
+    {
+      "diagram_id": "use_case_admin_complex",
+      "title": "管理员复杂用例图",
+      "primary_export": "campus_market_use_case_admin_complex_exported.png",
+      "stats": {
+        "size": [
+          912,
+          803
+        ],
+        "nonwhite_pixels": 46114,
+        "nonwhite_bbox": [
+          0,
+          0,
+          910,
+          802
+        ]
+      }
+    },
+    {
+      "diagram_id": "flowchart",
+      "title": "流程图",
+      "primary_export": "campus_market_order_flow_exported.png",
+      "stats": {
+        "size": [
+          942,
+          524
+        ],
+        "nonwhite_pixels": 23078,
+        "nonwhite_bbox": [
+          0,
+          2,
+          941,
+          523
+        ]
+      }
+    }
+  ]
+}

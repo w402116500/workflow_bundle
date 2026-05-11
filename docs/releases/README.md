@@ -6,11 +6,22 @@
 
 - 文件名统一使用 semver tag，例如 `v0.5.0-rc1.md`、`v0.5.0.md`。
 - `CHANGELOG.md` 负责记录结构化变更摘要；本目录负责补充更适合对外说明的发布内容。
+- `CHANGELOG.md` 的 `Unreleased` 区块与 `workflow/README.md` / `tools/README.md` / `workflow/references/command-map.md` 才是当前运行行为的正式口径；本目录下各版本文件是历史发布快照，不会随代码继续重写。
 - 预发布版本和正式版本都可以在这里落说明，但对外版本号仍以根目录 `VERSION` 与 Git tag 为准。
 - 如果某次发布只完成本地 tag、尚未推送远端，不应在这里补最终对外发布说明。
+- 历史 release note 中出现的旧根层 helper 文件名，只代表当时版本快照；当前真实入口与包结构应以 repo-orientation 文档和当前 `workflow/README.md` / `tools/README.md` 为准。
+- 读取旧 release note 时，优先把其中的旧根层 helper 名字当作“当时的实现边界说明”，不要直接把它们投射成当前仓库仍应保留的文件结构。
 
 ## 当前记录
 
+- `v0.8.1.md`
+  - AI 主链、workspace semantic profile 隔离、AI PNG 质量门禁、release preflight 阻断和 widened ordinary-system coverage 的 patch 版本。
+- `v0.8.0.md`
+  - generalized ordinary-system mainline、deterministic figure mainline、review-state runtime 与 widened ordinary-system validation 的 minor 版本。
+- `v0.7.2.md`
+  - `workspace_checks.py` execution-layer cleanup 与 repo-orientation / blueprint wording convergence 的 patch 版本。
+- `v0.7.1.md`
+  - Phase 24 结构收尾后的 patch 版本，收口 `tools/core/` 分层包布局、runtime/validation façade、authoring façade、extraction façade 与版本入口修复。
 - `v0.7.0.md`
   - 从 `v0.6.3` 干净基线重建的通用核心版本，收口静态图输入、generic donor DOCX、通用引用校验与 generic purity guard。
 - `v0.6.3.md`

@@ -1,0 +1,46 @@
+{
+  "diagram_id": "use_case_user_basic",
+  "diagram_type": "use_case",
+  "title": "普通用户基础用例图",
+  "template_level": "candidate",
+  "recommended_for_workflow": true,
+  "layout_family": "single_actor_basic_usecase",
+  "fixed_layout_rules": [
+    "单角色布局",
+    "参与者保持在左侧",
+    "主用例保持在角色右侧",
+    "使用小人和椭圆，不引入系统内部流程",
+    "默认黑白风格"
+  ],
+  "parameter_fields": [
+    {
+      "name": "actor_label",
+      "required": true,
+      "kind": "text",
+      "description": "参与者名称"
+    }
+  ],
+  "repeatable_blocks": [
+    {
+      "name": "main_use_cases",
+      "description": "主用例列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 6
+    }
+  ],
+  "non_parameterized_elements": [
+    "角色位置",
+    "椭圆基础尺寸风格",
+    "主布局方向",
+    "连接线样式"
+  ],
+  "manual_adjustment_risk": "high",
+  "default_generation_order": [
+    "actor_label",
+    "main_use_cases"
+  ],
+  "notes": "可以参数化，但一旦用例文案变长或数量明显增加，通常需要人工重排。"
+}

@@ -2,7 +2,7 @@
 
 这份文档专门解释 `workspace.json` 里的字段“是什么意思、做什么、谁会读、一般要不要改”。
 
-如果你想看一份完整可抄的配置形状，先看 [WORKFLOW_CONFIG_EXAMPLE.md](WORKFLOW_CONFIG_EXAMPLE.md) 和 [configs/examples/workspace-generic-blockchain.example.json](configs/examples/workspace-generic-blockchain.example.json)。
+如果你想看配置形状，先看 [WORKFLOW_CONFIG_EXAMPLE.md](WORKFLOW_CONFIG_EXAMPLE.md) 和 [templates/workspace-config.template.json](templates/workspace-config.template.json)。`configs/examples/workspace-generic-blockchain.example.json` 只作为区块链项目完整示例。
 
 ## 路径规则
 
@@ -25,7 +25,7 @@
 | `metadata.project_root` | 真实项目源码/材料根目录。 | `extract-code`、`extract`、图件构建 | 必改 |
 | `metadata.title` | 论文标题，也是默认构建输出名和图件标题的重要来源。 | `build`、`prepare-figures`、摘要 | 必改 |
 | `metadata.discipline` | 学科门类，用于模板、描述和部分默认文案。 | `intake`、写作侧材料 | 建议改 |
-| `metadata.chain_platform` | 链平台类型，如 `fabric`、`fisco`。 | `intake`、project profile、默认关键词 | 必改 |
+| `metadata.chain_platform` | 链平台类型；普通系统留空，区块链项目才填 `fabric`、`fisco` 等。 | `intake`、project profile、默认关键词 | 按项目能力填写 |
 
 ## `materials` 材料产物路径
 
@@ -46,8 +46,45 @@
 | `tasks.literature_plan_md` | 文献任务规划文件。 | `literature`、人工调研 | 通常不改 |
 | `workflow_state.handoff_json` / `handoff_md` | 当前 workspace 的接手快照。 | `resume`、handoff 刷新 | 通常不改 |
 | `workflow_state.execution_log_md` | workspace 执行日志。 | 过程审计、人工追踪 | 通常不改 |
+| `workflow_state.review_state_json` | 显式人工确认 gate 真源。 | `resume`、`review-state`、phase runtime、release gate | 通常不改 |
 | `workflow_state.workspace_lock_json` | 防止并发改写 workspace 的锁文件。 | 所有变更型命令 | 通常不改 |
 | `workflow_state.workflow_assets_state_json` | 记录 bundle 资产同步状态。 | `resume`、`sync-workflow-assets` | 通常不改 |
+
+`review_state_json` 当前会承载这些正式 gate：
+
+- `project_profile_pending_review`
+- `outline_pending_review`
+- `chapter_review_required`
+- `figure_review_required`
+- `final_delivery_pending_review`
+
+当前自动触发点：
+
+- `scaffold`
+- `prepare-outline`
+- `prepare-writing`
+- `prepare-figures`
+- `finalize-chapter --status polished`
+- `release-verify`
+
+常用操作：
+
+- 手动挂起 review：`python3 workflow_bundle/tools/cli.py review-state set --config <workspace.json> --type <type> --reason "<reason>"`
+- 清除 review gate：`python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json> --notes "<notes>"`
+
+## `semantics` 工作区语义配置
+
+| 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
+| --- | --- | --- | --- |
+| `profile_json` | 工作区专属语义配置 JSON，承载领域、角色、模块、实体、字段、关系、文献主题、截图规则、代码证据模块和生图语义标签。 | `extract`、`extract-code`、`scaffold`、`literature`、`prepare-outline`、`prepare-writing`、`prepare-ai-figures`、`prepare-figures` | 路径通常不改，内容按项目调整 |
+| `profile_md` | 语义配置说明文件。 | 人工维护 | 通常不改路径 |
+| `enable_builtin_domain_packs` | 是否允许继续使用 workflow 内置旧领域包兜底。 | 生图、E-R、写作画像、截图旧域规则、代码证据 | 默认 `false`；只有迁移旧 fixture 或兼容旧项目时才打开 |
+
+`semantic_profile.json` 是项目语义输入真源。新项目的领域词表、实体中文名、字段中文名、E-R 关系名、角色、模块、AI 允许标签和禁用外域词都应写在工作区 profile，不应继续修改 workflow 核心代码去适配某个项目族。
+
+`intake` 会先创建空白 profile，`extract` 会在 profile 尚未人工填写时根据 SQL、API、页面、角色和流程证据生成草稿。用户一旦填写有效语义配置，后续 `extract` 不会覆盖。
+
+自动生成的 profile 会写入 `metadata.review_status=pending_review`，并由 CLI 请求 `project_profile_pending_review`。确认语义草稿适合当前项目后，执行 `review-state clear` 会把该 profile 标记为 `reviewed`；如果语义冲突或证据不足，应先修改 profile 或补充材料，而不是继续扩 workflow 核心词表。
 
 ## `writing` 写作与技能路径
 
@@ -72,7 +109,7 @@
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `scaffold.chapter_template_profile` | 章节骨架策略，如 `blockchain-fullstack`。 | `scaffold` | 一般不改，除非扩模板 |
+| `scaffold.chapter_template_profile` | 章节骨架策略，如 `general-system`。 | `scaffold` | 一般不改，除非扩模板 |
 | `build.input_dir` | 正文真源目录，通常是 `polished_v3`。 | `build`、`prepare-figures`、校验链路 | 通常不改 |
 | `build.diagram_dir` | 图件主目录。 | `prepare-figures`、DOCX 构建 | 一般不改 |
 | `build.output_dir` | Linux 侧构建产物目录。 | `build`、summary 写入 | 一般不改 |
@@ -110,7 +147,7 @@
 
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `enabled` | 是否启用 AI 生图能力。关掉时 `prepare-ai-figures` 不工作。 | `prepare-ai-figures` | 只有要走 AI 图时才开 |
+| `enabled` | 是否启用 AI 生图能力。关掉时 `prepare-ai-figures` 不工作。 | `prepare-ai-figures` | 若要走当前正式图件主链，必须打开 |
 | `provider` | AI 生图提供方。 | `prepare-ai-figures` | 仅切 provider 时改 |
 | `base_url` | API 根地址。 | `prepare-ai-figures` | 仅切网关时改 |
 | `api_key_env` | API key 对应的环境变量名。 | `prepare-ai-figures` | 视环境而定 |
@@ -154,17 +191,32 @@
 
 ### `ai_figure_specs`
 
+这组字段现在默认应理解成：
+
+- drawio 家族正式主链输入
+- AI 图提示词、参考图与版式约束配置
+- 少数非 drawio 图号的显式 override 配置
+
+当前正式默认图件主链是：
+
+- AI：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+- `dbdia-er`：`4.2`
+- `PlantUML`：`4.6`
+
 | 字段 | 作用 | 主要被谁读取 | 一般是否要改 |
 | --- | --- | --- | --- |
-| `<fig>.enabled` | 是否启用该 AI 图号。 | `prepare-ai-figures` | 按需 |
+| `<fig>.enabled` | 是否启用该 AI 图号。 | `prepare-ai-figures` | drawio 家族正式主链图应启用 |
 | `<fig>.caption` | 该图的标准题注。 | AI manifest、最终 `figure_map` | 要填 |
 | `<fig>.chapter` | 所属章节文件。 | AI manifest、人工定位 | 建议填 |
-| `<fig>.intent` | 这张图想表达什么。 | prompt 构造 | 要填 |
+| `<fig>.intent` | 这张图想表达什么，是项目语义真源。 | prompt 构造 | 要填 |
 | `<fig>.diagram_type` | 图类型，如 `architecture`、`function_structure`。 | prompt 构造 | 强烈建议填 |
-| `<fig>.style_notes` | 风格和布局限制。 | prompt 构造 | 强烈建议填 |
-| `<fig>.override_builtin` | 是否覆盖默认确定性图。 | `prepare-ai-figures`、`prepare-figures` | 覆盖内置图时必填 |
-| `<fig>.reference_guides` | 依赖哪些 guide。 | `prepare-ai-figures` | 有 guide 时填 |
-| `<fig>.reference_images` | 直接给模型看的参考图。 | `prepare-ai-figures` | 可选 |
+| `<fig>.style_notes` | 当前项目专属的风格、布局、节点和连线限制。 | prompt 构造 | 强烈建议填 |
+| `<fig>.override_builtin` | 是否覆盖默认确定性图。 | `prepare-ai-figures`、`prepare-figures` | drawio 家族正式主链图必须为 `true` |
+| `<fig>.reference_guides` | 依赖哪些 guide，用于约束图法、符号、布局节奏和禁止项。 | `prepare-ai-figures` | 有 guide 时填 |
+| `<fig>.reference_images` | 直接给模型看的参考图，只能参考布局、图法、节点密度、线框风格和连线风格。 | `prepare-ai-figures` | 可选 |
+| `<fig>.prompt_override` | 单图完整提示词覆盖；工具仍会追加全局 AI 图合同，不能绕过白底黑字黑线、无图内题注、无旧参考文字残留等规则。 | `prepare-ai-figures` | 仅确需强收敛时填 |
+
+AI 生图通用合同见 `workflow/AI_FIGURE_CONTRACT.md`。`caption`、`intent`、`diagram_type` 与 `style_notes` 是内容真源，`reference_images` 不是内容真源，不能把旧系统名称、旧模块名或旧图题带入新图。
 
 ### `static_figure_specs`
 

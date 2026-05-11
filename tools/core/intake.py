@@ -4,7 +4,18 @@ import re
 from pathlib import Path
 from typing import Any
 
-from core.project_common import CHAIN_LABELS, build_workspace_config, make_relative, read_text_safe, slugify_name, write_json, write_text
+from core.shared.project_common import (
+    CHAIN_LABELS,
+    DEFAULT_PROJECT_TYPE,
+    SEMANTIC_PROFILE_SCHEMA_VERSION,
+    build_workspace_config,
+    make_relative,
+    read_text_safe,
+    slugify_name,
+    write_json,
+    write_text,
+)
+from core.shared.semantic_profile import DEFAULT_SEMANTIC_PROFILE_JSON, semantic_profile_paths
 from core.runtime_state import append_workspace_execution_log, refresh_workspace_handoff, set_active_workspace, sync_workspace_workflow_assets
 
 
@@ -69,17 +80,22 @@ def _score_chain_platform(project_root: Path) -> tuple[dict[str, int], list[str]
     return scores, reasons
 
 
+def detect_project_capabilities(project_root: Path) -> dict[str, bool]:
+    scores, _ = _score_chain_platform(project_root)
+    return {
+        "blockchain": (scores["fisco"] + scores["fabric"]) > 0,
+    }
+
+
 def detect_chain_platform(project_root: Path, requested: str) -> tuple[str, str, list[str]]:
     if requested in {"fisco", "fabric"}:
         return requested, "explicit", [f"chain platform fixed by user: {requested}"]
 
     scores, reasons = _score_chain_platform(project_root)
+    if scores["fisco"] == 0 and scores["fabric"] == 0:
+        return "", "none", ["no strong chain indicator found; treated as ordinary information system"]
     platform = "fisco" if scores["fisco"] >= scores["fabric"] else "fabric"
     confidence = "high" if abs(scores["fisco"] - scores["fabric"]) >= 3 else "medium"
-    if scores["fisco"] == 0 and scores["fabric"] == 0:
-        platform = "fisco"
-        confidence = "low"
-        reasons.append("no strong chain indicator found; defaulted to fisco")
     return platform, confidence, reasons
 
 
@@ -101,20 +117,146 @@ def _find_first_matching_file(project_root: Path, patterns: list[str]) -> Path |
     return None
 
 
+def _iter_files(root: Path, project_root: Path, suffixes: set[str] | None = None, limit: int = 600):
+    count = 0
+    for path in sorted(root.rglob("*")):
+        if count >= limit:
+            break
+        if not path.is_file() or _is_ignored(path, project_root):
+            continue
+        if suffixes is not None and path.suffix.lower() not in suffixes:
+            continue
+        count += 1
+        yield path
+
+
+def _has_file_with_suffix(root: Path, project_root: Path, suffixes: set[str]) -> bool:
+    return any(True for _ in _iter_files(root, project_root, suffixes, limit=200))
+
+
+def _has_text_under(root: Path, project_root: Path, suffixes: set[str], tokens: list[str]) -> bool:
+    lowered_tokens = [token.lower() for token in tokens if token]
+    if not lowered_tokens:
+        return False
+    for path in _iter_files(root, project_root, suffixes, limit=300):
+        text = _read_small_text(path).lower()
+        if any(token in text for token in lowered_tokens):
+            return True
+    return False
+
+
+def _marker_candidate_dirs(project_root: Path) -> set[Path]:
+    candidates: set[Path] = set()
+    marker_names = {"package.json", "pom.xml", "build.gradle", "build.gradle.kts", "go.mod"}
+    for path in project_root.rglob("*"):
+        if not path.is_file() or _is_ignored(path, project_root):
+            continue
+        if path.name in marker_names:
+            candidates.add(path.parent)
+        if path.name.endswith("Controller.java"):
+            for parent in path.parents:
+                if parent == project_root.parent:
+                    break
+                if parent == project_root or (parent / "pom.xml").exists() or (parent / "build.gradle").exists():
+                    candidates.add(parent)
+                    break
+    for candidate in _find_candidate_dirs(
+        project_root,
+        ["frontend", "web", "ui", "client", "backend", "server", "api", "app"],
+    ):
+        candidates.add(candidate)
+    return {path for path in candidates if path.exists() and not _is_ignored(path, project_root)}
+
+
+def _package_text(candidate: Path) -> str:
+    package_file = candidate / "package.json"
+    return _read_small_text(package_file).lower() if package_file.exists() else ""
+
+
+def _score_frontend_candidate(candidate: Path, project_root: Path) -> int:
+    name = candidate.name.lower()
+    package_text = _package_text(candidate)
+    score = 0
+    if package_text:
+        if any(token in package_text for token in ('"vue"', '"@vue/', "vue-router", "element-ui", "ant-design-vue")):
+            score += 80
+        elif any(token in package_text for token in ('"react"', '"next"', '"vite"', '"@angular/')):
+            score += 70
+        elif any(token in package_text for token in ("webpack", "axios", "babel", "eslint-plugin-vue")):
+            score += 35
+    if _has_file_with_suffix(candidate, project_root, {".vue"}):
+        score += 35
+    if _has_file_with_suffix(candidate, project_root, {".tsx", ".jsx"}):
+        score += 20
+    if any((candidate / rel).exists() for rel in ("src/main.js", "src/main.ts", "src/App.vue", "public/index.html")):
+        score += 20
+    if any(token in name for token in ("frontend", "web", "ui", "client", "vue", "react")):
+        score += 18
+    if (candidate / "pom.xml").exists() or (candidate / "go.mod").exists():
+        score -= 70
+    return score
+
+
+def _score_backend_candidate(candidate: Path, project_root: Path) -> int:
+    name = candidate.name.lower()
+    package_text = _package_text(candidate)
+    score = 0
+    pom_text = _read_small_text(candidate / "pom.xml").lower() if (candidate / "pom.xml").exists() else ""
+    gradle_text = ""
+    for gradle_name in ("build.gradle", "build.gradle.kts"):
+        gradle_file = candidate / gradle_name
+        if gradle_file.exists():
+            gradle_text += "\n" + _read_small_text(gradle_file).lower()
+    if pom_text:
+        score += 45
+        if "spring-boot" in pom_text or "mybatis" in pom_text:
+            score += 35
+    if gradle_text:
+        score += 35
+        if "spring-boot" in gradle_text:
+            score += 35
+    if (candidate / "go.mod").exists():
+        score += 35
+        if _has_text_under(candidate, project_root, {".go"}, ["gin-gonic/gin", "gin.default()", "gin.new()"]):
+            score += 35
+    if _has_text_under(candidate, project_root, {".java"}, ["@SpringBootApplication", "@RestController", "@Controller"]):
+        score += 45
+    if any(True for _ in _iter_files(candidate, project_root, {".java"}, limit=300) if _.name.endswith("Controller.java")):
+        score += 25
+    if package_text and any(token in package_text for token in ('"express"', '"@nestjs/', '"koa"', '"fastify"')):
+        score += 60
+    elif package_text and _score_frontend_candidate(candidate, project_root) >= 60:
+        score -= 90
+    if _has_text_under(candidate, project_root, {".js", ".ts"}, ["express(", "koa(", "fastify(", "nestjs"]):
+        score += 35
+    if any(token in name for token in ("backend", "server", "java", "service")):
+        score += 18
+    elif name == "api":
+        score += 8
+    return score
+
+
+def _select_best_candidate(project_root: Path, score_fn, *, minimum_score: int) -> Path | None:
+    scored: list[tuple[int, int, str, Path]] = []
+    for candidate in _marker_candidate_dirs(project_root):
+        score = score_fn(candidate, project_root)
+        if score < minimum_score:
+            continue
+        try:
+            depth = len(candidate.relative_to(project_root).parts)
+        except Exception:
+            depth = len(candidate.parts)
+        scored.append((score, -depth, str(candidate), candidate))
+    if not scored:
+        return None
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    return scored[0][3]
+
+
 def detect_source_paths(project_root: Path, chain_platform: str) -> dict[str, str]:
-    frontend = None
-    backend = None
+    frontend = _select_best_candidate(project_root, _score_frontend_candidate, minimum_score=45)
+    backend = _select_best_candidate(project_root, _score_backend_candidate, minimum_score=35)
     chain_path = None
-
-    for candidate in _find_candidate_dirs(project_root, ["frontend", "web", "ui", "client"]):
-        if list(candidate.rglob("*.vue")) or list(candidate.rglob("*.tsx")) or (candidate / "package.json").exists():
-            frontend = candidate
-            break
-
-    for candidate in _find_candidate_dirs(project_root, ["backend", "server", "api"]):
-        if list(candidate.rglob("*Controller.java")) or list(candidate.rglob("*.go")) or list(candidate.rglob("*.js")):
-            backend = candidate
-            break
 
     if chain_platform == "fisco":
         for candidate in _find_candidate_dirs(project_root, ["contracts", "contract"]):
@@ -124,7 +266,7 @@ def detect_source_paths(project_root: Path, chain_platform: str) -> dict[str, st
         if chain_path is None:
             sol_file = _find_first_matching_file(project_root, ["*.sol"])
             chain_path = sol_file.parent if sol_file else None
-    else:
+    elif chain_platform == "fabric":
         for candidate in _find_candidate_dirs(project_root, ["chaincode", "chaincodes"]):
             if list(candidate.rglob("*.go")) or list(candidate.rglob("*.js")):
                 chain_path = candidate
@@ -165,7 +307,7 @@ def detect_source_paths(project_root: Path, chain_platform: str) -> dict[str, st
     }
     if chain_platform == "fisco":
         source_paths["contracts"] = make_relative(chain_path, project_root) if chain_path else ""
-    else:
+    elif chain_platform == "fabric":
         source_paths["chaincode"] = make_relative(chain_path, project_root) if chain_path else ""
     return source_paths
 
@@ -207,7 +349,7 @@ def detect_stack(project_root: Path, source_paths: dict[str, str], chain_platfor
     frontend_framework = "unknown"
     backend_framework = "unknown"
     database_kind = "unknown"
-    chain_sdk = CHAIN_LABELS[chain_platform]
+    chain_sdk = ""
 
     frontend_dir = project_root / source_paths["frontend"] if source_paths.get("frontend") else None
     if frontend_dir and frontend_dir.exists():
@@ -239,7 +381,7 @@ def detect_stack(project_root: Path, source_paths: dict[str, str], chain_platfor
 
     if chain_platform == "fisco":
         chain_sdk = "fisco-java-sdk" if backend_dir and "fisco" in "\n".join(_read_small_text(p) for p in backend_dir.rglob("*.java")).lower() else "fisco-bcos"
-    else:
+    elif chain_platform == "fabric":
         chain_sdk = "fabric-contract-api" if source_paths.get("chaincode") else "hyperledger-fabric"
 
     return {
@@ -250,13 +392,23 @@ def detect_stack(project_root: Path, source_paths: dict[str, str], chain_platfor
     }
 
 
-def _collect_missing_inputs(source_paths: dict[str, str], document_paths: dict[str, list[str]], chain_platform: str) -> list[str]:
+def _collect_missing_inputs(
+    source_paths: dict[str, str],
+    document_paths: dict[str, list[str]],
+    chain_platform: str,
+    project_capabilities: dict[str, bool],
+) -> list[str]:
     missing: list[str] = []
     required_sources = ["frontend", "backend", "database", "ops_docs"]
-    required_sources.append("contracts" if chain_platform == "fisco" else "chaincode")
+    if project_capabilities.get("blockchain"):
+        required_sources.append("contracts" if chain_platform == "fisco" else "chaincode")
     for key in required_sources:
         if not source_paths.get(key):
             missing.append(f"missing source path: {key}")
+    if project_capabilities.get("blockchain"):
+        blockchain_path = source_paths.get("contracts") or source_paths.get("chaincode")
+        if not blockchain_path:
+            missing.append("blockchain capability detected but no contract/chaincode source path resolved")
     for key in ["requirements", "design"]:
         if not document_paths.get(key):
             missing.append(f"missing document category: {key}")
@@ -290,14 +442,67 @@ def _render_intake_report(title: str, project_root: Path, workspace_root: Path, 
     lines.extend(["", "## Missing Inputs"])
     lines.extend([f"- {item}" for item in missing] or ["- none"])
     return "\n".join(lines) + "\n"
+
+
+def _initial_semantic_profile(title: str, discipline: str | None, chain_platform: str) -> dict[str, Any]:
+    return {
+        "schema_version": SEMANTIC_PROFILE_SCHEMA_VERSION,
+        "domain": {
+            "key": "",
+            "label": "",
+            "base_profile": "general_system",
+            "notes": "按当前项目填写，例如 online_exam / 在线考试系统；未填写时工作流只做中性推断。",
+        },
+        "roles": [],
+        "modules": [],
+        "entities": {},
+        "fields": {},
+        "relationships": [],
+        "preferred_resources": [],
+        "figures": {
+            "forbidden_terms": [],
+            "semantic_labels": {},
+        },
+        "writing": {
+            "core_flows": [],
+        },
+        "metadata": {
+            "title": title,
+            "discipline": discipline or "计算机类",
+            "chain_platform": chain_platform,
+            "owner": "workspace",
+        },
+    }
+
+
+def _render_semantic_profile_md(profile_json_rel: str) -> str:
+    return "\n".join(
+        [
+            "# Semantic Profile",
+            "",
+            "本文件说明当前工作区的语义配置。领域词、实体名、字段名、关系名、角色、模块和生图禁词都应写入工作区配置，不应改 workflow_bundle 核心代码。",
+            "",
+            f"- JSON 配置：`{profile_json_rel}`",
+            "- `domain`：项目族与论文领域名称。",
+            "- `roles`：论文用例图、需求分析和写作章节使用的角色。",
+            "- `modules`：第 3、5、6 章的功能模块与子功能。",
+            "- `entities` / `fields` / `relationships`：E-R 图和 AI 生图使用的实体、字段、关系中文标签。",
+            "- `figures.forbidden_terms`：AI 生图必须排除的外域旧项目词。",
+            "- `figures.semantic_labels`：按图号补充允许出现的中文短标签。",
+            "",
+        ]
+    )
+
+
 def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | None = None, chain: str = "auto") -> dict[str, Any]:
     project_root = project_root.resolve()
     workspace_root = out_dir.resolve()
     chain_platform, confidence, reasons = detect_chain_platform(project_root, chain)
+    project_capabilities = detect_project_capabilities(project_root)
     source_paths = detect_source_paths(project_root, chain_platform)
     document_paths = detect_document_paths(project_root)
     stack = detect_stack(project_root, source_paths, chain_platform)
-    missing_inputs = _collect_missing_inputs(source_paths, document_paths, chain_platform)
+    missing_inputs = _collect_missing_inputs(source_paths, document_paths, chain_platform, project_capabilities)
 
     workspace_root.mkdir(parents=True, exist_ok=True)
     for rel in [
@@ -324,7 +529,7 @@ def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | 
         "project_id": slugify_name(title),
         "title": title,
         "discipline": discipline or "计算机类",
-        "project_type": "blockchain-fullstack",
+        "project_type": DEFAULT_PROJECT_TYPE,
         "project_root": str(project_root),
         "chain_platform": chain_platform,
         "detection_confidence": confidence,
@@ -336,6 +541,7 @@ def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | 
         },
         "source_paths": source_paths,
         "document_paths": document_paths,
+        "project_capabilities": project_capabilities,
         "detected_stack": stack,
         "missing_inputs": missing_inputs,
     }
@@ -346,6 +552,15 @@ def run_intake(project_root: Path, title: str, out_dir: Path, discipline: str | 
     report_path = workspace_root / "docs" / "materials" / "intake_report.md"
     write_json(manifest_path, manifest)
     write_json(config_path, config)
+    semantic_paths = semantic_profile_paths(config, workspace_root)
+    if not semantic_paths["profile_json"].exists():
+        write_json(semantic_paths["profile_json"], _initial_semantic_profile(title, discipline, chain_platform))
+    if not semantic_paths["profile_md"].exists():
+        try:
+            profile_json_rel = make_relative(semantic_paths["profile_json"], workspace_root)
+        except Exception:
+            profile_json_rel = DEFAULT_SEMANTIC_PROFILE_JSON
+        write_text(semantic_paths["profile_md"], _render_semantic_profile_md(profile_json_rel))
     sync_result = sync_workspace_workflow_assets(config_path)
     write_text(
         report_path,

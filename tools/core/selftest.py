@@ -1,31 +1,87 @@
 from __future__ import annotations
 
-import hashlib
 import json
-import re
-import subprocess
 import sys
-import tempfile
-import time
-import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from docx import Document as DocxDocument
-from docx.enum.section import WD_SECTION_START
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
-from docx.shared import Pt
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from core.ai_image_generation import ai_figure_output_paths
-from core.bundle_version import bundle_version_info
-from core.build_final_thesis_docx import resolve_output_docx_path
-from core.figure_assets import _build_generic_er_dsl, figure_runtime_blocking_entries
-from core.project_common import load_workspace_context, read_json, write_json
+from core.figures.ai_image_generation import (
+    AI_FIGURE_PROMPT_CONTRACT_VERSION,
+    ai_figure_output_paths,
+    resolved_ai_figure_entries,
+)
+from core.figures.payloads import _build_use_case_payload
+from core.authoring.chapter_profile import _chapter5_screenshot_module_order, build_project_profile, derive_roles
+from core.shared.bundle_version import bundle_version_info
+from core.docx.build import resolve_output_docx_path
+from core.docformat.facade import _load_document_format_profiles
+from core.figures.orchestrator import figure_runtime_blocking_entries
+from core.figures.specs import (
+    _backend_entity_class_details,
+    _build_generic_er_dsl,
+    _er_relationship_label,
+    _frontend_api_entity_details,
+    _normalize_frontend_api_resource,
+    _parse_sql_table_details,
+    _select_sql_er_table_details,
+    _translate_identifier_label,
+)
+from core.figures.reference_library import load_reference_library_records, summarize_reference_library
+from core.intake import detect_source_paths, detect_stack
+from core.shared.project_common import MATERIAL_SECTION_ORDER, load_workspace_context, read_json, write_json
+from core.shared.semantic_profile import empty_semantic_profile, load_semantic_profile
 from core.runtime_state import ACTIVE_WORKSPACE_POINTER_PATH
+from core.workspace_checks import run_workspace_check
+from core.validation.selftest_assertions import (
+    assert_contains as _assert_contains_impl,
+    record_assertion as _record_assertion_impl,
+    record_path_exists_assertion as _record_path_exists_assertion_impl,
+    require as _require_impl,
+)
+from core.validation.selftest_docx import (
+    create_template_fixture_docx as _create_template_fixture_docx_impl,
+    docx_paragraph_xml_for_text as _docx_paragraph_xml_for_text_impl,
+    duplicate_bookmark_start_ids as _duplicate_bookmark_start_ids_impl,
+    extract_docx_image_extents_cm as _extract_docx_image_extents_cm_impl,
+    inspect_docx_part as _inspect_docx_part_impl,
+    inspect_docx_xml as _inspect_docx_xml_impl,
+    sha1_path as _sha1_path_impl,
+)
+from core.validation.selftest_helpers import (
+    default_er_output_name as _default_er_output_name_impl,
+    default_plantuml_output_name as _default_plantuml_output_name_impl,
+    default_static_output_name as _default_static_output_name_impl,
+    enabled_er_specs as _enabled_er_specs_impl,
+    enabled_plantuml_specs as _enabled_plantuml_specs_impl,
+    enabled_static_specs as _enabled_static_specs_impl,
+    figure_no_slug as _figure_no_slug_impl,
+    now_iso as _now_iso_impl,
+    scan_generic_scope_markers as _scan_generic_scope_markers_impl,
+    slugify_name as _slugify_name_impl,
+    tail_lines as _tail_lines_impl,
+)
+from core.validation.selftest_runtime import (
+    load_active_workspace_pointer as _load_active_workspace_pointer_impl,
+    restore_active_workspace_pointer as _restore_active_workspace_pointer_impl,
+    run_command as _run_command_impl,
+    with_isolated_active_workspace_pointer as _with_isolated_active_workspace_pointer_impl,
+)
+from core.validation.selftest_stage_figures import run_figure_runtime_prepare_checks as _run_figure_runtime_prepare_checks_impl
+from core.validation.selftest_stage_ai_figures import run_ai_figure_guide_override_checks as _run_ai_figure_guide_override_checks_impl
+from core.validation.selftest_stage_chapter_packets import run_chapter_packet_checks as _run_chapter_packet_checks_impl
+from core.validation.selftest_stage_template import run_template_backed_build_checks as _run_template_backed_build_checks_impl
+from core.validation.selftest_stage_checks import run_bundle_example_readonly_checks as _run_bundle_example_readonly_checks_impl
+from core.validation.selftest_workspace_stage import run_workspace_stage as _run_workspace_stage_impl
+from core.validation.selftest_orchestrator import (
+    run_fixture_stage as _run_fixture_stage_impl,
+    run_selftest_suite as _run_selftest_suite_impl,
+)
+from core.extraction.specs import page_role_candidates, role_alias_groups, role_patterns
+from core.extraction.summaries import extract_roles as _extract_roles_impl, normalize_role_labels as _normalize_role_labels_impl
+from core.extraction.compatibility_domain_packs import ROLE_DOMAIN_ORDERS
 
 
 THIS_ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +91,232 @@ else:
     PRIMARY_WORKFLOW_ROOT = THIS_ROOT / "workflow_bundle" if (THIS_ROOT / "workflow_bundle").exists() else THIS_ROOT
 
 FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "fabric_trace_demo"
+GENERAL_SYSTEM_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_system_demo"
+GENERAL_LIBRARY_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_library_demo"
+GENERAL_REPAIR_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_repair_demo"
+GENERAL_RESERVATION_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_reservation_demo"
+GENERAL_DORMITORY_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_dormitory_demo"
+GENERAL_DASHBOARD_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_dashboard_demo"
+GENERAL_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_approval_demo"
+GENERAL_ANALYTICS_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_analytics_demo"
+GENERAL_CROSS_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_cross_approval_demo"
+GENERAL_PUBLIC_SERVICE_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_public_service_demo"
+FIXTURE_PROFILE_EXAMPLES_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "profile_examples"
+GENERAL_SYSTEM_MODULE_FAMILIES = ["identity", "service", "content", "query", "security"]
+GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
+    "identity-test-table",
+    "service-test-table",
+    "content-test-table",
+    "query-test-table",
+    "security-test-table",
+    "core-flow-test-table",
+    "nonfunctional-test-table",
+]
+AI_MAINLINE_FIGURES = ("3.1", "4.1", "4.3", "4.4", "4.5", "5.1")
+FIXTURE_SEMANTIC_PROFILE_JSON = "semantic_profile.json"
+
+
+def _write_offline_ai_fixture_image(path: Path, figure_no: str, size: tuple[int, int] = (1200, 800)) -> None:
+    width, height = size
+    image = Image.new("RGB", size, (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    margin = 80
+    draw.rectangle((margin, margin, width - margin, height - margin), outline=(0, 0, 0), width=4)
+    draw.line((margin, 180, width - margin, 180), fill=(0, 0, 0), width=3)
+    for index in range(4):
+        x0 = margin + 90 + index * 250
+        y0 = 270
+        x1 = x0 + 170
+        y1 = y0 + 90
+        draw.rectangle((x0, y0, x1, y1), outline=(0, 0, 0), width=3)
+        draw.line((x0 + 85, 180, x0 + 85, y0), fill=(0, 0, 0), width=3)
+        for child_index in range(3):
+            cy0 = 450 + child_index * 75
+            cy1 = cy0 + 42
+            draw.rectangle((x0 + 15, cy0, x1 - 15, cy1), outline=(0, 0, 0), width=2)
+            draw.line((x0 + 85, y1, x0 + 85, cy0), fill=(0, 0, 0), width=2)
+    draw.text((margin + 20, margin + 25), f"AI fixture {figure_no}", fill=(0, 0, 0))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, format="PNG", compress_level=0)
+
+
+def _prepare_offline_ai_mainline_assets(config_path: Path, workspace_root: Path) -> None:
+    config = read_json(config_path)
+    image_generation = dict(config.get("image_generation") or {})
+    image_generation["enabled"] = True
+    config["image_generation"] = image_generation
+    ai_specs = dict(config.get("ai_figure_specs") or {})
+    for figure_no in AI_MAINLINE_FIGURES:
+        spec = dict(ai_specs.get(figure_no) or {})
+        spec["enabled"] = True
+        spec["override_builtin"] = True
+        ai_specs[figure_no] = spec
+        _, output_path = ai_figure_output_paths(config, workspace_root, figure_no)
+        if not output_path.exists():
+            _write_offline_ai_fixture_image(output_path, figure_no)
+    config["ai_figure_specs"] = ai_specs
+    write_json(config_path, config)
+
+    manifest_path = workspace_root / "docs" / "images" / "generated_ai" / "prompt_manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    existing = read_json(manifest_path) if manifest_path.exists() else {"schema_version": 1, "figures": {}}
+    figures = dict(existing.get("figures") or {})
+    ai_entries = resolved_ai_figure_entries(config, workspace_root)
+    for figure_no in AI_MAINLINE_FIGURES:
+        rel, _ = ai_figure_output_paths(config, workspace_root, figure_no)
+        entry = ai_entries.get(figure_no) or {}
+        figures[figure_no] = {
+            "figure_no": figure_no,
+            "caption": str(((config.get("ai_figure_specs") or {}).get(figure_no) or {}).get("caption") or f"图{figure_no} AI 图"),
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            "path": rel,
+            "prompt": str(entry.get("prompt") or ""),
+            "spec_hash": str(entry.get("spec_hash") or ""),
+            "status": "generated",
+            "override_builtin": True,
+        }
+    write_json(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "prompt_contract_version": AI_FIGURE_PROMPT_CONTRACT_VERSION,
+            "provider": str(image_generation.get("provider", "") or ""),
+            "base_url": str(image_generation.get("base_url", "") or ""),
+            "output_dir": "docs/images/generated_ai",
+            "figures": figures,
+        },
+    )
+GENERAL_SYSTEM_FIXTURE_COVERAGE = [
+    {
+        "stage_name": "general_system_fixture",
+        "fixture_slug": "general_system_demo",
+        "fixture_title": "Workflow Bundle General System Fixture",
+        "project_family": "asset-management",
+        "coverage_focus": [
+            "core CRUD information-system baseline",
+            "asset records and ownership state",
+            "campus administration style ordinary workflow",
+        ],
+    },
+    {
+        "stage_name": "general_library_fixture",
+        "fixture_slug": "general_library_demo",
+        "fixture_title": "Workflow Bundle General Library Fixture",
+        "project_family": "library-management",
+        "coverage_focus": [
+            "catalog and inventory management",
+            "borrow and return service flow",
+            "query-driven circulation records",
+        ],
+    },
+    {
+        "stage_name": "general_repair_fixture",
+        "fixture_slug": "general_repair_demo",
+        "fixture_title": "Workflow Bundle General Repair Fixture",
+        "project_family": "repair-work-order",
+        "coverage_focus": [
+            "ticket submission and dispatch",
+            "status circulation and processing feedback",
+            "service-operation ordinary workflow",
+        ],
+    },
+    {
+        "stage_name": "general_reservation_fixture",
+        "fixture_slug": "general_reservation_demo",
+        "fixture_title": "Workflow Bundle General Reservation Fixture",
+        "project_family": "reservation-booking",
+        "coverage_focus": [
+            "time-slot booking workflow",
+            "capacity and availability feedback",
+            "reservation-oriented result query",
+        ],
+    },
+    {
+        "stage_name": "general_dormitory_fixture",
+        "fixture_slug": "general_dormitory_demo",
+        "fixture_title": "Workflow Bundle General Dormitory Fixture",
+        "project_family": "dormitory-property",
+        "coverage_focus": [
+            "property and accommodation administration",
+            "logistics-style campus operations",
+            "resident query and feedback loop",
+        ],
+    },
+    {
+        "stage_name": "general_dashboard_fixture",
+        "fixture_slug": "general_dashboard_demo",
+        "fixture_title": "Workflow Bundle General Dashboard Fixture",
+        "project_family": "dashboard-backoffice",
+        "coverage_focus": [
+            "analytics-first backoffice workflow",
+            "dashboard publication and warning rules",
+            "report query and export feedback",
+        ],
+    },
+    {
+        "stage_name": "general_approval_fixture",
+        "fixture_slug": "general_approval_demo",
+        "fixture_title": "Workflow Bundle General Approval Fixture",
+        "project_family": "approval-workflow",
+        "coverage_focus": [
+            "template and approval-node maintenance",
+            "submit, approve, reject, and resubmit flow",
+            "approval-first progress query and result feedback",
+        ],
+    },
+    {
+        "stage_name": "general_analytics_fixture",
+        "fixture_slug": "general_analytics_demo",
+        "fixture_title": "Workflow Bundle General Analytics Fixture",
+        "project_family": "analytics-heavy-backoffice",
+        "coverage_focus": [
+            "analytics-heavy information system beyond dashboard publishing",
+            "indicator catalogs, warnings, and report export",
+            "decision-support ordinary workflow",
+        ],
+    },
+    {
+        "stage_name": "general_cross_approval_fixture",
+        "fixture_slug": "general_cross_approval_demo",
+        "fixture_title": "Workflow Bundle General Cross Approval Fixture",
+        "project_family": "multi-step-cross-department-approval",
+        "coverage_focus": [
+            "multi-step approval system with role escalation",
+            "parallel countersign and cross-department routing",
+            "approval progress query and resubmission feedback",
+        ],
+    },
+    {
+        "stage_name": "general_public_service_fixture",
+        "fixture_slug": "general_public_service_demo",
+        "fixture_title": "Workflow Bundle General Public Service Fixture",
+        "project_family": "non-campus-public-service",
+        "coverage_focus": [
+            "non-campus public-service systems with weaker teacher-student role symmetry",
+            "citizen, customer-service, and operations roles",
+            "service request assignment, handling, and evaluation",
+        ],
+    },
+]
+
+
+def _fixture_semantic_profile_path(project_root: Path) -> Path:
+    return project_root / FIXTURE_SEMANTIC_PROFILE_JSON
+
+
+def _profile_example_path(name: str) -> Path:
+    return FIXTURE_PROFILE_EXAMPLES_ROOT / f"{name}.semantic_profile.json"
+
+
+def _load_fixture_semantic_profile(project_root: Path) -> dict[str, Any]:
+    profile_path = _fixture_semantic_profile_path(project_root)
+    if not profile_path.exists():
+        return {}
+    return read_json(profile_path)
+
+
+def _load_profile_example(name: str) -> dict[str, Any]:
+    return read_json(_profile_example_path(name))
 CURRENT_WORKSPACE_EXAMPLE_CONFIG = PRIMARY_WORKFLOW_ROOT / "workflow" / "configs" / "current_workspace.json"
 SELFTEST_DOCX_NAME = "selftest_release.docx"
 CHAPTER5_BRIEF_EXPECTED = [
@@ -50,7 +332,7 @@ CHAPTER6_BRIEF_EXPECTED = [
     "6.1 环境配置、6.2 功能测试、6.3 非功能测试均应优先保留真实表格。",
 ]
 CHAPTER6_PACKET_EXPECTED = [
-    "For chapter 6, follow the sample-like testing chapter pattern rather than a compressed summary style.",
+    "For chapter 6, keep a full thesis testing chapter structure rather than a compressed summary style.",
     "Section 6.2 must keep one dedicated function-test subsection per core module, and each subsection must contain its required table as an actual markdown table before the explanatory paragraph.",
 ]
 SELFTEST_ER_DSL = """实体甲(_实体甲编号_, 实体甲名称)\n实体乙(_实体乙编号_, 实体乙名称)\n\n实体甲 --- 1 --- < 关联 > --- N --- 实体乙\n"""
@@ -108,207 +390,390 @@ class SelftestFailure(RuntimeError):
 
 
 def _now_iso() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return _now_iso_impl(datetime.now)
 
 
 def _slugify_name(text: str) -> str:
-    slug = re.sub(r"[^0-9A-Za-z]+", "-", text).strip("-").lower()
-    return slug or "selftest"
+    return _slugify_name_impl(text)
 
 
 def _tail_lines(text: str, limit: int = 20) -> list[str]:
-    lines = [line for line in text.splitlines() if line.strip()]
-    return lines[-limit:]
+    return _tail_lines_impl(text, limit)
 
 
 def _iter_generic_scope_files(root: Path) -> list[Path]:
-    candidates: list[Path] = []
-    for relative in ("tools", "workflow", "docs", "README.md", "CHANGELOG.md", "VERSION", "AGENTS.md"):
-        path = root / relative
-        if not path.exists():
-            continue
-        if path.is_file():
-            candidates.append(path)
-            continue
-        for file_path in sorted(path.rglob("*")):
-            if not file_path.is_file():
-                continue
-            if file_path.name in {"task_plan.md", "findings.md", "progress.md"}:
-                continue
-            if file_path.suffix.lower() not in GENERIC_SCOPE_TEXT_SUFFIXES:
-                continue
-            candidates.append(file_path)
-    return candidates
+    from core.validation.selftest_helpers import iter_generic_scope_files as _iter_generic_scope_files_impl
+
+    return _iter_generic_scope_files_impl(root, generic_scope_text_suffixes=GENERIC_SCOPE_TEXT_SUFFIXES)
 
 
 def _scan_generic_scope_markers(root: Path) -> list[dict[str, str]]:
-    hits: list[dict[str, str]] = []
-    template_dir = root / "workflow" / "templates" / "docx"
-    if template_dir.exists():
-        hits.append({"path": str(template_dir), "marker": "workflow/templates/" + "docx"})
-    for path in _iter_generic_scope_files(root):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        for marker in GENERIC_SCOPE_PROHIBITED_MARKERS:
-            if marker in text:
-                hits.append({"path": str(path), "marker": marker})
-    return hits
+    return _scan_generic_scope_markers_impl(
+        root,
+        generic_scope_prohibited_markers=GENERIC_SCOPE_PROHIBITED_MARKERS,
+        generic_scope_text_suffixes=GENERIC_SCOPE_TEXT_SUFFIXES,
+    )
 
 
 def _run_command(command: list[str], log_basename: str, logs_dir: Path) -> tuple[dict[str, Any], str, str]:
-    logs_dir.mkdir(parents=True, exist_ok=True)
-    stdout_path = logs_dir / f"{log_basename}.stdout.log"
-    stderr_path = logs_dir / f"{log_basename}.stderr.log"
-    started = time.monotonic()
-    completed = subprocess.run(command, text=True, capture_output=True, check=False)
-    duration = round(time.monotonic() - started, 3)
-    stdout_text = completed.stdout or ""
-    stderr_text = completed.stderr or ""
-    stdout_path.write_text(stdout_text, encoding="utf-8")
-    stderr_path.write_text(stderr_text, encoding="utf-8")
-    result = {
-        "command": command,
-        "returncode": int(completed.returncode),
-        "duration_seconds": duration,
-        "stdout_log": str(stdout_path),
-        "stderr_log": str(stderr_path),
-        "stdout_tail": _tail_lines(stdout_text),
-        "stderr_tail": _tail_lines(stderr_text),
-    }
-    return result, stdout_text, stderr_text
+    return _run_command_impl(command, log_basename, logs_dir, tail_lines_fn=_tail_lines)
+
+
+def _with_isolated_active_workspace_pointer(pointer_path: Path):
+    return _with_isolated_active_workspace_pointer_impl(pointer_path)
 
 
 def _require(condition: bool, message: str) -> None:
-    if not condition:
-        raise SelftestFailure(message)
+    return _require_impl(condition, message, failure_cls=SelftestFailure)
 
 
 def _assert_contains(text: str, expected: str, label: str) -> dict[str, Any]:
-    ok = expected in text
-    return {
-        "label": label,
-        "ok": ok,
-        "expected": expected,
+    return _assert_contains_impl(text, expected, label)
+
+
+def _record_assertion(stage: dict[str, Any], label: str, ok: bool, actual: Any, failure_message: str) -> None:
+    return _record_assertion_impl(stage, label, ok, actual, failure_message, require_fn=_require)
+
+
+def _record_path_exists_assertion(stage: dict[str, Any], label: str, path: Path, failure_message: str) -> None:
+    return _record_path_exists_assertion_impl(stage, label, path, failure_message, require_fn=_require)
+
+
+def _record_role_alias_activation_assertions(stage: dict[str, Any]) -> None:
+    legacy_page_names = ["DoctorDashboard.vue", "PatientRecordPage.vue", "ProducerTracePage.vue"]
+    default_roles, default_evidence = _extract_roles_impl(
+        [],
+        legacy_page_names,
+        THIS_ROOT,
+        role_patterns=role_patterns(include_legacy=False),
+        page_role_candidates=page_role_candidates(include_legacy=False),
+        add_evidence=lambda *args, **kwargs: None,
+    )
+    default_labels = _normalize_role_labels_impl(
+        default_roles,
+        default_evidence,
+        "general_system",
+        role_alias_groups=role_alias_groups(include_legacy=False),
+        role_domain_orders=ROLE_DOMAIN_ORDERS,
+    )
+    legacy_roles, legacy_evidence = _extract_roles_impl(
+        [],
+        legacy_page_names,
+        THIS_ROOT,
+        role_patterns=role_patterns(include_legacy=True),
+        page_role_candidates=page_role_candidates(include_legacy=True),
+        add_evidence=lambda *args, **kwargs: None,
+    )
+    legacy_labels = _normalize_role_labels_impl(
+        legacy_roles,
+        legacy_evidence,
+        "health_record",
+        role_alias_groups=role_alias_groups(include_legacy=True),
+        role_domain_orders=ROLE_DOMAIN_ORDERS,
+    )
+    _record_assertion(
+        stage,
+        "role_alias_default_no_legacy_page_roles",
+        not ({"患者", "医生", "生产方"} & set(default_labels)),
+        {"roles": default_roles, "labels": default_labels},
+        "default ordinary-system role extraction still activates legacy health/traceability page roles",
+    )
+    _record_assertion(
+        stage,
+        "role_alias_legacy_gate_keeps_compatibility_roles",
+        {"患者", "医生"}.issubset(set(legacy_labels)),
+        {"roles": legacy_roles, "labels": legacy_labels},
+        "explicit legacy role extraction no longer keeps health-record compatibility roles",
+    )
+
+
+def _record_chapter_hint_activation_assertions(stage: dict[str, Any]) -> None:
+    material_pack = {
+        "sections": {
+            "roles_permissions": {
+                "summary": [
+                    "系统包含 patient、doctor、producer 等历史兼容领域词，但普通系统默认不应据此生成旧领域角色。",
+                ]
+            }
+        }
     }
+    default_roles = derive_roles(material_pack, include_legacy_aliases=False)
+    legacy_roles = derive_roles(material_pack, include_legacy_aliases=True)
+    health_profile = _load_profile_example("health_record")
+    health_project_profile = build_project_profile(
+        {
+            "title": "Health Record Explicit Profile Fixture",
+            "chain_platform": "fabric",
+            "project_capabilities": {"blockchain": True},
+        },
+        {"sections": {}},
+        health_profile,
+    )
+    health_chapter5_assets = (
+        health_project_profile.get("chapter_profile", {})
+        .get("05-系统实现.md", {})
+        .get("required_assets", [])
+    )
+    modules = [
+        {"key": "identity", "label": "用户与身份管理", "subfunctions": []},
+        {"key": "service", "label": "服务管理", "subfunctions": []},
+        {"key": "legacy", "label": "溯源码管理", "subfunctions": []},
+    ]
+    default_order = _chapter5_screenshot_module_order(modules, include_legacy_hints=False)
+    legacy_order = _chapter5_screenshot_module_order(modules, include_legacy_hints=True)
+    _record_assertion(
+        stage,
+        "chapter_hint_default_no_legacy_role_aliases",
+        not ({"患者", "医生", "生产方"} & set(default_roles)),
+        default_roles,
+        "default chapter role derivation still activates legacy health/traceability aliases",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_legacy_gate_keeps_legacy_role_aliases",
+        {"患者", "医生", "生产方"}.issubset(set(legacy_roles)),
+        legacy_roles,
+        "explicit legacy chapter role derivation no longer keeps compatibility aliases",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_default_no_trace_priority",
+        default_order[:2] == [0, 1],
+        default_order,
+        "default Chapter 5 screenshot module order still prioritizes legacy trace modules",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_legacy_gate_keeps_trace_priority",
+        default_order != legacy_order and legacy_order[:2] == [0, 2],
+        {"default": default_order, "legacy": legacy_order},
+        "explicit legacy Chapter 5 screenshot ordering no longer prioritizes trace modules",
+    )
+    _record_assertion(
+        stage,
+        "chapter_hint_health_record_profile_example_keeps_compatibility_contract",
+        (health_project_profile.get("metadata") or {}).get("domain_key") == "health_record"
+        and {"患者", "医生"}.issubset(set(health_project_profile.get("roles") or []))
+        and any("健康档案" in str(module.get("label") or "") for module in health_project_profile.get("core_modules") or [])
+        and any("档案" in str(asset.get("section") or "") or "医生" in str(asset.get("section") or "") for asset in health_chapter5_assets),
+        {
+            "metadata": health_project_profile.get("metadata"),
+            "roles": health_project_profile.get("roles"),
+            "modules": health_project_profile.get("core_modules"),
+            "chapter5_assets": health_chapter5_assets,
+        },
+        "explicit health-record profile example no longer activates the legacy health-record chapter contract",
+    )
 
 
-def _figure_no_slug(text: str) -> str:
-    slug = re.sub(r"[^0-9A-Za-z]+", "-", str(text)).strip("-").lower()
-    return slug or "figure"
+def _record_figure_semantic_compatibility_assertions(stage: dict[str, Any]) -> None:
+    default_label = _translate_identifier_label("exam_record", "实体", enable_builtin_domain_packs=False)
+    legacy_label = _translate_identifier_label("exam_record", "实体", enable_builtin_domain_packs=True)
+    default_relationship = _er_relationship_label("考试", "考试记录", enable_builtin_domain_packs=False)
+    legacy_relationship = _er_relationship_label("考试", "考试记录", enable_builtin_domain_packs=True)
+    default_alias = _normalize_frontend_api_resource("examRecord", enable_builtin_domain_packs=False)
+    legacy_alias = _normalize_frontend_api_resource("examRecord", enable_builtin_domain_packs=True)
+    _record_assertion(
+        stage,
+        "figure_semantic_default_no_builtin_er_label",
+        default_label == "实体",
+        default_label,
+        "default E-R translation still activates builtin ordinary-system semantic labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_legacy_gate_keeps_er_label",
+        legacy_label == "考试记录",
+        legacy_label,
+        "explicit builtin-domain-pack E-R translation no longer keeps compatibility labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_default_no_builtin_relationship",
+        default_relationship == "关联",
+        default_relationship,
+        "default E-R relationship naming still activates builtin ordinary-system relationship labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_legacy_gate_keeps_relationship",
+        legacy_relationship == "产生记录",
+        legacy_relationship,
+        "explicit builtin-domain-pack E-R relationship naming no longer keeps compatibility labels",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_default_no_builtin_alias",
+        default_alias == "exam_record",
+        default_alias,
+        "default frontend API resource normalization should only do neutral normalization without builtin aliases",
+    )
+    _record_assertion(
+        stage,
+        "figure_semantic_legacy_gate_keeps_alias",
+        legacy_alias == "exam_record",
+        legacy_alias,
+        "explicit builtin-domain-pack frontend API resource normalization broke compatibility aliases",
+    )
 
 
-def _default_er_output_name(figure_no: str) -> str:
-    return f"generated/fig{_figure_no_slug(figure_no)}-er-diagram.png"
-
-
-def _default_plantuml_output_name(figure_no: str) -> str:
-    return f"generated/fig{_figure_no_slug(figure_no)}-plantuml.png"
-
-
-def _default_static_output_name(figure_no: str) -> str:
-    return f"generated/fig{_figure_no_slug(figure_no)}-static.png"
-
-
-def _enabled_er_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    raw = config.get("er_figure_specs") or {}
-    if not isinstance(raw, dict):
-        return {}
-    enabled: dict[str, dict[str, Any]] = {}
-    for raw_figure_no, raw_spec in raw.items():
-        figure_no = str(raw_figure_no).strip()
-        if not figure_no or not isinstance(raw_spec, dict) or raw_spec.get("enabled", True) is False:
-            continue
-        enabled[figure_no] = raw_spec
-    return enabled
-
-
-def _enabled_plantuml_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    raw = config.get("plantuml_figure_specs") or {}
-    if not isinstance(raw, dict):
-        return {}
-    enabled: dict[str, dict[str, Any]] = {}
-    for raw_figure_no, raw_spec in raw.items():
-        figure_no = str(raw_figure_no).strip()
-        if not figure_no or not isinstance(raw_spec, dict) or raw_spec.get("enabled", True) is False:
-            continue
-        enabled[figure_no] = raw_spec
-    return enabled
-
-
-def _enabled_static_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    raw = config.get("static_figure_specs") or {}
-    if not isinstance(raw, dict):
-        return {}
-    enabled: dict[str, dict[str, Any]] = {}
-    for raw_figure_no, raw_spec in raw.items():
-        figure_no = str(raw_figure_no).strip()
-        if not figure_no or not isinstance(raw_spec, dict) or raw_spec.get("enabled", True) is False:
-            continue
-        enabled[figure_no] = raw_spec
-    return enabled
-
-
-def _inspect_docx_xml(docx_path: Path) -> str:
-    with zipfile.ZipFile(docx_path) as zf:
-        return zf.read("word/document.xml").decode("utf-8", errors="replace")
-
-
-def _inspect_docx_part(docx_path: Path, member: str) -> str:
-    with zipfile.ZipFile(docx_path) as zf:
-        return zf.read(member).decode("utf-8", errors="replace")
-
-
-def _docx_paragraph_xml_for_text(docx_xml: str, text: str) -> str:
-    for paragraph_xml in re.findall(r"<w:p\b.*?</w:p>", docx_xml, flags=re.DOTALL):
-        if text in paragraph_xml:
-            return paragraph_xml
+def _artifact_text(path: Path) -> str:
+    if not path.exists() or not path.is_file():
+        return ""
+    if path.suffix.lower() == ".json":
+        return json.dumps(read_json(path), ensure_ascii=False, sort_keys=True)
+    if path.suffix.lower() in {".md", ".txt"}:
+        return path.read_text(encoding="utf-8", errors="replace")
     return ""
 
 
+def _record_ordinary_artifact_isolation_assertions(
+    stage: dict[str, Any],
+    *,
+    stage_name: str,
+    workspace_root: Path,
+    config_path: Path,
+    include_ordinary_family_terms: bool = False,
+) -> None:
+    output_dir = workspace_root / "word_output"
+    config_payload = read_json(config_path)
+    artifact_sources: list[tuple[str, str]] = []
+    for path in [
+        workspace_root / "docs" / "images" / "generated_ai" / "prompt_manifest.json",
+        workspace_root / "docs" / "materials" / "material_pack.json",
+        workspace_root / "docs" / "materials" / "material_pack.md",
+        workspace_root / "docs" / "writing" / "thesis_outline.json",
+        workspace_root / "docs" / "writing" / "thesis_outline.md",
+        output_dir / "build_summary.json",
+        output_dir / "release_summary.json",
+    ]:
+        artifact_sources.append((str(path.relative_to(workspace_root)) if path.exists() else str(path), _artifact_text(path)))
+    packet_dir = workspace_root / "docs" / "writing" / "chapter_packets"
+    if packet_dir.exists():
+        for path in sorted(packet_dir.glob("*")):
+            if path.suffix.lower() in {".json", ".md"}:
+                artifact_sources.append((str(path.relative_to(workspace_root)), _artifact_text(path)))
+    artifact_sources.append(("workflow/configs/workspace.json::figure_map", json.dumps(config_payload.get("figure_map") or {}, ensure_ascii=False, sort_keys=True)))
+
+    prohibited_markers = [
+        "Hyperledger Fabric",
+        "FISCO BCOS",
+        "chaincode",
+        "链码",
+        "智能合约",
+        "健康档案",
+        "病历",
+        "患者",
+        "医生",
+        "溯源码",
+        "生产方",
+        "加工厂",
+        "质检机构",
+        "物流商",
+        "经销商",
+        "监管方",
+    ]
+    if include_ordinary_family_terms:
+        prohibited_markers.extend(
+            [
+                "图书管理",
+                "借阅登记",
+                "借阅记录",
+                "宿舍管理",
+                "床位分配",
+                "调宿申请",
+                "报修工单",
+                "考试管理",
+                "考试记录",
+                "题目管理",
+                "题目选项",
+            ]
+        )
+
+    hits: list[dict[str, str]] = []
+    for source_name, text in artifact_sources:
+        if not text:
+            continue
+        for marker in prohibited_markers:
+            if marker in text:
+                hits.append({"artifact": source_name, "marker": marker})
+    _record_assertion(
+        stage,
+        f"{stage_name}_artifact_semantic_isolation_grep",
+        not hits,
+        hits[:30],
+        f"{stage_name} generated formal artifacts leaked old-domain or unrelated semantic markers",
+    )
+
+
+def _has_5_1_three_layer_contract(prompt: str) -> bool:
+    text = str(prompt or "")
+    return (
+        "只能有三层" in text
+        and "第一层" in text
+        and "系统名称" in text
+        and "第二层" in text
+        and "一级功能模块" in text
+        and "第三层" in text
+        and "子功能点" in text
+        and not any(term in text for term in ("中间为角色或功能分组", "角色/功能分组"))
+    )
+
+
+def _figure_no_slug(text: str) -> str:
+    return _figure_no_slug_impl(text)
+
+
+def _default_er_output_name(figure_no: str) -> str:
+    return _default_er_output_name_impl(figure_no)
+
+
+def _default_plantuml_output_name(figure_no: str) -> str:
+    return _default_plantuml_output_name_impl(figure_no)
+
+
+def _default_static_output_name(figure_no: str) -> str:
+    return _default_static_output_name_impl(figure_no)
+
+
+def _enabled_er_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return _enabled_er_specs_impl(config)
+
+
+def _enabled_plantuml_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return _enabled_plantuml_specs_impl(config)
+
+
+def _enabled_static_specs(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return _enabled_static_specs_impl(config)
+
+
+def _inspect_docx_xml(docx_path: Path) -> str:
+    return _inspect_docx_xml_impl(docx_path)
+
+
+def _inspect_docx_part(docx_path: Path, member: str) -> str:
+    return _inspect_docx_part_impl(docx_path, member)
+
+
+def _docx_paragraph_xml_for_text(docx_xml: str, text: str) -> str:
+    return _docx_paragraph_xml_for_text_impl(docx_xml, text)
+
+
 def _duplicate_bookmark_start_ids(docx_xml: str) -> list[str]:
-    ids = re.findall(r'<w:bookmarkStart\b[^>]*w:id="(\d+)"', docx_xml)
-    return sorted({item for item in ids if ids.count(item) > 1}, key=lambda item: int(item))
+    return _duplicate_bookmark_start_ids_impl(docx_xml)
 
 
 def _sha1_path(path: Path) -> str:
-    return hashlib.sha1(path.read_bytes()).hexdigest()
+    return _sha1_path_impl(path)
 
 
 def _create_template_fixture_docx(path: Path) -> None:
-    doc = DocxDocument()
-    section = doc.sections[0]
-    section.header.paragraphs[0].text = "自测试模板页眉"
-
-    figure_caption = doc.styles.add_style("FigureCaption", 1) if "FigureCaption" not in doc.styles else doc.styles["FigureCaption"]
-    figure_caption.font.size = Pt(12)
-    figure_caption.font.bold = True
-    figure_caption.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    table_caption = doc.styles.add_style("TableCaption", 1) if "TableCaption" not in doc.styles else doc.styles["TableCaption"]
-    table_caption.font.size = Pt(12)
-    table_caption.font.bold = True
-    table_caption.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-
-    template_bookmark_paragraph = doc.add_paragraph("自测试模板声明页")
-    bookmark_start = OxmlElement("w:bookmarkStart")
-    bookmark_start.set(qn("w:id"), "1")
-    bookmark_start.set(qn("w:name"), "_TocSelftest")
-    bookmark_end = OxmlElement("w:bookmarkEnd")
-    bookmark_end.set(qn("w:id"), "1")
-    template_bookmark_paragraph._p.insert(0, bookmark_start)
-    template_bookmark_paragraph._p.append(bookmark_end)
-    doc.add_page_break()
-    doc.add_paragraph("摘 要", style="Heading 1")
-    doc.add_paragraph("旧模板摘要占位")
-    doc.add_section(WD_SECTION_START.NEW_PAGE)
-    doc.add_paragraph("1 绪论", style="Heading 1")
-    doc.add_paragraph("旧模板正文占位")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    doc.save(path)
+    return _create_template_fixture_docx_impl(path)
 
 
 def _extract_docx_image_extents_cm(docx_xml: str) -> list[tuple[float, float]]:
-    matches = re.findall(r'<wp:extent cx="(\d+)" cy="(\d+)"', docx_xml)
-    return [(int(cx) / 360000.0, int(cy) / 360000.0) for cx, cy in matches]
+    return _extract_docx_image_extents_cm_impl(docx_xml)
 
 
 def _bundle_cli_path() -> Path:
@@ -316,29 +781,261 @@ def _bundle_cli_path() -> Path:
 
 
 def _load_active_workspace_pointer() -> tuple[bool, bytes]:
-    if ACTIVE_WORKSPACE_POINTER_PATH.exists():
-        return True, ACTIVE_WORKSPACE_POINTER_PATH.read_bytes()
-    return False, b""
+    return _load_active_workspace_pointer_impl(ACTIVE_WORKSPACE_POINTER_PATH)
 
 
 def _restore_active_workspace_pointer(existed: bool, content: bytes) -> None:
-    ACTIVE_WORKSPACE_POINTER_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if existed:
-        ACTIVE_WORKSPACE_POINTER_PATH.write_bytes(content)
-        return
-    if ACTIVE_WORKSPACE_POINTER_PATH.exists():
-        ACTIVE_WORKSPACE_POINTER_PATH.unlink()
+    return _restore_active_workspace_pointer_impl(ACTIVE_WORKSPACE_POINTER_PATH, existed, content)
 
 
 def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
-    logs_dir = out_root / "logs" / "fixture"
-    fixture_workspace = out_root / "fixture_workspace"
-    cli_path = _bundle_cli_path()
+    return _run_fixture_stage_impl(
+        out_root,
+        cli_path=_bundle_cli_path(),
+        python_executable=sys.executable,
+        fixture_project_root=FIXTURE_PROJECT_ROOT,
+        current_workspace_example_config=CURRENT_WORKSPACE_EXAMPLE_CONFIG,
+        material_section_order=MATERIAL_SECTION_ORDER,
+        selftest_er_dsl=SELFTEST_ER_DSL,
+        selftest_generic_er_table_details=SELFTEST_GENERIC_ER_TABLE_DETAILS,
+        chapter5_brief_expected=CHAPTER5_BRIEF_EXPECTED,
+        chapter5_packet_expected=CHAPTER5_PACKET_EXPECTED,
+        chapter6_brief_expected=CHAPTER6_BRIEF_EXPECTED,
+        chapter6_packet_expected=CHAPTER6_PACKET_EXPECTED,
+        primary_workflow_root=PRIMARY_WORKFLOW_ROOT,
+        with_isolated_active_workspace_pointer=_with_isolated_active_workspace_pointer,
+        require_fn=_require,
+        run_command_fn=_run_command,
+        record_path_exists_assertion_fn=_record_path_exists_assertion,
+        record_assertion_fn=_record_assertion,
+        read_json=read_json,
+        write_json=write_json,
+        load_workspace_context=load_workspace_context,
+        run_bundle_example_readonly_checks_fn=_run_bundle_example_readonly_checks_impl,
+        run_figure_runtime_prepare_checks_fn=_run_figure_runtime_prepare_checks_impl,
+        run_template_backed_build_checks_fn=_run_template_backed_build_checks_impl,
+        load_document_format_profiles_fn=_load_document_format_profiles,
+        create_template_fixture_docx_fn=_create_template_fixture_docx,
+        sha1_path_fn=_sha1_path,
+        inspect_docx_xml_fn=_inspect_docx_xml,
+        docx_paragraph_xml_for_text_fn=_docx_paragraph_xml_for_text,
+        inspect_docx_part_fn=_inspect_docx_part,
+        duplicate_bookmark_start_ids_fn=_duplicate_bookmark_start_ids,
+        run_ai_figure_guide_override_checks_fn=_run_ai_figure_guide_override_checks_impl,
+        ai_figure_output_paths_fn=ai_figure_output_paths,
+        run_chapter_packet_checks_fn=_run_chapter_packet_checks_impl,
+        default_er_output_name_fn=_default_er_output_name,
+        default_plantuml_output_name_fn=_default_plantuml_output_name,
+        build_generic_er_dsl_fn=_build_generic_er_dsl,
+        figure_runtime_blocking_entries_fn=figure_runtime_blocking_entries,
+        slugify_name_fn=_slugify_name,
+        assert_contains_fn=_assert_contains,
+        failure_cls=SelftestFailure,
+    )
+
+
+def _run_general_system_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_SYSTEM_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_system_fixture_workspace",
+        pointer_name="active_workspace.general_system_fixture.json",
+        stage_name="general_system_fixture",
+        fixture_title="Workflow Bundle General System Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="asset-management",
+        coverage_focus=[
+            "core CRUD information-system baseline",
+            "asset records and ownership state",
+            "campus administration style ordinary workflow",
+        ],
+    )
+
+
+def _run_general_library_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_LIBRARY_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_library_fixture_workspace",
+        pointer_name="active_workspace.general_library_fixture.json",
+        stage_name="general_library_fixture",
+        fixture_title="Workflow Bundle General Library Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="library-management",
+        coverage_focus=[
+            "catalog and inventory management",
+            "borrow and return service flow",
+            "query-driven circulation records",
+        ],
+    )
+
+
+def _run_general_repair_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_REPAIR_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_repair_fixture_workspace",
+        pointer_name="active_workspace.general_repair_fixture.json",
+        stage_name="general_repair_fixture",
+        fixture_title="Workflow Bundle General Repair Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="repair-work-order",
+        coverage_focus=[
+            "ticket submission and dispatch",
+            "status circulation and processing feedback",
+            "service-operation ordinary workflow",
+        ],
+    )
+
+
+def _run_general_reservation_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_RESERVATION_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_reservation_fixture_workspace",
+        pointer_name="active_workspace.general_reservation_fixture.json",
+        stage_name="general_reservation_fixture",
+        fixture_title="Workflow Bundle General Reservation Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="reservation-booking",
+        coverage_focus=[
+            "time-slot booking workflow",
+            "capacity and availability feedback",
+            "reservation-oriented result query",
+        ],
+    )
+
+
+def _run_general_dormitory_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_DORMITORY_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_dormitory_fixture_workspace",
+        pointer_name="active_workspace.general_dormitory_fixture.json",
+        stage_name="general_dormitory_fixture",
+        fixture_title="Workflow Bundle General Dormitory Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="dormitory-property",
+        coverage_focus=[
+            "property and accommodation administration",
+            "logistics-style campus operations",
+            "resident query and feedback loop",
+        ],
+    )
+
+
+def _run_general_dashboard_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_DASHBOARD_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_dashboard_fixture_workspace",
+        pointer_name="active_workspace.general_dashboard_fixture.json",
+        stage_name="general_dashboard_fixture",
+        fixture_title="Workflow Bundle General Dashboard Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="dashboard-backoffice",
+        coverage_focus=[
+            "analytics-first backoffice workflow",
+            "dashboard publication and warning rules",
+            "report query and export feedback",
+        ],
+    )
+
+
+def _run_general_approval_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_APPROVAL_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_approval_fixture_workspace",
+        pointer_name="active_workspace.general_approval_fixture.json",
+        stage_name="general_approval_fixture",
+        fixture_title="Workflow Bundle General Approval Fixture",
+        required_roles={"管理员", "教师", "学生"},
+        project_family="approval-workflow",
+        coverage_focus=[
+            "template and approval-node maintenance",
+            "submit, approve, reject, and resubmit flow",
+            "approval-first progress query and result feedback",
+        ],
+    )
+
+
+def _run_general_analytics_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_ANALYTICS_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_analytics_fixture_workspace",
+        pointer_name="active_workspace.general_analytics_fixture.json",
+        stage_name="general_analytics_fixture",
+        fixture_title="Workflow Bundle General Analytics Fixture",
+        required_roles={"管理员", "运营员", "审计员"},
+        project_family="analytics-heavy-backoffice",
+        coverage_focus=[
+            "analytics-heavy information system beyond dashboard publishing",
+            "indicator catalogs, warnings, and report export",
+            "decision-support ordinary workflow",
+        ],
+    )
+
+
+def _run_general_cross_approval_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_CROSS_APPROVAL_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_cross_approval_fixture_workspace",
+        pointer_name="active_workspace.general_cross_approval_fixture.json",
+        stage_name="general_cross_approval_fixture",
+        fixture_title="Workflow Bundle General Cross Approval Fixture",
+        required_roles={"管理员", "申请人", "审核员", "部门负责人", "会签人"},
+        project_family="multi-step-cross-department-approval",
+        coverage_focus=[
+            "multi-step approval system with role escalation",
+            "parallel countersign and cross-department routing",
+            "approval progress query and resubmission feedback",
+        ],
+    )
+
+
+def _run_general_public_service_fixture_stage(out_root: Path) -> dict[str, Any]:
+    return _run_generic_general_system_fixture_stage(
+        out_root=out_root,
+        project_root=GENERAL_PUBLIC_SERVICE_FIXTURE_PROJECT_ROOT,
+        workspace_name="general_public_service_fixture_workspace",
+        pointer_name="active_workspace.general_public_service_fixture.json",
+        stage_name="general_public_service_fixture",
+        fixture_title="Workflow Bundle General Public Service Fixture",
+        required_roles={"管理员", "市民", "客服", "运营员"},
+        project_family="non-campus-public-service",
+        coverage_focus=[
+            "non-campus public-service systems with weaker teacher-student role symmetry",
+            "citizen, customer-service, and operations roles",
+            "service request assignment, handling, and evaluation",
+        ],
+    )
+
+
+def _run_generic_general_system_fixture_stage(
+    *,
+    out_root: Path,
+    project_root: Path,
+    workspace_name: str,
+    pointer_name: str,
+    stage_name: str,
+    fixture_title: str,
+    required_roles: set[str],
+    project_family: str,
+    coverage_focus: list[str],
+) -> dict[str, Any]:
+    logs_dir = out_root / "logs" / stage_name.replace("_", "-")
+    fixture_workspace = out_root / workspace_name
+    isolated_pointer = out_root / pointer_name
     stage: dict[str, Any] = {
-        "name": "fixture",
-        "project_root": str(FIXTURE_PROJECT_ROOT),
+        "name": stage_name,
+        "project_root": str(project_root),
         "workspace_root": str(fixture_workspace),
         "config_path": str(fixture_workspace / "workflow" / "configs" / "workspace.json"),
+        "project_family": project_family,
+        "coverage_focus": coverage_focus,
         "commands": [],
         "assertions": [],
         "status": 0,
@@ -346,1560 +1043,1462 @@ def _run_fixture_stage(out_root: Path) -> dict[str, Any]:
     }
 
     try:
-        _require(FIXTURE_PROJECT_ROOT.exists(), f"fixture project not found: {FIXTURE_PROJECT_ROOT}")
-
-        smoke_cmd = [
-            sys.executable,
-            str(cli_path),
-            "smoke-intake",
-            "--project-root",
-            str(FIXTURE_PROJECT_ROOT),
-            "--title",
-            "Workflow Bundle Selftest Fixture",
-            "--out",
-            str(fixture_workspace),
-            "--chain",
-            "fabric",
-            "--min-refs",
-            "1",
-            "--max-refs",
-            "1",
-            "--skip-research-sidecar",
-        ]
-        smoke_result, _, _ = _run_command(smoke_cmd, "01-smoke-intake", logs_dir)
-        stage["commands"].append(smoke_result)
-        _require(smoke_result["returncode"] == 0, "smoke-intake failed for bundled fixture")
+        with _with_isolated_active_workspace_pointer(isolated_pointer):
+            _require(
+                project_root.exists(),
+                f"{stage_name} project not found: {project_root}",
+            )
+            smoke_cmd = [
+                sys.executable,
+                str(_bundle_cli_path()),
+                "smoke-intake",
+                "--project-root",
+                str(project_root),
+                "--title",
+                fixture_title,
+                "--out",
+                str(fixture_workspace),
+                "--chain",
+                "auto",
+                "--min-refs",
+                "1",
+                "--max-refs",
+                "1",
+                "--skip-research-sidecar",
+            ]
+            smoke_result, _, _ = _run_command(smoke_cmd, "01-smoke-intake-general-system", logs_dir)
+            stage["commands"].append(smoke_result)
+            _require(smoke_result["returncode"] == 0, "smoke-intake failed for general-system fixture")
 
         config_path = Path(stage["config_path"])
-        _require(config_path.exists(), f"fixture workspace config missing: {config_path}")
-        material_pack_path = fixture_workspace / "docs" / "materials" / "material_pack.json"
-        _require(material_pack_path.exists(), f"fixture material pack missing: {material_pack_path}")
-
-        resume_example_cmd = [
-            sys.executable,
-            str(cli_path),
-            "resume",
-            "--config",
-            str(CURRENT_WORKSPACE_EXAMPLE_CONFIG),
-        ]
-        resume_example_result, resume_example_stdout, _ = _run_command(
-            resume_example_cmd,
-            "01b-resume-bundle-example-readonly",
-            logs_dir,
-        )
-        stage["commands"].append(resume_example_result)
-        for label, ok, actual in (
-            ("bundle_example_resume_status", resume_example_result["returncode"] == 0, resume_example_result["returncode"]),
-            (
-                "bundle_example_resume_mutation_safety",
-                "workspace_mutation_safety: blocked" in resume_example_stdout,
-                resume_example_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "bundle example resume did not expose readonly mutation safety")
-
-        set_active_example_cmd = [
-            sys.executable,
-            str(cli_path),
-            "set-active-workspace",
-            "--config",
-            str(CURRENT_WORKSPACE_EXAMPLE_CONFIG),
-        ]
-        set_active_example_result, _, set_active_example_stderr = _run_command(
-            set_active_example_cmd,
-            "01c-set-active-bundle-example-blocked",
-            logs_dir,
-        )
-        stage["commands"].append(set_active_example_result)
-        for label, ok, actual in (
-            ("bundle_example_set_active_blocked", set_active_example_result["returncode"] != 0, set_active_example_result["returncode"]),
-            (
-                "bundle_example_set_active_reason",
-                "`set-active-workspace` is blocked" in set_active_example_stderr,
-                set_active_example_stderr,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "bundle example set-active-workspace was not blocked")
-
-        resolve_active_cmd = [
-            sys.executable,
-            str(cli_path),
-            "resolve-active-workspace",
-            "--print-path",
-        ]
-        resolve_active_result, resolve_active_stdout, _ = _run_command(
-            resolve_active_cmd,
-            "01d-resolve-active-after-blocked-example",
-            logs_dir,
-        )
-        stage["commands"].append(resolve_active_result)
-        active_after_blocked = resolve_active_stdout.strip()
-        for label, ok, actual in (
-            ("active_workspace_preserved_after_blocked_set_active", resolve_active_result["returncode"] == 0, resolve_active_result["returncode"]),
-            ("active_workspace_still_fixture_after_blocked_set_active", active_after_blocked == str(config_path), active_after_blocked),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "blocked bundle example set-active-workspace altered active workspace pointer")
-
-        extract_example_cmd = [
-            sys.executable,
-            str(cli_path),
-            "extract",
-            "--config",
-            str(CURRENT_WORKSPACE_EXAMPLE_CONFIG),
-        ]
-        extract_example_result, _, extract_example_stderr = _run_command(
-            extract_example_cmd,
-            "01e-extract-bundle-example-blocked",
-            logs_dir,
-        )
-        stage["commands"].append(extract_example_result)
-        for label, ok, actual in (
-            ("bundle_example_extract_blocked", extract_example_result["returncode"] != 0, extract_example_result["returncode"]),
-            (
-                "bundle_example_extract_reason",
-                "`extract` is blocked" in extract_example_stderr,
-                extract_example_stderr,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "bundle example extract was not blocked")
-
-        check_example_cmd = [
-            sys.executable,
-            str(cli_path),
-            "check-workspace",
-            "--config",
-            str(CURRENT_WORKSPACE_EXAMPLE_CONFIG),
-        ]
-        check_example_result, check_example_stdout, _ = _run_command(
-            check_example_cmd,
-            "01f-check-workspace-bundle-example",
-            logs_dir,
-        )
-        stage["commands"].append(check_example_result)
-        for label, ok, actual in (
-            ("bundle_example_check_workspace_nonzero", check_example_result["returncode"] != 0, check_example_result["returncode"]),
-            (
-                "bundle_example_check_workspace_blocking_section",
-                "Blocking workspace mutation issues:" in check_example_stdout,
-                check_example_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "bundle example check-workspace did not report mutation blocking")
-
-        material_pack = read_json(material_pack_path)
-        role_tables = (
-            material_pack.get("sections", {})
-            .get("roles_permissions", {})
-            .get("assets", {})
-            .get("tables", [])
-        )
-        role_table = next((item for item in role_tables if item.get("kind") == "role-matrix"), {})
-        _require(role_table, "fixture role-matrix asset missing after smoke-intake")
-        role_headers = role_table.get("table_headers") or []
-        role_rows = role_table.get("table_rows") or []
-        file_leak_pattern = re.compile(r"(?i)\b[\w.-]+\.(?:md|txt|docx|sql|json|vue|go|java|ts|js)\b|derived-from-pages-or-docs")
-        for label, ok, actual in (
-            ("fixture_role_matrix_headers", role_headers == ["角色", "主要职责", "权限边界"], role_headers),
-            ("fixture_role_matrix_rows_present", len(role_rows) > 0, len(role_rows)),
-            (
-                "fixture_role_matrix_no_file_leaks",
-                not any(file_leak_pattern.search(str(cell or "")) for row in role_rows for cell in row),
-                role_rows,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture role-matrix workflow regression detected")
-
-        for idx, chapter in enumerate(("05-系统实现.md", "06-系统测试.md"), start=2):
-            command = [
+        _require(config_path.exists(), f"general-system fixture workspace config missing: {config_path}")
+        ctx = load_workspace_context(config_path)
+        manifest = ctx["manifest"]
+        workspace_root = ctx["workspace_root"]
+        fixture_profile_source_path = _fixture_semantic_profile_path(project_root)
+        fixture_semantic_profile = _load_fixture_semantic_profile(project_root)
+        if fixture_semantic_profile.get("entities"):
+            semantic_profile_path = workspace_root / "docs" / "writing" / "semantic_profile.json"
+            write_json(semantic_profile_path, fixture_semantic_profile)
+            for step_index, refresh_cmd in enumerate(("extract", "scaffold", "prepare-outline"), start=1):
+                refresh_with_profile_cmd = [
+                    sys.executable,
+                    str(_bundle_cli_path()),
+                    refresh_cmd,
+                    "--config",
+                    str(config_path),
+                ]
+                refresh_with_profile_result, _, _ = _run_command(
+                    refresh_with_profile_cmd,
+                    f"02{chr(96 + step_index)}-{refresh_cmd}-with-semantic-profile",
+                    logs_dir,
+                )
+                stage["commands"].append(refresh_with_profile_result)
+                _require(
+                    refresh_with_profile_result["returncode"] == 0,
+                    f"{refresh_cmd} failed after fixture semantic profile injection",
+                )
+            review_clear_after_profile_cmd = [
                 sys.executable,
-                str(cli_path),
-                "prepare-chapter",
+                str(_bundle_cli_path()),
+                "review-state",
+                "clear",
                 "--config",
                 str(config_path),
-                "--chapter",
-                chapter,
+                "--notes",
+                "selftest semantic profile accepted",
             ]
-            result, _, _ = _run_command(command, f"{idx:02d}-prepare-{_slugify_name(chapter)}", logs_dir)
-            stage["commands"].append(result)
-            _require(result["returncode"] == 0, f"prepare-chapter failed for {chapter}")
-
-        check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-        check_result, _, _ = _run_command(check_cmd, "04-check-workspace", logs_dir)
-        stage["commands"].append(check_result)
-        _require(check_result["returncode"] == 0, "fixture check-workspace did not pass")
-
-        fixture_er_source = fixture_workspace / "docs" / "figure_specs" / "selftest-er.dbdia"
-        fixture_er_source.parent.mkdir(parents=True, exist_ok=True)
-        fixture_er_source.write_text(SELFTEST_ER_DSL, encoding="utf-8")
-        fixture_config = read_json(config_path)
-        fixture_plantuml_source = fixture_workspace / "docs" / "figure_specs" / "selftest-usecase.puml"
-        fixture_plantuml_source.write_text(
-            "\n".join(
-                [
-                    "@startuml",
-                    "!pragma layout smetana",
-                    "left to right direction",
-                    "skinparam monochrome true",
-                    "skinparam shadowing false",
-                    "skinparam backgroundColor white",
-                    "skinparam defaultFontName \"Noto Sans CJK SC\"",
-                    "skinparam packageStyle rectangle",
-                    "actor 平台管理员 as Admin",
-                    "actor 审计员 as Auditor",
-                    "rectangle 自测试系统 {",
-                    "  usecase \"账号治理\" as UC1",
-                    "  usecase \"审计核验\" as UC2",
-                    "}",
-                    "Admin --> UC1",
-                    "Auditor --> UC2",
-                    "@enduml",
-                    "",
-                ]
-            ),
-            encoding="utf-8",
-        )
-        fixture_static_source = fixture_workspace / "docs" / "figure_specs" / "selftest-static-figure.png"
-        fixture_static_source.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", (320, 200), (255, 255, 255)).save(fixture_static_source)
-        fixture_config["static_figure_specs"] = {
-            "4.1": {
-                "caption": "图4.1 自测试静态架构图",
-                "source_path": "docs/figure_specs/selftest-static-figure.png",
-                "enabled": True,
-                "override_builtin": True,
-            }
-        }
-        fixture_config["er_figure_specs"] = {
-            "4.2": {
-                "caption": "图4.2 自测试通用E-R图",
-                "source_path": "docs/figure_specs/selftest-er.dbdia",
-                "enabled": True,
-                "render_options": {
-                    "rankdir": "TB",
-                    "nodesep": 0.24,
-                    "ranksep": 0.42,
+            review_clear_after_profile_result, _, _ = _run_command(review_clear_after_profile_cmd, "02c-review-clear-after-semantic-profile", logs_dir)
+            stage["commands"].append(review_clear_after_profile_result)
+            _require(review_clear_after_profile_result["returncode"] == 0, "review-state clear failed after fixture semantic profile injection")
+            ctx = load_workspace_context(config_path)
+            workspace_root = ctx["workspace_root"]
+        material_pack = read_json(workspace_root / "docs" / "materials" / "material_pack.json")
+        code_evidence_pack = read_json(workspace_root / "docs" / "materials" / "code_evidence_pack.json")
+        project_profile = read_json(workspace_root / "docs" / "writing" / "project_profile.json")
+        thesis_outline = read_json(workspace_root / "docs" / "writing" / "thesis_outline.json")
+        literature_plan = (workspace_root / "docs" / "tasks" / "literature_plan.md").read_text(encoding="utf-8")
+        active_semantic_profile = read_json(workspace_root / "docs" / "writing" / "semantic_profile.json")
+        review_state_after_extract = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_role_alias_activation_assertions(stage)
+        _record_chapter_hint_activation_assertions(stage)
+        _record_figure_semantic_compatibility_assertions(stage)
+        if fixture_semantic_profile.get("entities"):
+            active_semantic_metadata = active_semantic_profile.get("metadata") if isinstance(active_semantic_profile.get("metadata"), dict) else {}
+            _record_assertion(
+                stage,
+                f"{stage_name}_semantic_profile_from_fixture_file",
+                fixture_profile_source_path.exists()
+                and active_semantic_metadata.get("owner") == "fixture"
+                and active_semantic_metadata.get("project_family") == project_family
+                and active_semantic_metadata.get("review_status") == "reviewed"
+                and active_semantic_metadata.get("review_required") is False,
+                {
+                    "source_path": str(fixture_profile_source_path),
+                    "metadata": active_semantic_metadata,
                 },
-            }
-        }
-        fixture_config["plantuml_figure_specs"] = {
-            "3.2": {
-                "caption": "图3.2 自测试 PlantUML 用例图",
-                "source_path": "docs/figure_specs/selftest-usecase.puml",
-                "output_name": "generated/fig3-2-selftest-usecase.png",
-                "enabled": True,
-                "override_builtin": True,
-            }
-        }
-        write_json(config_path, fixture_config)
-
-        fixture_ctx = load_workspace_context(config_path)
-        runtime_entries = figure_runtime_blocking_entries(
-            fixture_ctx["config"],
-            fixture_ctx["manifest"],
-            fixture_ctx["workspace_root"],
-        )
-        blocked_renderers = {str(entry.get("renderer") or "").strip() for entry in runtime_entries if entry.get("renderer")}
-        if runtime_entries:
-            runtime_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-            runtime_check_result, runtime_check_stdout, _ = _run_command(
-                runtime_check_cmd,
-                "04a-check-workspace-figure-runtime",
-                logs_dir,
-            )
-            stage["commands"].append(runtime_check_result)
-            for label, ok, actual in (
-                ("fixture_figure_runtime_blocking_status", runtime_check_result["returncode"] != 0, runtime_check_result["returncode"]),
-                (
-                    "fixture_figure_runtime_blocking_section",
-                    "Blocking figure runtime issues:" in runtime_check_stdout,
-                    "Blocking figure runtime issues:" in runtime_check_stdout,
-                ),
-            ):
-                assertion = {"label": label, "ok": ok, "actual": actual}
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], "fixture figure runtime blockers were not surfaced by check-workspace")
-
-            for entry in runtime_entries:
-                expected_token = f"图{entry['figure_no']} [{entry['renderer']}]"
-                assertion = {
-                    "label": f"fixture_figure_runtime_blocking_entry:{entry['figure_no']}",
-                    "ok": expected_token in runtime_check_stdout and str(entry["message"]) in runtime_check_stdout,
-                    "actual": runtime_check_stdout,
-                }
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], f"fixture figure runtime blocker was not reported for {entry['figure_no']}")
-
-            runnable_fixture_config = read_json(config_path)
-            if "dbdia-er" in blocked_renderers:
-                runnable_fixture_config["er_figure_specs"]["4.2"]["enabled"] = False
-            if "plantuml" in blocked_renderers:
-                runnable_fixture_config["plantuml_figure_specs"]["3.2"]["enabled"] = False
-            write_json(config_path, runnable_fixture_config)
-
-        prepare_figures_cmd = [sys.executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
-        prepare_figures_result, _, _ = _run_command(prepare_figures_cmd, "05-prepare-figures", logs_dir)
-        stage["commands"].append(prepare_figures_result)
-        _require(prepare_figures_result["returncode"] == 0, "fixture prepare-figures failed after filtering runtime-blocked figure specs")
-
-        generic_er_dsl = _build_generic_er_dsl(SELFTEST_GENERIC_ER_TABLE_DETAILS, [])
-        generic_relation_names = re.findall(r"<\s*([^>]+)\s*>", generic_er_dsl)
-        for label, ok, actual in (
-            ("fixture_generic_er_multi_relation_present", len(generic_relation_names) >= 4, generic_relation_names),
-            (
-                "fixture_generic_er_multi_relation_unique",
-                len(generic_relation_names) == len(set(generic_relation_names)),
-                generic_relation_names,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture generic er fallback emitted duplicate relationship identifiers")
-
-        refreshed_fixture_config = read_json(config_path)
-        generated_src_dir = fixture_workspace / "docs" / "images" / "generated_src"
-        static_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.1", {})
-        static_output_path = fixture_workspace / str(static_cfg.get("path") or "")
-        for label, ok, actual in (
-            ("fixture_static_renderer", str(static_cfg.get("renderer") or "") == "static-image", str(static_cfg.get("renderer") or "")),
-            ("fixture_static_output_exists", static_output_path.exists(), str(static_output_path)),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture static figure spec did not resolve with static-image renderer")
-
-        if "dbdia-er" not in blocked_renderers:
-            figure_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("4.2", {})
-            assertion = {
-                "label": "fixture_generic_er_renderer",
-                "ok": str(figure_cfg.get("renderer") or "") == "dbdia-er",
-                "actual": str(figure_cfg.get("renderer") or ""),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture generic er spec did not render with dbdia-er")
-
-            generated_er_path = fixture_workspace / str(figure_cfg.get("path") or "")
-            assertion = {
-                "label": "fixture_generic_er_output_exists",
-                "ok": generated_er_path.exists(),
-                "path": str(generated_er_path),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"fixture generic er output missing: {generated_er_path}")
-
-            stale_placeholder_size = (64, 64)
-            Image.new("RGB", stale_placeholder_size, (255, 255, 255)).save(generated_er_path)
-            stale_renderer_cfg = read_json(config_path)
-            stale_renderer_map = dict(stale_renderer_cfg.get("figure_map") or {})
-            stale_renderer_entry = dict(stale_renderer_map.get("4.2") or {})
-            stale_renderer_entry["spec_hash"] = "legacy-stale-er-output"
-            stale_renderer_map["4.2"] = stale_renderer_entry
-            stale_renderer_cfg["figure_map"] = stale_renderer_map
-            write_json(config_path, stale_renderer_cfg)
-
-            rerender_er_cmd = [sys.executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
-            rerender_er_result, rerender_er_stdout, _ = _run_command(
-                rerender_er_cmd,
-                "05a-prepare-figures-er-rerender-negative-adopt",
-                logs_dir,
-            )
-            stage["commands"].append(rerender_er_result)
-            _require(rerender_er_result["returncode"] == 0, "fixture prepare-figures failed during dbdia-er rerender regression")
-
-            with Image.open(generated_er_path) as rerendered_image:
-                rerendered_size = rerendered_image.size
-            for label, ok, actual in (
-                ("fixture_generic_er_rerender_status", "4.2 [rendered]" in rerender_er_stdout, rerender_er_stdout),
-                ("fixture_generic_er_rerender_not_placeholder", rerendered_size != stale_placeholder_size, rerendered_size),
-            ):
-                assertion = {"label": label, "ok": ok, "actual": actual}
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], "fixture dbdia-er stale output regression did not force rerender as expected")
-
-            stem = Path(_default_er_output_name("4.2")).stem
-            for filename in (f"{stem}.dbdia", f"{stem}.dot", f"{stem}.svg"):
-                path = generated_src_dir / filename
-                assertion = {
-                    "label": f"fixture_generic_er_sidecar:{filename}",
-                    "ok": path.exists(),
-                    "path": str(path),
-                }
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], f"fixture generic er sidecar missing: {path}")
-            dot_text = (generated_src_dir / f"{stem}.dot").read_text(encoding="utf-8")
-            for label, ok, actual in (
-                ("fixture_generic_er_render_options_rankdir", 'rankdir="TB"' in dot_text, dot_text),
-                ("fixture_generic_er_render_options_nodesep", 'nodesep="0.24"' in dot_text, dot_text),
-            ):
-                assertion = {"label": label, "ok": ok, "actual": actual}
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], "fixture er render_options did not reach patched dot output")
-        else:
-            stage["assertions"].append(
-                {
-                    "label": "fixture_generic_er_runtime_blocked",
-                    "ok": True,
-                    "actual": sorted(blocked_renderers),
-                }
+                f"{stage_name} should consume an explicit fixture-owned semantic profile instead of builtin compatibility data",
             )
 
-        refreshed_fixture_config = read_json(config_path)
-        if "plantuml" not in blocked_renderers:
-            plantuml_cfg = (refreshed_fixture_config.get("figure_map") or {}).get("3.2", {})
-            assertion = {
-                "label": "fixture_plantuml_renderer",
-                "ok": str(plantuml_cfg.get("renderer") or "") == "plantuml",
-                "actual": str(plantuml_cfg.get("renderer") or ""),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture plantuml figure did not render with plantuml renderer")
-
-            generated_plantuml_path = fixture_workspace / str(plantuml_cfg.get("path") or "")
-            assertion = {
-                "label": "fixture_plantuml_output_exists",
-                "ok": generated_plantuml_path.exists(),
-                "path": str(generated_plantuml_path),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"fixture plantuml output missing: {generated_plantuml_path}")
-
-            plantuml_stem = Path(
-                str((fixture_config.get("plantuml_figure_specs") or {}).get("3.2", {}).get("output_name") or _default_plantuml_output_name("3.2"))
-            ).stem
-            for filename in (f"{plantuml_stem}.puml", f"{plantuml_stem}.svg"):
-                path = generated_src_dir / filename
-                assertion = {
-                    "label": f"fixture_plantuml_sidecar:{filename}",
-                    "ok": path.exists(),
-                    "path": str(path),
-                }
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], f"fixture plantuml sidecar missing: {path}")
-        else:
-            stage["assertions"].append(
-                {
-                    "label": "fixture_plantuml_runtime_blocked",
-                    "ok": True,
-                    "actual": sorted(blocked_renderers),
-                }
-            )
-
-        fixture_template_path = fixture_workspace / "docs" / "templates" / "selftest-template.docx"
-        _create_template_fixture_docx(fixture_template_path)
-        template_input_dir = fixture_workspace / "polished_template_test"
-        template_input_dir.mkdir(parents=True, exist_ok=True)
-        (template_input_dir / "00-摘要.md").write_text(
-            "# 摘要\n自测试模板摘要正文。\n\n关键词：自测试；模板；工作流\n",
-            encoding="utf-8",
+        _record_assertion(
+            stage,
+            f"{stage_name}_blockchain_capability",
+            manifest.get("project_capabilities", {}).get("blockchain") is False,
+            manifest.get("project_capabilities", {}).get("blockchain"),
+            f"{stage_name} still detected as blockchain-enabled",
         )
-        (template_input_dir / "00-Abstract.md").write_text(
-            "# Abstract\nTemplate selftest abstract body.\n\nKey words: selftest; template; workflow\n",
-            encoding="utf-8",
-        )
-        (template_input_dir / "04-系统设计.md").write_text(
-            "\n".join(
-                [
-                    "# 4 系统设计",
-                    "## 4.3 数据库设计",
-                    "### 4.3.2 概念模型 E-R",
-                    "图4.2 自测试数据库ER图",
-                    "<!-- figure:4.2 -->",
-                    "## 4.7 本章小结",
-                    "本章给出自测试模板构建所需的最小正文。",
-                    "",
-                ]
-            ),
-            encoding="utf-8",
-        )
-        (template_input_dir / "08-致谢.md").write_text("# 致谢\n感谢自测试模板。\n", encoding="utf-8")
-        (template_input_dir / "REFERENCES.md").write_text("[1]自测试作者.模板文档构建[J].测试期刊,2026,1(01):1-2.\n", encoding="utf-8")
-
-        template_build_config_path = fixture_workspace / "workflow" / "configs" / "template_build_workspace.json"
-        template_build_config = read_json(config_path)
-        template_build_config["build"] = dict(template_build_config.get("build") or {})
-        template_build_config["build"]["input_dir"] = "polished_template_test"
-        template_build_config["build"]["chapter_order"] = [
-            "04-系统设计.md",
-            "08-致谢.md",
-            "REFERENCES.md",
-        ]
-        template_build_config["figure_map"] = {
-            key: value
-            for key, value in dict(template_build_config.get("figure_map") or {}).items()
-            if str(key).strip() == "4.2"
-        }
-        template_build_config["document_format"] = dict(template_build_config.get("document_format") or {})
-        template_build_config["document_format"]["template_docx"] = "docs/templates/selftest-template.docx"
-        template_build_config["document_format"]["template_body_style_source"] = "workflow"
-        write_json(template_build_config_path, template_build_config)
-
-        template_sha_before = _sha1_path(fixture_template_path)
-        template_build_name = "selftest_template.docx"
-        template_build_cmd = [
-            sys.executable,
-            str(cli_path),
-            "build",
-            "--config",
-            str(template_build_config_path),
-            "--output-name",
-            template_build_name,
-        ]
-        template_build_result, _, _ = _run_command(template_build_cmd, "05b-build-template-docx", logs_dir)
-        stage["commands"].append(template_build_result)
-        _require(template_build_result["returncode"] == 0, "fixture template-backed build failed")
-
-        template_docx_path = fixture_workspace / "word_output" / template_build_name
-        for label, ok, actual in (
-            ("fixture_template_output_exists", template_docx_path.exists(), str(template_docx_path)),
-            ("fixture_template_source_unchanged", _sha1_path(fixture_template_path) == template_sha_before, fixture_template_path),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": str(actual)}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture template docx regression detected")
-
-        template_docx_xml = _inspect_docx_xml(template_docx_path)
-        template_body_para_xml = _docx_paragraph_xml_for_text(template_docx_xml, "本章给出自测试模板构建所需的最小正文")
-        header_members = []
-        with zipfile.ZipFile(template_docx_path) as archive:
-            header_members = [name for name in archive.namelist() if name.startswith("word/header") and name.endswith(".xml")]
-        header_text = "\n".join(_inspect_docx_part(template_docx_path, name) for name in header_members)
-        for label, ok, actual in (
-            ("fixture_template_prefix_preserved", "自测试模板声明页" in template_docx_xml, template_docx_xml),
-            ("fixture_template_header_preserved", "自测试模板页眉" in header_text, header_text),
-            (
-                "fixture_template_ref_bookmark_id_unique",
-                'w:name="ref_1"' in template_docx_xml and not _duplicate_bookmark_start_ids(template_docx_xml),
-                template_docx_xml,
-            ),
-            (
-                "fixture_template_workflow_body_spacing",
-                'w:line="460"' in template_body_para_xml
-                and 'w:lineRule="exact"' in template_body_para_xml
-                and 'w:firstLine="480"' in template_body_para_xml
-                and 'w:before="0"' in template_body_para_xml
-                and 'w:after="0"' in template_body_para_xml,
-                template_body_para_xml,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture template-backed output validation failed")
-
-        chapter4_path = fixture_workspace / "polished_v3" / "04-系统设计.md"
-        chapter5_path = fixture_workspace / "polished_v3" / "05-系统实现.md"
-        _require(chapter4_path.exists(), f"fixture chapter 4 missing: {chapter4_path}")
-        _require(chapter5_path.exists(), f"fixture chapter 5 missing: {chapter5_path}")
-
-        chapter4_text = chapter4_path.read_text(encoding="utf-8")
-        chapter5_text = chapter5_path.read_text(encoding="utf-8")
-        for label, ok, actual in (
-            ("fixture_scaffold_marker_4_2", "<!-- figure:4.2 -->" in chapter4_text, "<!-- figure:4.2 -->" in chapter4_text),
-            ("fixture_scaffold_marker_5_1", "<!-- figure:5.1 -->" in chapter5_text, "<!-- figure:5.1 -->" in chapter5_text),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture scaffold did not emit required figure markers")
-
-        chapter4_negative_text = chapter4_text.replace("<!-- figure:4.2 -->", "", 1)
-        chapter4_path.write_text(chapter4_negative_text, encoding="utf-8")
-
-        negative_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-        negative_check_result, negative_check_stdout, _ = _run_command(
-            negative_check_cmd,
-            "06-check-workspace-figure-blocking-negative",
-            logs_dir,
-        )
-        stage["commands"].append(negative_check_result)
-        blocking_text_present = "Blocking figure integration issues:" in negative_check_stdout
-        blocking_figure_present = "图4.2" in negative_check_stdout
-        for label, ok, actual in (
-            ("fixture_figure_blocking_negative_status", negative_check_result["returncode"] != 0, negative_check_result["returncode"]),
-            ("fixture_figure_blocking_negative_section", blocking_text_present, blocking_text_present),
-            ("fixture_figure_blocking_negative_figure_no", blocking_figure_present, blocking_figure_present),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture figure integration blocking regression did not trigger as expected")
-
-        chapter4_text = chapter4_path.read_text(encoding="utf-8")
-        chapter5_text = chapter5_path.read_text(encoding="utf-8")
-        chapter4_markers = ["<!-- figure:4.2 -->", "<!-- figure:4.3 -->", "<!-- figure:4.4 -->", "<!-- figure:4.5 -->"]
-        chapter5_markers = ["<!-- figure:5.1 -->"]
-        if not all(marker in chapter4_text for marker in chapter4_markers):
-            chapter4_appendix = "\n\n" + "\n".join(marker for marker in chapter4_markers if marker not in chapter4_text) + "\n"
-            chapter4_path.write_text(chapter4_text.rstrip() + chapter4_appendix, encoding="utf-8")
-        if not all(marker in chapter5_text for marker in chapter5_markers):
-            chapter5_appendix = "\n\n" + "\n".join(marker for marker in chapter5_markers if marker not in chapter5_text) + "\n"
-            chapter5_path.write_text(chapter5_text.rstrip() + chapter5_appendix, encoding="utf-8")
-
-        positive_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-        positive_check_result, positive_check_stdout, _ = _run_command(
-            positive_check_cmd,
-            "07-check-workspace-figure-blocking-positive",
-            logs_dir,
-        )
-        stage["commands"].append(positive_check_result)
-        for label, ok, actual in (
-            ("fixture_figure_blocking_positive_status", positive_check_result["returncode"] == 0, positive_check_result["returncode"]),
-            (
-                "fixture_figure_blocking_positive_none",
-                "Blocking figure integration issues:\n  - none" in positive_check_stdout,
-                "Blocking figure integration issues:\n  - none" in positive_check_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture figure integration blocking regression did not clear after marker insertion")
-
-        missing_asset_cfg = read_json(config_path)
-        missing_asset_figure_map = dict(missing_asset_cfg.get("figure_map") or {})
-        missing_asset_figure_map.pop("4.2", None)
-        missing_asset_cfg["figure_map"] = missing_asset_figure_map
-        write_json(config_path, missing_asset_cfg)
-
-        missing_asset_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-        missing_asset_check_result, missing_asset_check_stdout, _ = _run_command(
-            missing_asset_check_cmd,
-            "07a-check-workspace-figure-mapped-asset-missing-negative",
-            logs_dir,
-        )
-        stage["commands"].append(missing_asset_check_result)
-        for label, ok, actual in (
-            ("fixture_figure_asset_mapless_resolved_status", missing_asset_check_result["returncode"] == 0, missing_asset_check_result["returncode"]),
-            (
-                "fixture_figure_asset_mapless_resolved_none",
-                "Blocking figure integration issues:\n  - none" in missing_asset_check_stdout,
-                "Blocking figure integration issues:\n  - none" in missing_asset_check_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture deterministic figure resolution regressed when figure_map entry was removed")
-
-        refreshed_after_positive = read_json(config_path)
-        figure5_cfg = (refreshed_after_positive.get("figure_map") or {}).get("5.1", {})
-        mapped_figure5_path = fixture_workspace / str(figure5_cfg.get("path") or "")
-        _require(mapped_figure5_path.exists(), f"fixture mapped chapter 5 figure missing: {mapped_figure5_path}")
-
-        stale_chapter5_image = fixture_workspace / "docs" / "images" / "stale-function-structure.png"
-        stale_chapter5_image.parent.mkdir(parents=True, exist_ok=True)
-        stale_chapter5_image.write_bytes(mapped_figure5_path.read_bytes())
-
-        chapter5_stale_text = chapter5_path.read_text(encoding="utf-8").replace("<!-- figure:5.1 -->", "")
-        stale_ref_line = "![图5.1 系统功能结构图](../docs/images/stale-function-structure.png)"
-        if "![图5.1 系统功能结构图]" in chapter5_stale_text:
-            chapter5_stale_text = re.sub(
-                r"!\[图5\.1 系统功能结构图\]\([^)]+\)",
-                stale_ref_line,
-                chapter5_stale_text,
-                count=1,
-            )
-        else:
-            chapter5_stale_text = chapter5_stale_text.replace(
-                "图5.1 系统功能结构图",
-                f"图5.1 系统功能结构图\n\n{stale_ref_line}",
-                1,
-            )
-        chapter5_path.write_text(chapter5_stale_text.rstrip() + "\n", encoding="utf-8")
-
-        stale_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-        stale_check_result, stale_check_stdout, _ = _run_command(
-            stale_check_cmd,
-            "08-check-workspace-figure-blocking-stale-markdown",
-            logs_dir,
-        )
-        stage["commands"].append(stale_check_result)
-        for label, ok, actual in (
-            ("fixture_figure_blocking_stale_markdown_status", stale_check_result["returncode"] != 0, stale_check_result["returncode"]),
-            ("fixture_figure_blocking_stale_markdown_figure_no", "图5.1" in stale_check_stdout, "图5.1" in stale_check_stdout),
-            (
-                "fixture_figure_blocking_stale_markdown_reason",
-                "instead of the mapped asset" in stale_check_stdout,
-                "instead of the mapped asset" in stale_check_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture stale markdown image regression did not trigger as expected")
-
-        chapter5_restored_text = re.sub(
-            r"!\[图5\.1 系统功能结构图\]\([^)]+\)",
-            "<!-- figure:5.1 -->",
-            chapter5_stale_text,
-            count=1,
-        )
-        chapter5_path.write_text(chapter5_restored_text.rstrip() + "\n", encoding="utf-8")
-
-        restored_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-        restored_check_result, restored_check_stdout, _ = _run_command(
-            restored_check_cmd,
-            "09-check-workspace-figure-blocking-stale-markdown-restored",
-            logs_dir,
-        )
-        stage["commands"].append(restored_check_result)
-        for label, ok, actual in (
-            ("fixture_figure_blocking_stale_markdown_restored_status", restored_check_result["returncode"] == 0, restored_check_result["returncode"]),
-            (
-                "fixture_figure_blocking_stale_markdown_restored_none",
-                "Blocking figure integration issues:\n  - none" in restored_check_stdout,
-                "Blocking figure integration issues:\n  - none" in restored_check_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture stale markdown image regression did not clear after restoring marker")
-
-        packet_json_path = fixture_workspace / "docs" / "writing" / "chapter_packets" / "05-系统实现.json"
-        packet_payload = read_json(packet_json_path)
-        expected_page_screenshot_paths = [
-            str(item.get("workspace_image_path") or "").strip()
-            for item in packet_payload.get("asset_to_section_map", [])
-            if item.get("asset_type") == "figures" and item.get("required") and str(item.get("workspace_image_path") or "").strip()
-        ]
-        unique_expected_page_screenshot_paths = []
-        for rel in expected_page_screenshot_paths:
-            if rel and rel not in unique_expected_page_screenshot_paths:
-                unique_expected_page_screenshot_paths.append(rel)
-        if len(unique_expected_page_screenshot_paths) >= 2:
-            expected_rel = unique_expected_page_screenshot_paths[0]
-            wrong_rel = unique_expected_page_screenshot_paths[1]
-            chapter5_page_text = chapter5_path.read_text(encoding="utf-8")
-            current_rel = ""
-            expected_resolved = str((fixture_workspace / expected_rel).resolve())
-            for match in re.finditer(r"!\[(?P<alt>[^\]]*)\]\((?P<path>[^)]+)\)", chapter5_page_text):
-                rel = str(match.group("path") or "").strip().split()[0] if str(match.group("path") or "").strip() else ""
-                if not rel:
-                    continue
-                if str((chapter5_path.parent / rel).resolve()) == expected_resolved:
-                    current_rel = rel
-                    break
-            _require(current_rel, f"fixture chapter 5 missing expected page screenshot ref for {expected_rel}")
-
-            wrong_markdown_rel = f"../{wrong_rel}"
-            chapter5_stale_page_text = chapter5_page_text.replace(current_rel, wrong_markdown_rel, 1)
-            chapter5_path.write_text(chapter5_stale_page_text, encoding="utf-8")
-
-            stale_page_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-            stale_page_check_result, stale_page_check_stdout, _ = _run_command(
-                stale_page_check_cmd,
-                "10-check-workspace-page-screenshot-blocking-negative",
-                logs_dir,
-            )
-            stage["commands"].append(stale_page_check_result)
-            for label, ok, actual in (
-                ("fixture_page_screenshot_blocking_negative_status", stale_page_check_result["returncode"] != 0, stale_page_check_result["returncode"]),
-                (
-                    "fixture_page_screenshot_blocking_negative_section",
-                    "Blocking chapter 5 page screenshot issues:" in stale_page_check_stdout,
-                    "Blocking chapter 5 page screenshot issues:" in stale_page_check_stdout,
-                ),
-                (
-                    "fixture_page_screenshot_blocking_negative_reason",
-                    "assigned to another section" in stale_page_check_stdout or "missing required page screenshot" in stale_page_check_stdout,
-                    stale_page_check_stdout,
-                ),
-            ):
-                assertion = {"label": label, "ok": ok, "actual": actual}
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], "fixture chapter 5 page screenshot regression did not trigger as expected")
-
-            chapter5_path.write_text(chapter5_page_text, encoding="utf-8")
-
-            restored_page_check_cmd = [sys.executable, str(cli_path), "check-workspace", "--config", str(config_path)]
-            restored_page_check_result, restored_page_check_stdout, _ = _run_command(
-                restored_page_check_cmd,
-                "11-check-workspace-page-screenshot-blocking-restored",
-                logs_dir,
-            )
-            stage["commands"].append(restored_page_check_result)
-            for label, ok, actual in (
-                ("fixture_page_screenshot_blocking_restored_status", restored_page_check_result["returncode"] == 0, restored_page_check_result["returncode"]),
-                (
-                    "fixture_page_screenshot_blocking_restored_none",
-                    "Blocking chapter 5 page screenshot issues:\n  - none" in restored_page_check_stdout,
-                    "Blocking chapter 5 page screenshot issues:\n  - none" in restored_page_check_stdout,
-                ),
-            ):
-                assertion = {"label": label, "ok": ok, "actual": actual}
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], "fixture chapter 5 page screenshot regression did not clear after restore")
-
-        fixture_ai_config = read_json(config_path)
-        fixture_ai_image_generation = dict(fixture_ai_config.get("image_generation") or {})
-        fixture_ai_image_generation["enabled"] = True
-        fixture_ai_image_generation["provider"] = "zetatechs-gemini"
-        fixture_ai_config["image_generation"] = fixture_ai_image_generation
-        fixture_ai_config["reference_extraction"] = {
-            "enabled": True,
-            "provider": "zetatechs-gemini",
-            "base_url": "https://api.zetatechs.com",
-            "api_key_env": "NEWAPI_API_KEY",
-            "default_model": "gemini-3.1-flash-image-preview",
-            "timeout_sec": 180,
-            "output_dir": "docs/images/reference_guides",
-        }
-        fixture_guide_markdown = fixture_workspace / "docs" / "reference_inputs" / "fixture-use-case-guide.md"
-        fixture_guide_markdown.parent.mkdir(parents=True, exist_ok=True)
-        fixture_guide_markdown.write_text(
-            "\n".join(
-                [
-                    "# 传统 UML 用例图要点",
-                    "",
-                    "- 参与者使用小人。",
-                    "- 用例使用椭圆。",
-                    "- 系统边界使用矩形框，参与者在外、用例在内。",
-                    "- 普通关联线用于角色和用例之间的关系。",
-                ]
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-        fixture_guide_image = fixture_workspace / "docs" / "reference_inputs" / "fixture-use-case-example.png"
-        Image.new("RGB", (240, 160), (255, 255, 255)).save(fixture_guide_image)
-        fixture_structure_markdown = fixture_workspace / "docs" / "reference_inputs" / "fixture-structure-guide.md"
-        fixture_structure_markdown.write_text(
-            "\n".join(
-                [
-                    "# 传统系统功能结构图要点",
-                    "",
-                    "- 顶层系统名称居中置顶。",
-                    "- 一级模块横向展开。",
-                    "- 二级子功能在对应模块下纵向展开。",
-                    "- 使用矩形框和清晰的正交连接线。",
-                ]
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-        fixture_ai_config["reference_guide_specs"] = {
-            "fixture-use-case-guide": {
-                "enabled": True,
-                "guide_type": "use_case",
-                "description": "自测试用：传统 UML 用例图规范抽取。",
-                "sources": [
-                    {
-                        "kind": "markdown",
-                        "path": str(fixture_guide_markdown.relative_to(fixture_workspace)),
-                        "role": "text-spec",
-                    },
-                    {
-                        "kind": "image",
-                        "path": str(fixture_guide_image.relative_to(fixture_workspace)),
-                        "role": "symbol-style",
-                        "note": "仅用于测试图像来源被正确登记。",
-                    },
-                ],
-                "extract_focus": ["符号规范", "布局规范", "关系规范", "禁止项"],
-            },
-            "fixture-structure-guide": {
-                "enabled": True,
-                "guide_type": "function_structure",
-                "description": "自测试用：传统系统功能结构图规范抽取。",
-                "sources": [
-                    {
-                        "kind": "markdown",
-                        "path": str(fixture_structure_markdown.relative_to(fixture_workspace)),
-                        "role": "text-spec",
-                    },
-                    {
-                        "kind": "image",
-                        "path": str(mapped_figure5_path.relative_to(fixture_workspace)),
-                        "role": "layout-style",
-                        "note": "仅用于测试 function_structure guide 能读取已冻结样图。",
-                    },
-                ],
-                "extract_focus": ["树状层级", "模块框样式", "正交连线", "禁止项"],
-            }
-        }
-        fixture_ai_config["ai_figure_specs"] = {
-            "5.1": {
-                "caption": "图5.1 系统功能结构图",
-                "chapter": "05-系统实现.md",
-                "intent": "展示系统名称、一级功能模块及代表性子功能之间的树状结构关系，整体保持论文技术图风格。",
-                "diagram_type": "function_structure",
-                "style_notes": "参考图仅用于继承树状布局、模块分组与白底黑线风格；重新清理图内文字，不保留任何旧标题、边缘装饰或英文字样。",
-                "enabled": True,
-                "override_builtin": True,
-                "reference_guides": ["missing-structure-guide"],
-                "reference_images": [
-                    {
-                        "path": str(mapped_figure5_path.relative_to(fixture_workspace)),
-                        "role": "layout-reference",
-                        "note": "仅参考当前 5.1 的树状层级、模块分组和线框布局，不要求复刻原图像素。",
-                    }
-                ],
-            }
-        }
-        write_json(config_path, fixture_ai_config)
-
-        guide_prepare_cmd = [
-            sys.executable,
-            str(cli_path),
-            "prepare-reference-guides",
-            "--config",
-            str(config_path),
-            "--guide",
-            "fixture-use-case-guide",
-            "--dry-run",
-        ]
-        guide_prepare_result, _, _ = _run_command(
-            guide_prepare_cmd,
-            "10-prepare-reference-guides-dry-run",
-            logs_dir,
-        )
-        stage["commands"].append(guide_prepare_result)
-        _require(guide_prepare_result["returncode"] == 0, "fixture prepare-reference-guides --dry-run failed")
-
-        guide_summary_path = fixture_workspace / "word_output" / "reference_guide_prepare_summary.json"
-        guide_manifest_path = fixture_workspace / "docs" / "images" / "reference_guides" / "manifest.json"
-        for path in (guide_summary_path, guide_manifest_path):
-            assertion = {"label": f"fixture_reference_guide_artifact:{path.name}", "ok": path.exists(), "path": str(path)}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"fixture reference guide artifact missing: {path}")
-
-        guide_summary = read_json(guide_summary_path)
-        guide_prepared = list(guide_summary.get("prepared_guides") or [])
-        guide_manifest = read_json(guide_manifest_path)
-        guide_manifest_entry = ((guide_manifest.get("guides") or {}).get("fixture-use-case-guide") or {})
-        for label, ok, actual in (
-            ("fixture_reference_guide_dry_run_status", len(guide_prepared) == 1, len(guide_prepared)),
-            (
-                "fixture_reference_guide_manifest_markdown_source",
-                ((guide_manifest_entry.get("sources") or [{}])[0].get("kind") == "markdown"),
-                ((guide_manifest_entry.get("sources") or [{}])[0].get("kind")),
-            ),
-            (
-                "fixture_reference_guide_manifest_image_source",
-                any(str(item.get("kind") or "") == "image" for item in (guide_manifest_entry.get("sources") or [])),
-                guide_manifest_entry.get("sources") or [],
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture reference guide dry-run regression failed")
-
-        structure_guide_prepare_cmd = [
-            sys.executable,
-            str(cli_path),
-            "prepare-reference-guides",
-            "--config",
-            str(config_path),
-            "--guide",
-            "fixture-structure-guide",
-            "--dry-run",
-        ]
-        structure_guide_prepare_result, _, _ = _run_command(
-            structure_guide_prepare_cmd,
-            "10b-prepare-reference-guides-dry-run-function-structure",
-            logs_dir,
-        )
-        stage["commands"].append(structure_guide_prepare_result)
-        _require(
-            structure_guide_prepare_result["returncode"] == 0,
-            "fixture prepare-reference-guides --dry-run failed for function_structure guide",
-        )
-
-        guide_summary = read_json(guide_summary_path)
-        guide_prepared = list(guide_summary.get("prepared_guides") or [])
-        guide_manifest = read_json(guide_manifest_path)
-        structure_manifest_entry = ((guide_manifest.get("guides") or {}).get("fixture-structure-guide") or {})
-        for label, ok, actual in (
-            ("fixture_structure_guide_dry_run_status", len(guide_prepared) == 1, len(guide_prepared)),
-            (
-                "fixture_structure_guide_manifest_type",
-                str(structure_manifest_entry.get("guide_type") or "") == "function_structure",
-                structure_manifest_entry.get("guide_type"),
-            ),
-            (
-                "fixture_structure_guide_manifest_image_source",
-                any(str(item.get("kind") or "") == "image" for item in (structure_manifest_entry.get("sources") or [])),
-                structure_manifest_entry.get("sources") or [],
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture function_structure guide regression failed")
-
-        ai_missing_guide_cmd = [
-            sys.executable,
-            str(cli_path),
-            "prepare-ai-figures",
-            "--config",
-            str(config_path),
-            "--fig",
-            "5.1",
-            "--dry-run",
-        ]
-        ai_missing_guide_result, _, ai_missing_guide_stderr = _run_command(
-            ai_missing_guide_cmd,
-            "11-prepare-ai-figures-dry-run-missing-guide",
-            logs_dir,
-        )
-        stage["commands"].append(ai_missing_guide_result)
-        for label, ok, actual in (
-            ("fixture_ai_missing_guide_status", ai_missing_guide_result["returncode"] != 0, ai_missing_guide_result["returncode"]),
-            (
-                "fixture_ai_missing_guide_reason",
-                "missing-structure-guide" in ai_missing_guide_stderr,
-                ai_missing_guide_stderr,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture AI missing-guide regression did not trigger as expected")
-
-        reference_guides_dir = fixture_workspace / "docs" / "images" / "reference_guides"
-        reference_guides_dir.mkdir(parents=True, exist_ok=True)
-        manual_guide_name = "fixture-manual-structure"
-        manual_guide_json = reference_guides_dir / f"{manual_guide_name}.json"
-        write_json(
-            manual_guide_json,
+        _record_assertion(
+            stage,
+            f"{stage_name}_chain_platform_empty_for_ordinary_system",
+            str(manifest.get("chain_platform") or "") == "" and str(ctx["config"].get("metadata", {}).get("chain_platform") or "") == "",
             {
-                "schema_version": 1,
-                "guide_name": manual_guide_name,
-                "guide_type": "function_structure",
-                "description": "自测试手工 guide",
-                "summary": "树状功能结构图应采用白底黑线、顶层居中、子模块分层展开的传统论文版式。",
-                "symbol_rules": ["所有模块使用矩形框。"],
-                "layout_rules": ["顶层系统名称置顶，一级模块横向展开，二级模块在对应一级模块下纵向展开。"],
-                "relationship_rules": ["使用清晰的正交或垂直连接线表达层级。"],
-                "text_rules": ["图内文字应简洁统一。"],
-                "forbidden_rules": ["不要渐变、不要海报式装饰、不要图内重复图题。"],
-                "common_failure_modes": ["不要把树状图画成流程图。"],
-                "prompt_fragments": {
-                    "must": ["白底黑线", "树状层级清晰"],
-                    "avoid": ["不要装饰性图标"],
-                    "layout": ["顶层居中，一级横向，二级纵向"],
-                    "style": ["传统论文技术图风格"],
-                    "text": ["中文标签精炼统一"],
+                "manifest": manifest.get("chain_platform"),
+                "config": ctx["config"].get("metadata", {}).get("chain_platform"),
+            },
+            f"{stage_name} still carries a chain_platform default for an ordinary system",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_no_chain_missing_inputs",
+            not any("contracts" in item or "chaincode" in item for item in manifest.get("missing_inputs", [])),
+            manifest.get("missing_inputs", []),
+            f"{stage_name} still reports chain-specific missing inputs",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_material_pack_has_no_blockchain_section",
+            "blockchain_design" not in (material_pack.get("sections") or {}),
+            list((material_pack.get("sections") or {}).keys()),
+            f"{stage_name} material_pack still contains blockchain_design section",
+        )
+        deployment_summary = " ".join(
+            str(item)
+            for item in (((material_pack.get("sections") or {}).get("deployment_runtime") or {}).get("summary") or [])
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_deployment_summary_no_chain_setup",
+            not any(token in deployment_summary for token in ("链码部署", "合约或链码部署", "链上测试环境")),
+            deployment_summary,
+            f"{stage_name} deployment summary still carries chain-specific setup text",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_domain_profile",
+            str(project_profile.get("metadata", {}).get("domain_key") or "") == "general_system",
+            project_profile.get("metadata", {}).get("domain_key"),
+            f"{stage_name} project profile did not resolve to general_system",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_role_detection",
+            required_roles.issubset(set(project_profile.get("roles", []) or [])),
+            project_profile.get("roles", []),
+            f"{stage_name} role detection did not keep the required ordinary-system roles",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_code_evidence_domain",
+            str((code_evidence_pack.get("metadata") or {}).get("domain_key") or "") == "general_system",
+            (code_evidence_pack.get("metadata") or {}).get("domain_key"),
+            f"{stage_name} code evidence pack still falls back to a non-general-system domain",
+        )
+        code_module_keys = [str(item.get("key") or "") for item in code_evidence_pack.get("modules", [])]
+        fixture_profile_entities = set((active_semantic_profile.get("entities") or {}).keys())
+        semantic_metadata = active_semantic_profile.get("metadata") if isinstance(active_semantic_profile.get("metadata"), dict) else {}
+        if not fixture_semantic_profile.get("entities"):
+            _record_assertion(
+                stage,
+                f"{stage_name}_semantic_profile_pending_review",
+                semantic_metadata.get("review_status") == "pending_review"
+                and review_state_after_extract.get("status") == "pending"
+                and review_state_after_extract.get("review_type") == "project_profile_pending_review",
+                {
+                    "semantic_metadata": semantic_metadata,
+                    "review_state": review_state_after_extract,
                 },
-                "spec_hash": "fixture-manual-guide",
+                f"{stage_name} generated semantic profile did not request project-profile review",
+            )
+            review_clear_after_generated_profile_cmd = [
+                sys.executable,
+                str(_bundle_cli_path()),
+                "review-state",
+                "clear",
+                "--config",
+                str(config_path),
+                "--notes",
+                "selftest generated semantic profile accepted",
+            ]
+            review_clear_after_generated_profile_result, _, _ = _run_command(
+                review_clear_after_generated_profile_cmd,
+                "02d-review-clear-after-generated-semantic-profile",
+                logs_dir,
+            )
+            stage["commands"].append(review_clear_after_generated_profile_result)
+            _require(
+                review_clear_after_generated_profile_result["returncode"] == 0,
+                "review-state clear failed after generated semantic profile",
+            )
+            reviewed_semantic_profile = read_json(workspace_root / "docs" / "writing" / "semantic_profile.json")
+            reviewed_metadata = reviewed_semantic_profile.get("metadata") if isinstance(reviewed_semantic_profile.get("metadata"), dict) else {}
+            _record_assertion(
+                stage,
+                f"{stage_name}_semantic_profile_reviewed_after_clear",
+                reviewed_metadata.get("review_status") == "reviewed" and reviewed_metadata.get("review_required") is False,
+                reviewed_metadata,
+                f"{stage_name} review-state clear did not mark generated semantic profile as reviewed",
+            )
+        if fixture_profile_entities:
+            _record_assertion(
+                stage,
+                f"{stage_name}_code_evidence_profile_modules",
+                bool(fixture_profile_entities & set(code_module_keys)),
+                {
+                    "expected_any": sorted(fixture_profile_entities),
+                    "actual": code_module_keys,
+                },
+                f"{stage_name} code evidence modules did not consume the workspace semantic profile",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_code_evidence_no_legacy_domain_modules",
+                not ({"batch", "record", "trace", "regulator", "access"} & set(code_module_keys)),
+                code_module_keys,
+                f"{stage_name} code evidence modules leaked legacy health/traceability domain modules",
+            )
+        else:
+            _record_assertion(
+                stage,
+                f"{stage_name}_code_evidence_modules",
+                set(GENERAL_SYSTEM_MODULE_FAMILIES).issubset(set(code_module_keys)),
+                code_module_keys,
+                f"{stage_name} code evidence modules do not align with the neutral-system chapter-5 module contract",
+            )
+        no_chain_health_payload = _build_use_case_payload(
+            {"metadata": {"title": f"{fixture_title} 医疗患者系统"}},
+            {"title": f"{fixture_title} 医疗患者系统", "project_capabilities": {"blockchain": False}},
+            workspace_root,
+            {
+                "metadata": {"domain_key": "health_record"},
+                "roles": ["患者", "医生", "管理员"],
+                "core_modules": project_profile.get("core_modules", []),
             },
         )
-
-        fixture_ai_config = read_json(config_path)
-        fixture_ai_config["ai_figure_specs"]["5.1"]["reference_guides"] = [manual_guide_name]
-        write_json(config_path, fixture_ai_config)
-
-        ai_prepare_cmd = [
+        no_chain_trace_payload = _build_use_case_payload(
+            {"metadata": {"title": f"{fixture_title} 供应链溯源系统"}},
+            {"title": f"{fixture_title} 供应链溯源系统", "project_capabilities": {"blockchain": False}},
+            workspace_root,
+            {
+                "metadata": {"domain_key": "traceability"},
+                "roles": ["生产方", "管理员", "用户"],
+                "core_modules": project_profile.get("core_modules", []),
+            },
+        )
+        no_chain_payload_text = f"{no_chain_health_payload} {no_chain_trace_payload}"
+        _record_assertion(
+            stage,
+            f"{stage_name}_figure_payload_domain_guard",
+            not any(token in no_chain_payload_text for token in ("健康档案", "链上身份绑定", "溯源码绑定", "公开追溯查询")),
+            no_chain_payload_text,
+            f"{stage_name} no-chain figure payload still resolves to a blockchain-specific domain template",
+        )
+        chapter4_sections = [
+            str(item.get("title") or "")
+            for item in (((project_profile.get("chapter_profile") or {}).get("04-系统设计.md") or {}).get("sections") or [])
+        ]
+        _record_assertion(
+            stage,
+            f"{stage_name}_no_blockchain_chapter4_block",
+            not any("区块链" in title or "链码" in title or "合约" in title for title in chapter4_sections),
+            chapter4_sections,
+            f"{stage_name} still emits blockchain chapter-4 blocks",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_outline_metadata_blockchain_false",
+            thesis_outline.get("project_capabilities", {}).get("blockchain") is False,
+            thesis_outline.get("project_capabilities", {}),
+            f"{stage_name} thesis outline metadata still marks blockchain enabled",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_literature_plan_no_blockchain_terms",
+            ("blockchain" not in literature_plan.lower() and "fabric" not in literature_plan.lower() and "fisco" not in literature_plan.lower()),
+            literature_plan,
+            f"{stage_name} literature plan still contains blockchain retrieval defaults",
+        )
+        demo_test_assets = (((material_pack.get("sections") or {}).get("demo_test_evidence") or {}).get("assets") or {}).get("tables") or []
+        demo_test_kinds = [str(item.get("kind") or "") for item in demo_test_assets]
+        _record_assertion(
+            stage,
+            f"{stage_name}_test_table_contracts",
+            set(GENERAL_SYSTEM_TEST_TABLE_FAMILIES).issubset(set(demo_test_kinds)),
+            demo_test_kinds,
+            f"{stage_name} test asset kinds are not aligned with the neutral-system chapter-6 contract",
+        )
+        expected_reference_contracts = {
+            "3.1": ("drawio", "use_case", "candidate"),
+            "4.1": ("drawio", "system_architecture", "stable"),
+            "4.2": ("dbdia-er", "er_diagram", "stable"),
+            "4.3": ("drawio", "flowchart", "stable"),
+            "4.4": ("drawio", "flowchart", "stable"),
+            "4.5": ("drawio", "flowchart", "stable"),
+            "4.6": ("plantuml", "sequence_diagram", "stable"),
+            "5.1": ("drawio", "function_structure", "stable"),
+        }
+        ai_mainline_figures = {"3.1", "4.1", "4.3", "4.4", "4.5", "5.1"}
+        review_set_cmd = [
             sys.executable,
-            str(cli_path),
-            "prepare-ai-figures",
+            str(_bundle_cli_path()),
+            "review-state",
+            "set",
             "--config",
             str(config_path),
-            "--fig",
-            "5.1",
-            "--dry-run",
+            "--type",
+            "outline_pending_review",
+            "--reason",
+            "selftest outline review gate",
         ]
-        ai_prepare_result, _, _ = _run_command(
-            ai_prepare_cmd,
-            "12-prepare-ai-figures-dry-run-reference-guide",
+        review_set_result, _, _ = _run_command(review_set_cmd, "05-review-state-set", logs_dir)
+        stage["commands"].append(review_set_result)
+        _require(review_set_result["returncode"] == 0, "review-state set failed for general-system fixture")
+        review_state_after_set = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_review_state_pending",
+            review_state_after_set.get("status") == "pending" and review_state_after_set.get("review_type") == "outline_pending_review",
+            review_state_after_set,
+            f"{stage_name} did not persist outline_pending_review state",
+        )
+        resume_cmd = [sys.executable, str(_bundle_cli_path()), "resume", "--config", str(config_path), "--json"]
+        resume_result, resume_stdout, _ = _run_command(resume_cmd, "06-resume-review-state", logs_dir)
+        stage["commands"].append(resume_result)
+        _require(resume_result["returncode"] == 0, "resume failed after review-state set")
+        resume_payload = json.loads(resume_stdout)
+        _record_assertion(
+            stage,
+            f"{stage_name}_resume_phase_review_gate",
+            str(resume_payload.get("phase", {}).get("name") or "") == "outline-review",
+            resume_payload.get("phase"),
+            "resume phase did not switch to outline-review while review state was pending",
+        )
+        _record_assertion(
+            stage,
+            f"{stage_name}_resume_next_command_review_clear",
+            any("review-state clear" in str(cmd) for cmd in (resume_payload.get("next_commands") or [])),
+            resume_payload.get("next_commands"),
+            "resume did not surface review-state clear as the next action",
+        )
+        review_clear_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "review-state",
+            "clear",
+            "--config",
+            str(config_path),
+            "--notes",
+            "selftest clear",
+        ]
+        review_clear_result, _, _ = _run_command(review_clear_cmd, "07-review-state-clear", logs_dir)
+        stage["commands"].append(review_clear_result)
+        _require(review_clear_result["returncode"] == 0, "review-state clear failed for general-system fixture")
+        review_state_after_clear = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_review_state_cleared",
+            review_state_after_clear.get("status") == "clear" and not review_state_after_clear.get("active"),
+            review_state_after_clear,
+            f"{stage_name} review state did not clear back to non-pending",
+        )
+        prepare_outline_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "prepare-outline",
+            "--config",
+            str(config_path),
+        ]
+        prepare_outline_result, _, _ = _run_command(prepare_outline_cmd, "08-prepare-outline-auto-review", logs_dir)
+        stage["commands"].append(prepare_outline_result)
+        _require(prepare_outline_result["returncode"] == 0, "prepare-outline failed while checking automatic review-state request")
+        review_state_after_outline = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_prepare_outline_auto_review",
+            review_state_after_outline.get("status") == "pending" and review_state_after_outline.get("review_type") == "outline_pending_review",
+            review_state_after_outline,
+            "prepare-outline did not automatically request outline_pending_review",
+        )
+        outline_clear_result, _, _ = _run_command(review_clear_cmd, "09-review-state-clear-after-outline", logs_dir)
+        stage["commands"].append(outline_clear_result)
+        _require(outline_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-outline review request")
+        prepare_writing_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "prepare-writing",
+            "--config",
+            str(config_path),
+        ]
+        prepare_writing_result, _, _ = _run_command(prepare_writing_cmd, "10-prepare-writing-auto-review", logs_dir)
+        stage["commands"].append(prepare_writing_result)
+        _require(prepare_writing_result["returncode"] == 0, "prepare-writing failed while checking automatic review-state request")
+        review_state_after_prepare_writing = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_prepare_writing_auto_review",
+            review_state_after_prepare_writing.get("status") == "pending" and review_state_after_prepare_writing.get("review_type") == "outline_pending_review",
+            review_state_after_prepare_writing,
+            "prepare-writing did not automatically request outline_pending_review",
+        )
+        scaffold_refresh_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "scaffold",
+            "--config",
+            str(config_path),
+        ]
+        scaffold_refresh_result, scaffold_refresh_stdout, _ = _run_command(scaffold_refresh_cmd, "10a-scaffold-refresh-stub", logs_dir)
+        stage["commands"].append(scaffold_refresh_result)
+        _require(scaffold_refresh_result["returncode"] == 0, "scaffold refresh failed while checking refreshable stub behavior")
+        _record_assertion(
+            stage,
+            f"{stage_name}_scaffold_refreshable_stub",
+            "refreshed_chapters:" in scaffold_refresh_stdout,
+            scaffold_refresh_stdout,
+            "scaffold did not report refreshable chapter behavior",
+        )
+        writing_clear_result, _, _ = _run_command(review_clear_cmd, "11-review-state-clear-after-writing", logs_dir)
+        stage["commands"].append(writing_clear_result)
+        _require(writing_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-writing review request")
+        _prepare_offline_ai_mainline_assets(config_path, workspace_root)
+        ai_entries = resolved_ai_figure_entries(read_json(config_path), workspace_root)
+        prompt_4_1 = str((ai_entries.get("4.1") or {}).get("prompt") or "")
+        prompt_5_1 = str((ai_entries.get("5.1") or {}).get("prompt") or "")
+        semantic_4_1 = [str(item) for item in ((ai_entries.get("4.1") or {}).get("semantic_labels") or [])]
+        forbidden_4_1 = [str(item) for item in ((ai_entries.get("4.1") or {}).get("forbidden_text_markers") or [])]
+        _record_assertion(
+            stage,
+            f"{stage_name}_ai_5_1_three_layer_contract",
+            _has_5_1_three_layer_contract(prompt_5_1),
+            prompt_5_1,
+            f"{stage_name} figure 5.1 prompt did not enforce the three-layer function-structure contract",
+        )
+        if stage_name == "general_library_fixture":
+            _record_assertion(
+                stage,
+                "general_library_ai_prompt_allows_library_terms",
+                any("图书" in label for label in semantic_4_1) and any("借阅" in label for label in semantic_4_1),
+                {"semantic_labels": semantic_4_1[:40], "forbidden_text_markers": forbidden_4_1[:40]},
+                "library fixture AI prompt did not keep library-domain labels in the semantic allowlist",
+            )
+            _record_assertion(
+                stage,
+                "general_library_ai_prompt_does_not_forbid_library_terms",
+                not any(term in forbidden_4_1 for term in ("图书", "借阅", "归还")),
+                forbidden_4_1,
+                "library fixture AI prompt incorrectly forbids legitimate library-domain terms",
+            )
+            _record_assertion(
+                stage,
+                "general_library_ai_prompt_has_no_dormitory_leakage",
+                not any(term in semantic_4_1 for term in ("宿舍管理员", "床位分配服务", "调宿申请服务", "申请调宿")),
+                {"semantic_labels": semantic_4_1[:40], "forbidden_text_markers": forbidden_4_1[:40], "prompt": prompt_4_1[:800]},
+                "library fixture AI semantic allowlist leaked dormitory-specific default labels",
+            )
+        elif stage_name == "general_dormitory_fixture":
+            _record_assertion(
+                stage,
+                "general_dormitory_ai_prompt_allows_dormitory_terms",
+                any("宿舍" in label for label in semantic_4_1) and any("报修" in label for label in semantic_4_1),
+                {"semantic_labels": semantic_4_1[:40], "forbidden_text_markers": forbidden_4_1[:40]},
+                "dormitory fixture AI prompt did not keep dormitory-domain labels in the semantic allowlist",
+            )
+            _record_assertion(
+                stage,
+                "general_dormitory_ai_prompt_forbids_library_leakage",
+                all(term in forbidden_4_1 for term in ("图书", "借阅", "归还")),
+                forbidden_4_1,
+                "dormitory fixture AI prompt no longer blocks library-domain leakage terms",
+            )
+        prepare_figures_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "prepare-figures",
+            "--config",
+            str(config_path),
+        ]
+        prepare_figures_result, _, _ = _run_command(prepare_figures_cmd, "12-prepare-figures-auto-review", logs_dir)
+        stage["commands"].append(prepare_figures_result)
+        _require(prepare_figures_result["returncode"] == 0, "prepare-figures failed while checking automatic review-state request")
+        refreshed_ctx_after_figures = load_workspace_context(config_path)
+        refreshed_figure_map = refreshed_ctx_after_figures["config"].get("figure_map") or {}
+        prompt_manifest_path = workspace_root / "docs" / "images" / "generated_ai" / "prompt_manifest.json"
+        prompt_manifest_payload = read_json(prompt_manifest_path) if prompt_manifest_path.exists() else {"figures": {}}
+        for figure_no in sorted(ai_mainline_figures):
+            figure_cfg = refreshed_figure_map.get(figure_no) or {}
+            _record_assertion(
+                stage,
+                f"{stage_name}_ai_renderer_mainline::{figure_no}",
+                str(figure_cfg.get("renderer") or "") == "ai-image",
+                figure_cfg.get("renderer"),
+                f"{stage_name} figure {figure_no} did not switch to the AI image renderer mainline",
+            )
+            prompt_entry = ((prompt_manifest_payload.get("figures") or {}).get(figure_no) or {})
+            _record_assertion(
+                stage,
+                f"{stage_name}_ai_prompt_manifest_entry::{figure_no}",
+                bool(prompt_entry),
+                prompt_entry,
+                f"{stage_name} figure {figure_no} did not keep a prompt manifest entry for the AI mainline",
+            )
+            if figure_no == "5.1":
+                prompt_manifest_text = str(prompt_entry.get("prompt") or "")
+                _record_assertion(
+                    stage,
+                    f"{stage_name}_ai_prompt_manifest_5_1_three_layer_contract",
+                    _has_5_1_three_layer_contract(prompt_manifest_text),
+                    prompt_manifest_text,
+                    f"{stage_name} figure 5.1 prompt manifest did not preserve the three-layer contract",
+                )
+        for figure_no in ("4.2", "4.6"):
+            figure_cfg = refreshed_figure_map.get(figure_no) or {}
+            library_id, diagram_type, template_level = expected_reference_contracts[figure_no]
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_library_id::{figure_no}",
+                str(figure_cfg.get("reference_library_id") or "") == library_id,
+                figure_cfg.get("reference_library_id"),
+                f"{stage_name} figure {figure_no} did not bind to the expected reference library",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_diagram_type::{figure_no}",
+                str(figure_cfg.get("reference_diagram_type") or "") == diagram_type,
+                figure_cfg.get("reference_diagram_type"),
+                f"{stage_name} figure {figure_no} did not bind to the expected reference diagram type",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_template_level::{figure_no}",
+                str(figure_cfg.get("reference_template_level") or "") == template_level,
+                figure_cfg.get("reference_template_level"),
+                f"{stage_name} figure {figure_no} did not keep the expected reference template level",
+            )
+            template_input_rel = str(figure_cfg.get("reference_template_input") or "").strip()
+            template_input_path = workspace_root / template_input_rel if template_input_rel else workspace_root / "__missing__"
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_template_input_present::{figure_no}",
+                bool(template_input_rel) and template_input_path.exists(),
+                template_input_rel,
+                f"{stage_name} figure {figure_no} did not emit a reference template input sidecar",
+            )
+            if template_input_rel and template_input_path.exists():
+                template_input = read_json(template_input_path)
+                _record_assertion(
+                    stage,
+                    f"{stage_name}_reference_template_input_type::{figure_no}",
+                    str(template_input.get("diagram_type") or "") == diagram_type,
+                    template_input.get("diagram_type"),
+                    f"{stage_name} figure {figure_no} emitted a mismatched reference template input type",
+                )
+            instantiated_source_rel = str(figure_cfg.get("reference_instantiated_source") or "").strip()
+            instantiated_source_path = workspace_root / instantiated_source_rel if instantiated_source_rel else workspace_root / "__missing__"
+            _record_assertion(
+                stage,
+                f"{stage_name}_reference_instantiated_source_present::{figure_no}",
+                bool(instantiated_source_rel) and instantiated_source_path.exists(),
+                instantiated_source_rel,
+                f"{stage_name} figure {figure_no} did not emit an instantiated reference source file",
+            )
+            _record_assertion(
+                stage,
+                f"{stage_name}_retained_deterministic_renderer::{figure_no}",
+                str(figure_cfg.get("renderer") or "") == "reference-source",
+                figure_cfg.get("renderer"),
+                f"{stage_name} figure {figure_no} did not keep the retained deterministic reference-source mainline",
+            )
+            if figure_no == "4.6" and instantiated_source_rel and instantiated_source_path.exists():
+                plantuml_svg_path = instantiated_source_path.with_suffix(".svg")
+                svg_text = plantuml_svg_path.read_text(encoding="utf-8", errors="replace") if plantuml_svg_path.exists() else ""
+                _record_assertion(
+                    stage,
+                    f"{stage_name}_sequence_svg_cjk_font_stack::{figure_no}",
+                    "font-family=\"WenQuanYi Zen Hei, DejaVu Sans, sans-serif\"" in svg_text,
+                    plantuml_svg_path.name if plantuml_svg_path.exists() else "__missing__",
+                    f"{stage_name} figure {figure_no} svg did not preserve the patched CJK font stack",
+                )
+        review_state_after_prepare_figures = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_prepare_figures_auto_review",
+            review_state_after_prepare_figures.get("status") == "pending" and review_state_after_prepare_figures.get("review_type") == "figure_review_required",
+            review_state_after_prepare_figures,
+            "prepare-figures did not automatically request figure_review_required",
+        )
+        figures_clear_result, _, _ = _run_command(review_clear_cmd, "13-review-state-clear-after-figures", logs_dir)
+        stage["commands"].append(figures_clear_result)
+        _require(figures_clear_result["returncode"] == 0, "review-state clear failed after automatic prepare-figures review request")
+        start_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "start-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+        ]
+        start_result, _, _ = _run_command(start_cmd, "14-start-chapter-prereq", logs_dir)
+        stage["commands"].append(start_result)
+        _require(start_result["returncode"] == 0, "start-chapter failed while preparing chapter review auto-hook check")
+        draft_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "finalize-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+            "--status",
+            "drafted",
+        ]
+        draft_result, _, _ = _run_command(draft_cmd, "15-finalize-chapter-drafted-prereq", logs_dir)
+        stage["commands"].append(draft_result)
+        _require(draft_result["returncode"] == 0, "finalize-chapter --status drafted failed while preparing chapter review auto-hook check")
+        polish_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "finalize-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+            "--status",
+            "polished",
+        ]
+        polish_result, _, _ = _run_command(polish_cmd, "16-finalize-chapter-polished-auto-review", logs_dir)
+        stage["commands"].append(polish_result)
+        _require(polish_result["returncode"] == 0, "finalize-chapter --status polished failed while checking automatic chapter review request")
+        review_state_after_polish = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_finalize_chapter_polished_auto_review",
+            review_state_after_polish.get("status") == "pending" and review_state_after_polish.get("review_type") == "chapter_review_required",
+            review_state_after_polish,
+            "finalize-chapter --status polished did not automatically request chapter_review_required",
+        )
+        reviewed_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "finalize-chapter",
+            "--config",
+            str(config_path),
+            "--chapter",
+            "02-系统开发工具及技术介绍.md",
+            "--status",
+            "reviewed",
+        ]
+        reviewed_result, _, _ = _run_command(reviewed_cmd, "17-finalize-chapter-reviewed-auto-clear", logs_dir)
+        stage["commands"].append(reviewed_result)
+        _require(reviewed_result["returncode"] == 0, "finalize-chapter --status reviewed failed while checking chapter review auto-clear")
+        review_state_after_reviewed = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_finalize_chapter_reviewed_auto_clear",
+            review_state_after_reviewed.get("status") == "clear" and not review_state_after_reviewed.get("active"),
+            review_state_after_reviewed,
+            "finalize-chapter --status reviewed did not clear the matching chapter review gate",
+        )
+        prepare_figures_blocking_result, _, _ = _run_command(prepare_figures_cmd, "18-prepare-figures-auto-review-blocking-release", logs_dir)
+        stage["commands"].append(prepare_figures_blocking_result)
+        _require(prepare_figures_blocking_result["returncode"] == 0, "prepare-figures failed while preparing release review priority checks")
+        release_build_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "release-build",
+            "--config",
+            str(config_path),
+        ]
+        release_build_result, _, release_build_stderr = _run_command(release_build_cmd, "19-release-build-blocked-by-figure-review", logs_dir)
+        stage["commands"].append(release_build_result)
+        _record_assertion(
+            stage,
+            f"{stage_name}_release_build_blocked_by_figure_review",
+            release_build_result["returncode"] != 0 and "figure review gate" in release_build_stderr,
+            {
+                "returncode": release_build_result["returncode"],
+                "stderr": release_build_stderr,
+            },
+            "release-build should stop while figure_review_required is still pending",
+        )
+        figures_clear_result, _, _ = _run_command(review_clear_cmd, "20-review-state-clear-before-release-verify", logs_dir)
+        stage["commands"].append(figures_clear_result)
+        _require(figures_clear_result["returncode"] == 0, "review-state clear failed before release-verify priority check")
+        prepare_figures_again_result, _, _ = _run_command(prepare_figures_cmd, "21-prepare-figures-auto-review-before-release-verify", logs_dir)
+        stage["commands"].append(prepare_figures_again_result)
+        _require(prepare_figures_again_result["returncode"] == 0, "prepare-figures failed before release-verify priority check")
+        release_verify_cmd = [
+            sys.executable,
+            str(_bundle_cli_path()),
+            "release-verify",
+            "--config",
+            str(config_path),
+        ]
+        release_verify_blocked_result, _, release_verify_blocked_stderr = _run_command(
+            release_verify_cmd,
+            "22-release-verify-blocked-by-figure-review",
             logs_dir,
         )
-        stage["commands"].append(ai_prepare_result)
-        _require(ai_prepare_result["returncode"] == 0, "fixture prepare-ai-figures --dry-run failed for reference-guide workflow")
-
-        ai_summary_path = fixture_workspace / "word_output" / "ai_figure_prepare_summary.json"
-        ai_prompt_manifest_path = fixture_workspace / "docs" / "images" / "generated_ai" / "prompt_manifest.json"
-        for path in (ai_summary_path, ai_prompt_manifest_path):
-            assertion = {"label": f"fixture_ai_artifact:{path.name}", "ok": path.exists(), "path": str(path)}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"fixture AI figure artifact missing: {path}")
-
-        ai_summary = read_json(ai_summary_path)
-        ai_prepared = list(ai_summary.get("prepared_figures") or [])
-        ai_manifest = read_json(ai_prompt_manifest_path)
-        ai_manifest_entry = ((ai_manifest.get("figures") or {}).get("5.1") or {})
-        expected_reference_rel = str(mapped_figure5_path.relative_to(fixture_workspace))
-        for label, ok, actual in (
-            ("fixture_ai_prepare_dry_run_status", len(ai_prepared) == 1, len(ai_prepared)),
-            (
-                "fixture_ai_prepare_reference_path",
-                ((ai_manifest_entry.get("reference_images") or [{}])[0].get("path") == expected_reference_rel),
-                ((ai_manifest_entry.get("reference_images") or [{}])[0].get("path")),
-            ),
-            (
-                "fixture_ai_prepare_reference_guide_name",
-                ((ai_manifest_entry.get("reference_guides") or [{}])[0].get("guide_name") == manual_guide_name),
-                ((ai_manifest_entry.get("reference_guides") or [{}])[0].get("guide_name")),
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture AI reference-guide prompt manifest regression failed")
-
-        post_ai_prepare_config = read_json(config_path)
-        post_ai_prepare_figure_cfg = (post_ai_prepare_config.get("figure_map") or {}).get("5.1", {})
-        assertion = {
-            "label": "fixture_ai_prepare_does_not_write_figure_map",
-            "ok": str(post_ai_prepare_figure_cfg.get("renderer") or "") != "ai-image",
-            "actual": str(post_ai_prepare_figure_cfg.get("renderer") or ""),
-        }
-        stage["assertions"].append(assertion)
-        _require(assertion["ok"], "prepare-ai-figures should not be the final figure_map writer")
-
-        ai_preflight_cmd = [sys.executable, str(cli_path), "release-preflight", "--config", str(config_path)]
-        ai_preflight_result, ai_preflight_stdout, _ = _run_command(
-            ai_preflight_cmd,
-            "13-release-preflight-ai-override-missing-image",
-            logs_dir,
+        stage["commands"].append(release_verify_blocked_result)
+        _record_assertion(
+            stage,
+            f"{stage_name}_release_verify_blocked_by_figure_review",
+            release_verify_blocked_result["returncode"] != 0 and "pending review gate" in release_verify_blocked_stderr,
+            {
+                "returncode": release_verify_blocked_result["returncode"],
+                "stderr": release_verify_blocked_stderr,
+            },
+            "release-verify should stop while figure_review_required is still pending",
         )
-        stage["commands"].append(ai_preflight_result)
-        for label, ok, actual in (
-            ("fixture_ai_preflight_missing_status", ai_preflight_result["returncode"] != 0, ai_preflight_result["returncode"]),
-            (
-                "fixture_ai_preflight_missing_section",
-                "Blocking AI figure override issues:" in ai_preflight_stdout,
-                "Blocking AI figure override issues:" in ai_preflight_stdout,
-            ),
-            (
-                "fixture_ai_preflight_missing_figure_no",
-                "5.1" in ai_preflight_stdout,
-                "5.1" in ai_preflight_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture AI override blocking regression did not trigger as expected")
-
-        current_ai_config = read_json(config_path)
-        ai_output_rel, ai_output_path = ai_figure_output_paths(current_ai_config, fixture_workspace, "5.1")
-        ai_output_path.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", (640, 360), (255, 255, 255)).save(ai_output_path)
-
-        ai_register_cmd = [sys.executable, str(cli_path), "prepare-figures", "--config", str(config_path)]
-        ai_register_result, _, _ = _run_command(
-            ai_register_cmd,
-            "14-prepare-figures-register-ai-override",
-            logs_dir,
+        figures_clear_again_result, _, _ = _run_command(review_clear_cmd, "23-review-state-clear-before-final-delivery", logs_dir)
+        stage["commands"].append(figures_clear_again_result)
+        _require(figures_clear_again_result["returncode"] == 0, "review-state clear failed before final delivery review check")
+        release_verify_result, _, _ = _run_command(release_verify_cmd, "24-release-verify-final-delivery-review", logs_dir)
+        stage["commands"].append(release_verify_result)
+        _require(release_verify_result["returncode"] == 0, "release-verify failed while checking final delivery review request")
+        _record_ordinary_artifact_isolation_assertions(
+            stage,
+            stage_name=stage_name,
+            workspace_root=workspace_root,
+            config_path=config_path,
+            include_ordinary_family_terms=stage_name == "general_system_fixture",
         )
-        stage["commands"].append(ai_register_result)
-        _require(ai_register_result["returncode"] == 0, "fixture prepare-figures failed while registering prepared AI override")
-
-        ai_registered_config = read_json(config_path)
-        ai_registered_figure_cfg = (ai_registered_config.get("figure_map") or {}).get("5.1", {})
-        for label, ok, actual in (
-            ("fixture_ai_registered_renderer", str(ai_registered_figure_cfg.get("renderer") or "") == "ai-image", ai_registered_figure_cfg),
-            ("fixture_ai_registered_path", str(ai_registered_figure_cfg.get("path") or "") == ai_output_rel, ai_registered_figure_cfg),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "prepare-figures did not register the prepared AI override into figure_map")
-
-        ai_restored_preflight_cmd = [sys.executable, str(cli_path), "release-preflight", "--config", str(config_path)]
-        ai_restored_preflight_result, ai_restored_preflight_stdout, _ = _run_command(
-            ai_restored_preflight_cmd,
-            "15-release-preflight-ai-override-ready",
-            logs_dir,
+        review_state_after_release_verify = read_json(workspace_root / "docs" / "workflow" / "review_state.json")
+        _record_assertion(
+            stage,
+            f"{stage_name}_release_verify_final_delivery_review",
+            review_state_after_release_verify.get("status") == "pending"
+            and review_state_after_release_verify.get("review_type") == "final_delivery_pending_review",
+            review_state_after_release_verify,
+            "release-verify did not request final_delivery_pending_review after earlier review gates were cleared",
         )
-        stage["commands"].append(ai_restored_preflight_result)
-        for label, ok, actual in (
-            ("fixture_ai_preflight_ready_status", ai_restored_preflight_result["returncode"] == 0, ai_restored_preflight_result["returncode"]),
-            (
-                "fixture_ai_preflight_ready_none",
-                "Blocking AI figure override issues:\n  - none" in ai_restored_preflight_stdout,
-                "Blocking AI figure override issues:\n  - none" in ai_restored_preflight_stdout,
-            ),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "prepared AI override did not clear release-preflight blocking state")
-
-        brief_dir = fixture_workspace / "docs" / "writing" / "chapter_briefs"
-        packet_dir = fixture_workspace / "docs" / "writing" / "chapter_packets"
-        chapter_queue_path = fixture_workspace / "docs" / "writing" / "chapter_queue.json"
-        brief5 = brief_dir / "05-系统实现.md"
-        brief6 = brief_dir / "06-系统测试.md"
-        packet5 = packet_dir / "05-系统实现.md"
-        packet6 = packet_dir / "06-系统测试.md"
-
-        for path in (brief5, brief6, packet5, packet6, chapter_queue_path):
-            stage["assertions"].append({"label": f"exists:{path.name}", "ok": path.exists(), "path": str(path)})
-            _require(path.exists(), f"expected fixture artifact missing: {path}")
-
-        brief5_text = brief5.read_text(encoding="utf-8")
-        brief6_text = brief6.read_text(encoding="utf-8")
-        packet5_text = packet5.read_text(encoding="utf-8")
-        packet6_text = packet6.read_text(encoding="utf-8")
-
-        for expected in CHAPTER5_BRIEF_EXPECTED:
-            assertion = _assert_contains(brief5_text, expected, f"brief5:{expected}")
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture Chapter 5 brief is missing code screenshot constraints")
-        for expected in CHAPTER5_PACKET_EXPECTED:
-            assertion = _assert_contains(packet5_text, expected, f"packet5:{expected}")
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture Chapter 5 packet is missing inline code screenshot rules")
-        for expected in CHAPTER6_BRIEF_EXPECTED:
-            assertion = _assert_contains(brief6_text, expected, f"brief6:{expected}")
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture Chapter 6 brief is missing test-evidence constraints")
-        for expected in CHAPTER6_PACKET_EXPECTED:
-            assertion = _assert_contains(packet6_text, expected, f"packet6:{expected}")
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "fixture Chapter 6 packet is missing testing chapter rules")
-
-        queue = read_json(chapter_queue_path)
-        entries = {entry.get("chapter"): entry for entry in queue.get("chapters", [])}
-        for chapter in ("05-系统实现.md", "06-系统测试.md"):
-            entry = entries.get(chapter) or {}
-            packet_status = str(entry.get("packet_outline_status") or "")
-            assertion = {
-                "label": f"chapter_queue:{chapter}:packet_outline_status",
-                "ok": packet_status == "current",
-                "actual": packet_status,
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"{chapter} packet_outline_status is not current in fixture workspace")
-
+        final_clear_result, _, _ = _run_command(review_clear_cmd, "25-review-state-clear-after-release-verify", logs_dir)
+        stage["commands"].append(final_clear_result)
+        _require(final_clear_result["returncode"] == 0, "review-state clear failed after final delivery review request")
     except SelftestFailure as exc:
         stage["status"] = 1
         stage["error"] = str(exc)
 
+    return stage
+
+
+def _ordinary_system_coverage_summary(result: dict[str, Any]) -> dict[str, Any]:
+    stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    stage_status: dict[str, int | None] = {}
+    for stage_name in stage_names:
+        if stage_name not in result:
+            stage_status[stage_name] = None
+            continue
+        stage_status[stage_name] = int((result.get(stage_name) or {}).get("status") or 0)
+    all_passed = all(status == 0 for status in stage_status.values())
+    covered_families = [entry["project_family"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    return {
+        "status": 0 if all_passed else 1,
+        "validated_fixture_count": len(GENERAL_SYSTEM_FIXTURE_COVERAGE),
+        "covered_project_families": covered_families,
+        "stable_module_families": list(GENERAL_SYSTEM_MODULE_FAMILIES),
+        "stable_test_table_contract": list(GENERAL_SYSTEM_TEST_TABLE_FAMILIES),
+        "fixture_stages": GENERAL_SYSTEM_FIXTURE_COVERAGE,
+        "stage_status": stage_status,
+        "pending_edge_families": [],
+    }
+
+
+def ordinary_system_coverage_contract_summary() -> dict[str, Any]:
+    covered_families = [entry["project_family"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    return {
+        "validated_fixture_count": len(GENERAL_SYSTEM_FIXTURE_COVERAGE),
+        "covered_project_families": covered_families,
+        "stable_module_families": list(GENERAL_SYSTEM_MODULE_FAMILIES),
+        "stable_test_table_contract": list(GENERAL_SYSTEM_TEST_TABLE_FAMILIES),
+        "fixture_stages": GENERAL_SYSTEM_FIXTURE_COVERAGE,
+        "pending_edge_families": [],
+    }
+
+
+def _write_selftest_summary_checkpoint(result: dict[str, Any]) -> None:
+    stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    if any(stage_name in result for stage_name in stage_names):
+        result["ordinary_system_coverage_summary"] = _ordinary_system_coverage_summary(result)
+    write_json(Path(result["summary_json"]), result)
+
+
+def _finalize_selftest_summary(result: dict[str, Any]) -> None:
+    stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
+    if any(stage_name in result for stage_name in stage_names):
+        result["ordinary_system_coverage_summary"] = _ordinary_system_coverage_summary(result)
+
+
+def _run_reference_library_stage(out_root: Path) -> dict[str, Any]:
+    stage: dict[str, Any] = {
+        "name": "reference_library",
+        "assertions": [],
+        "status": 0,
+        "error": "",
+    }
+    try:
+        records = load_reference_library_records()
+        summary = summarize_reference_library()
+        _record_assertion(
+            stage,
+            "reference_library_record_count",
+            len(records) == 8,
+            len(records),
+            "reference library record count regressed",
+        )
+        _record_assertion(
+            stage,
+            "reference_library_workflow_ready_count",
+            summary.get("workflow_ready_count") == 8,
+            summary.get("workflow_ready_count"),
+            "reference library workflow-ready count regressed",
+        )
+        _record_assertion(
+            stage,
+            "reference_library_distribution",
+            summary.get("libraries") == {"drawio": 6, "dbdia-er": 1, "plantuml": 1},
+            summary.get("libraries"),
+            "reference library distribution regressed",
+        )
+        for record in records:
+            _record_assertion(
+                stage,
+                f"reference_library_primary_export_present::{record.diagram_slug}",
+                bool(record.primary_export),
+                record.primary_export,
+                f"reference library primary export missing for {record.diagram_slug}",
+            )
+            _record_assertion(
+                stage,
+                f"reference_library_sample_input_present::{record.diagram_slug}",
+                isinstance(record.sample_input, dict) and len(record.sample_input) > 0,
+                record.sample_input,
+                f"reference library sample_input missing for {record.diagram_slug}",
+            )
+            _record_assertion(
+                stage,
+                f"reference_library_template_level_present::{record.diagram_slug}",
+                bool(record.template_level),
+                record.template_level,
+                f"reference library template_level missing for {record.diagram_slug}",
+            )
+    except SelftestFailure:
+        raise
+    except Exception as exc:
+        raise SelftestFailure(str(exc)) from exc
+    return stage
+
+
+def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
+    stage: dict[str, Any] = {
+        "name": "intake_detection",
+        "assertions": [],
+        "status": 0,
+        "error": "",
+    }
+    edge_project = out_root / "split_layout_detection_fixture_project"
+    try:
+        frontend_root = edge_project / "student-dormitory-vue"
+        backend_root = edge_project / "student-dormitory-java"
+        (frontend_root / "src" / "api").mkdir(parents=True, exist_ok=True)
+        (frontend_root / "src" / "layout").mkdir(parents=True, exist_ok=True)
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "controller").mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "entity").mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        (frontend_root / "package.json").write_text(
+            json.dumps(
+                {
+                    "dependencies": {
+                        "vue": "2.6.10",
+                        "vue-router": "3.0.6",
+                        "axios": "0.18.1",
+                        "element-ui": "2.13.2",
+                    }
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (frontend_root / "src" / "api" / "major.js").write_text(
+            "import request from '@/utils/request'\nexport function listMajor() { return request({ url: '/api/major/list' }) }\n",
+            encoding="utf-8",
+        )
+        (frontend_root / "src" / "api" / "dormRoom.js").write_text(
+            "import request from '@/utils/request'\n"
+            "export function listDormRoom() { return request({ url: '/api/dormRoom/list' }) }\n"
+            "export function listRepair() { return request({ url: '/api/repair/list' }) }\n",
+            encoding="utf-8",
+        )
+        (frontend_root / "src" / "layout" / "index.vue").write_text("<template><div>layout</div></template>\n", encoding="utf-8")
+        (backend_root / "pom.xml").write_text(
+            "\n".join(
+                [
+                    "<project>",
+                    "  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>2.4.4</version></parent>",
+                    "  <dependencies>",
+                    "    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>",
+                    "    <dependency><groupId>com.baomidou</groupId><artifactId>mybatis-plus-boot-starter</artifactId><version>3.4.2</version></dependency>",
+                    "  </dependencies>",
+                    "</project>",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "DemoApplication.java").write_text(
+            "package com.example;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n@SpringBootApplication\npublic class DemoApplication {}\n",
+            encoding="utf-8",
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "controller" / "MajorController.java").write_text(
+            "package com.example.web.major.controller;\n"
+            "import org.springframework.web.bind.annotation.GetMapping;\n"
+            "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            "import org.springframework.web.bind.annotation.RestController;\n"
+            "@RestController\n@RequestMapping(\"/api/major\")\n"
+            "public class MajorController {\n"
+            "  @GetMapping(\"/list\") public String list() { return \"ok\"; }\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        (backend_root / "src" / "main" / "java" / "com" / "example" / "web" / "major" / "entity" / "SchoolMajor.java").write_text(
+            "package com.example.web.major.entity;\n"
+            "import com.baomidou.mybatisplus.annotation.TableField;\n"
+            "import com.baomidou.mybatisplus.annotation.TableId;\n"
+            "import com.baomidou.mybatisplus.annotation.TableName;\n"
+            "@TableName(\"school_major\")\n"
+            "public class SchoolMajor {\n"
+            "  @TableId private Long majorId;\n"
+            "  private Long collageId;\n"
+            "  private String majorName;\n"
+            "  @TableField(exist = false) private String collageName;\n"
+            "}\n",
+            encoding="utf-8",
+        )
+
+        source_paths = detect_source_paths(edge_project, "")
+        stack = detect_stack(edge_project, source_paths, "")
+        entity_details = _backend_entity_class_details(edge_project, source_paths.get("backend"))
+        frontend_entity_details = _frontend_api_entity_details(edge_project, source_paths.get("frontend"))
+        school_major = next((item for item in entity_details if item.get("table") == "school_major"), {})
+        column_names = [str(item.get("name") or "") for item in school_major.get("columns") or []]
+        frontend_entity_labels = [str(item.get("label") or "") for item in frontend_entity_details]
+
+        exam_project = out_root / "online_exam_detection_fixture_project"
+        (exam_project / "backend" / "src" / "main" / "java" / "com" / "example" / "controller").mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        (exam_project / "frontend").mkdir(parents=True, exist_ok=True)
+        (exam_project / "doc" / "sql").mkdir(parents=True, exist_ok=True)
+        (exam_project / "frontend" / "package.json").write_text(
+            json.dumps({"dependencies": {"vue": "2.6.14", "axios": "0.21.1"}}, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        (exam_project / "backend" / "pom.xml").write_text(
+            "\n".join(
+                [
+                    "<project>",
+                    "  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>2.3.12.RELEASE</version></parent>",
+                    "  <dependencies><dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency></dependencies>",
+                    "</project>",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (exam_project / "backend" / "src" / "main" / "java" / "com" / "example" / "controller" / "ExamController.java").write_text(
+            "package com.example.controller;\n"
+            "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            "import org.springframework.web.bind.annotation.RestController;\n"
+            "@RestController\n@RequestMapping(\"/api/exam\")\n"
+            "public class ExamController {}\n",
+            encoding="utf-8",
+        )
+        (exam_project / "doc" / "sql" / "exam.sql").write_text(
+            "\n".join(
+                [
+                    "CREATE TABLE exam (exam_id bigint primary key, exam_name varchar(255));",
+                    "CREATE TABLE question (question_id bigint primary key, question_name varchar(255), question_type_id bigint);",
+                    "CREATE TABLE question_type (type_id bigint primary key, type_name varchar(255));",
+                    "CREATE TABLE question_option (option_id bigint primary key, question_id bigint, option_name varchar(255));",
+                    "CREATE TABLE exam_record (exam_record_id bigint, exam_id bigint, exam_joiner_id bigint, PRIMARY KEY USING BTREE (exam_record_id)) COMMENT='考试记录表';",
+                    "CREATE TABLE exam_record_level (level_id bigint primary key, level_name varchar(255));",
+                    "CREATE TABLE product (product_id bigint primary key comment '主键,编号', product_name varchar(255) comment '商品,名称', category_id bigint comment '分类ID') COMMENT='商品表';",
+                    "CREATE TABLE category (category_id bigint primary key, category_name varchar(255)) DEFAULT CHARSET=utf8mb4 COMMENT='分类表;业务''分类';",
+                    "CREATE TABLE `demo`.`audit_log` (log_id bigint primary key, exam_id bigint, action_name varchar(255)) ENGINE=InnoDB COMMENT='审计日志表';",
+                    "-- CREATE TABLE ghost (ghost_id bigint primary key, user_id bigint) COMMENT='幽灵表';",
+                    "/* CREATE TABLE shadow_log (shadow_id bigint primary key) COMMENT='影子日志表'; */",
+                    "CREATE TABLE hibernate_sequence (next_val bigint);",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        exam_workspace = out_root / "online_exam_detection_fixture_workspace"
+        (exam_workspace / "workflow" / "configs").mkdir(parents=True, exist_ok=True)
+        write_json(
+            exam_workspace / "workflow" / "configs" / "project_manifest.json",
+            {
+                "project_root": str(exam_project),
+                "source_paths": {
+                    "frontend": "frontend",
+                    "backend": "backend",
+                    "database": "doc/sql/exam.sql",
+                },
+            },
+        )
+        exam_config = {
+            "metadata": {"title": "在线考试系统"},
+            "project_manifest": "workflow/configs/project_manifest.json",
+            "image_generation": {"enabled": True},
+            "semantics": {
+                "profile_json": "docs/writing/semantic_profile.json",
+                "enable_builtin_domain_packs": False,
+            },
+        }
+        exam_semantic_profile_path = exam_workspace / "docs" / "writing" / "semantic_profile.json"
+        write_json(exam_semantic_profile_path, _load_profile_example("online_exam"))
+        exam_semantic_profile = load_semantic_profile(exam_config, exam_workspace)
+        exam_frontend_details = _frontend_api_entity_details(
+            exam_project,
+            "frontend",
+            exam_semantic_profile,
+            enable_builtin_domain_packs=False,
+        )
+        exam_entity_labels = [str(item.get("label") or "") for item in exam_frontend_details]
+        exam_ai_specs = resolved_ai_figure_entries(exam_config, exam_workspace)
+        exam_ai_labels = [str(item) for item in exam_ai_specs.get("4.1", {}).get("semantic_labels") or []]
+        exam_ai_text = "\n".join(exam_ai_labels)
+        exam_5_1_prompt = str(exam_ai_specs.get("5.1", {}).get("prompt") or "")
+        exam_sql_details = _parse_sql_table_details(exam_project / "doc" / "sql" / "exam.sql")
+        exam_sql_selected = _select_sql_er_table_details(
+            exam_sql_details,
+            exam_semantic_profile,
+            enable_builtin_domain_packs=False,
+        )
+        exam_sql_dsl = _build_generic_er_dsl(
+            exam_sql_selected,
+            [],
+            max_relationships=8,
+            max_columns_per_entity=4,
+            semantic_profile=exam_semantic_profile,
+            enable_builtin_domain_packs=False,
+        )
+        generic_sql_selected = _select_sql_er_table_details(exam_sql_details)
+        generic_sql_dsl = _build_generic_er_dsl(
+            generic_sql_selected,
+            [],
+            max_relationships=8,
+            max_columns_per_entity=4,
+        )
+        question_no_profile_config = {
+            "metadata": {"title": "Question Feedback System"},
+            "project_manifest": "workflow/configs/project_manifest.json",
+            "image_generation": {"enabled": True},
+            "semantics": {
+                "profile_json": "docs/writing/semantic_profile.json",
+                "enable_builtin_domain_packs": False,
+            },
+        }
+        question_no_profile_workspace = out_root / "question_feedback_no_profile_workspace"
+        (question_no_profile_workspace / "workflow" / "configs").mkdir(parents=True, exist_ok=True)
+        write_json(
+            question_no_profile_workspace / "workflow" / "configs" / "project_manifest.json",
+            {
+                "project_root": str(exam_project),
+                "source_paths": {
+                    "frontend": "frontend",
+                    "backend": "backend",
+                    "database": "doc/sql/exam.sql",
+                },
+            },
+        )
+        question_no_profile = empty_semantic_profile(
+            source_path=question_no_profile_workspace / "docs" / "writing" / "semantic_profile.json",
+            exists=False,
+        )
+        question_no_profile_details = _frontend_api_entity_details(
+            exam_project,
+            "frontend",
+            question_no_profile,
+            enable_builtin_domain_packs=False,
+        )
+        question_no_profile_labels = [str(item.get("label") or "") for item in question_no_profile_details]
+        question_no_profile_ai_specs = resolved_ai_figure_entries(question_no_profile_config, question_no_profile_workspace)
+        question_no_profile_ai_labels = [
+            str(item)
+            for item in (question_no_profile_ai_specs.get("4.1", {}).get("semantic_labels") or [])
+        ]
+        product_sql_detail = next((item for item in exam_sql_details if item.get("table") == "product"), {})
+        category_sql_detail = next((item for item in exam_sql_details if item.get("table") == "category"), {})
+        audit_sql_detail = next((item for item in exam_sql_details if item.get("table") == "audit_log"), {})
+        embedded_config = {
+            "metadata": {"title": "Embedded Device Monitoring System"},
+            "project_manifest": "workflow/configs/project_manifest.json",
+            "image_generation": {"enabled": True},
+            "semantics": {
+                "profile_json": "docs/writing/semantic_profile.json",
+                "enable_builtin_domain_packs": False,
+            },
+        }
+        embedded_workspace = out_root / "embedded_monitoring_detection_fixture_workspace"
+        (embedded_workspace / "workflow" / "configs").mkdir(parents=True, exist_ok=True)
+        write_json(
+            embedded_workspace / "workflow" / "configs" / "project_manifest.json",
+            {
+                "project_root": str(exam_project),
+                "source_paths": {
+                    "frontend": "frontend",
+                    "backend": "backend",
+                    "database": "doc/sql/exam.sql",
+                },
+            },
+        )
+        embedded_ai_specs = resolved_ai_figure_entries(embedded_config, embedded_workspace)
+        embedded_forbidden = [str(item) for item in embedded_ai_specs.get("4.1", {}).get("forbidden_text_markers") or []]
+        legacy_pack_workspace = out_root / "legacy_builtin_pack_warning_workspace"
+        (legacy_pack_workspace / "workflow" / "configs").mkdir(parents=True, exist_ok=True)
+        (legacy_pack_workspace / "polished_v3").mkdir(parents=True, exist_ok=True)
+        (legacy_pack_workspace / "docs" / "writing").mkdir(parents=True, exist_ok=True)
+        (legacy_pack_workspace / "docs" / "workflow").mkdir(parents=True, exist_ok=True)
+        write_json(
+            legacy_pack_workspace / "workflow" / "configs" / "project_manifest.json",
+            {
+                "project_root": str(exam_project),
+                "title": "Legacy Traceability Fixture",
+                "chain_platform": "fabric",
+                "source_paths": {},
+                "document_paths": {},
+            },
+        )
+        write_json(
+            legacy_pack_workspace / "workflow" / "configs" / "workspace.json",
+            {
+                "workspace_root": "../..",
+                "project_manifest": "workflow/configs/project_manifest.json",
+                "build": {"input_dir": "polished_v3"},
+                "writing": {
+                    "chapter_queue_json": "docs/writing/chapter_queue.json",
+                    "orchestrator_skill_path": "workflow/skills/thesis-workflow-orchestrator/SKILL.md",
+                    "resume_skill_path": "workflow/skills/thesis-workflow-resume/SKILL.md",
+                },
+                "semantics": {
+                    "profile_json": "docs/writing/semantic_profile.json",
+                    "enable_builtin_domain_packs": True,
+                },
+            },
+        )
+        write_json(legacy_pack_workspace / "docs" / "writing" / "chapter_queue.json", {"chapters": []})
+        write_json(legacy_pack_workspace / "docs" / "workflow" / "review_state.json", {"active": False})
+        legacy_check = run_workspace_check(legacy_pack_workspace / "workflow" / "configs" / "workspace.json")
+        legacy_check_text = "\n".join(str(line) for line in legacy_check.get("lines") or [])
+
+        for label, ok, actual, message in (
+            (
+                "split_layout_frontend_root",
+                source_paths.get("frontend") == "student-dormitory-vue",
+                source_paths,
+                "split frontend root detection regressed",
+            ),
+            (
+                "split_layout_backend_root",
+                source_paths.get("backend") == "student-dormitory-java",
+                source_paths,
+                "split backend root detection regressed",
+            ),
+            (
+                "split_layout_no_vue_api_as_backend",
+                source_paths.get("backend") != "student-dormitory-vue/src/api",
+                source_paths,
+                "Vue src/api was incorrectly selected as backend",
+            ),
+            (
+                "split_layout_frontend_stack",
+                stack.get("frontend_framework") == "vue",
+                stack,
+                "split frontend stack detection regressed",
+            ),
+            (
+                "split_layout_backend_stack",
+                stack.get("backend_framework") == "spring-boot",
+                stack,
+                "split backend stack detection regressed",
+            ),
+            (
+                "split_layout_entity_er_source",
+                "majorId" in column_names and "majorName" in column_names and "collageName" not in column_names,
+                {"entity_details": entity_details, "columns": column_names},
+                "split backend entity scan cannot support generic E-R fallback",
+            ),
+            (
+                "split_layout_frontend_api_er_fallback",
+                "宿舍" in frontend_entity_labels and "报修" in frontend_entity_labels and "专业" in frontend_entity_labels,
+                {"frontend_entity_details": frontend_entity_details, "labels": frontend_entity_labels},
+                "frontend API route scan cannot support generic E-R fallback when database/backend entities are missing",
+            ),
+            (
+                "online_exam_frontend_api_er_fallback",
+                "考试" in exam_entity_labels and "题目" in exam_entity_labels and "考试记录" in exam_entity_labels,
+                {"frontend_entity_details": exam_frontend_details, "labels": exam_entity_labels},
+                "exam/question ordinary-system entities were not localized for generic E-R fallback",
+            ),
+            (
+                "online_exam_ai_prompt_semantics",
+                all(token in exam_ai_text for token in ("考试管理", "题目管理", "考试记录"))
+                and "审计日志表" in exam_ai_text
+                and "分类表" in exam_ai_text
+                and "exam_record" not in exam_ai_text
+                and "question_type" not in exam_ai_text
+                and "category表" not in exam_ai_text
+                and "hibernate_sequence" not in exam_ai_text,
+                {"semantic_labels": exam_ai_labels},
+                "exam/question AI figure semantics leaked raw table names or system sequence tables",
+            ),
+            (
+                "online_exam_ai_5_1_three_layer_contract",
+                _has_5_1_three_layer_contract(exam_5_1_prompt),
+                exam_5_1_prompt,
+                "online exam figure 5.1 prompt did not enforce the three-layer function-structure contract",
+            ),
+            (
+                "online_exam_profile_example_source",
+                ((exam_semantic_profile.get("metadata") or {}).get("owner") == "fixture-example")
+                and ((exam_semantic_profile.get("metadata") or {}).get("project_family") == "online-exam")
+                and ((exam_semantic_profile.get("metadata") or {}).get("review_status") == "reviewed"),
+                exam_semantic_profile.get("metadata"),
+                "online exam semantic profile should come from a fixture/example profile, not selftest hardcoded runtime defaults",
+            ),
+            (
+                "question_no_profile_does_not_mean_exam_question",
+                not any(label in question_no_profile_labels for label in ("考试", "题目", "考试记录", "题目选项"))
+                and not any(label in question_no_profile_ai_labels for label in ("考试管理", "题目管理", "考试记录", "题目选项")),
+                {
+                    "frontend_labels": question_no_profile_labels,
+                    "ai_labels": question_no_profile_ai_labels,
+                },
+                "a no-profile workspace containing question-like names should not inherit exam semantic labels",
+            ),
+            (
+                "online_exam_sql_er_inline_primary_keys",
+                all(
+                    any(str(column.get("name") or "") == key and column.get("is_primary") for column in detail.get("columns") or [])
+                    for detail, key in (
+                        (next((item for item in exam_sql_details if item.get("table") == "exam"), {}), "exam_id"),
+                        (next((item for item in exam_sql_details if item.get("table") == "question"), {}), "question_id"),
+                        (next((item for item in exam_sql_details if item.get("table") == "exam_record"), {}), "exam_record_id"),
+                    )
+                ),
+                {"sql_details": exam_sql_details},
+                "inline SQL primary keys were not marked correctly for generic E-R source generation",
+            ),
+            (
+                "online_exam_sql_er_ignores_commented_tables",
+                all(str(item.get("table") or "") not in {"ghost", "shadow_log"} for item in exam_sql_details),
+                {"sql_details": exam_sql_details},
+                "SQL E-R parser incorrectly parsed CREATE TABLE statements inside SQL comments",
+            ),
+            (
+                "online_exam_sql_er_core_dsl",
+                all(token in exam_sql_dsl for token in ("考试(", "题目(", "考试记录(", "题目选项(", "题目类型("))
+                and "hibernate_sequence" not in exam_sql_dsl
+                and "考试记录 --- 1 --- < 记录 > --- N --- 考试" not in exam_sql_dsl
+                and "考试 --- 1 --- < 产生记录 > --- N --- 考试记录" in exam_sql_dsl
+                and "题目 --- 1 --- < 设置选项 > --- N --- 题目选项" in exam_sql_dsl,
+                exam_sql_dsl,
+                "online exam SQL E-R DSL did not preserve core Chinese entities and valid foreign-key relationships",
+            ),
+            (
+                "generic_sql_er_table_comment_not_column_comment",
+                product_sql_detail.get("label") == "商品表"
+                and any(
+                    str(column.get("name") or "") == "product_id" and str(column.get("label") or "") == "主键,编号"
+                    for column in product_sql_detail.get("columns") or []
+                ),
+                {"product_sql_detail": product_sql_detail},
+                "SQL E-R parser confused column COMMENT with table COMMENT",
+            ),
+            (
+                "generic_sql_er_primary_comment_falls_back_to_identifier",
+                "商品(_商品ID_" in generic_sql_dsl and "商品(_主键_" not in generic_sql_dsl,
+                generic_sql_dsl,
+                "SQL E-R display label should not use generic primary-key comments as entity attributes",
+            ),
+            (
+                "generic_sql_er_default_charset_table",
+                category_sql_detail.get("table") == "category" and category_sql_detail.get("label") == "分类表;业务'分类",
+                {"category_sql_detail": category_sql_detail},
+                "SQL E-R parser failed to parse table options that start with DEFAULT CHARSET or contain semicolons inside comments",
+            ),
+            (
+                "generic_sql_er_record_table_label_not_over_compacted",
+                "考试记录(" in exam_sql_dsl and "考试记录ID" in exam_sql_dsl,
+                exam_sql_dsl,
+                "SQL E-R compact label logic over-trimmed record-table labels such as 考试记录表",
+            ),
+            (
+                "generic_sql_er_schema_qualified_table",
+                audit_sql_detail.get("table") == "audit_log" and audit_sql_detail.get("label") == "审计日志表",
+                {"audit_sql_detail": audit_sql_detail},
+                "SQL E-R parser failed to parse schema-qualified table names",
+            ),
+            (
+                "embedded_title_does_not_trigger_dormitory_domain",
+                not any(term in embedded_forbidden for term in ("宿舍", "床位", "调宿")),
+                {"forbidden_text_markers": embedded_forbidden},
+                "default no-profile AI semantics should not inject dormitory-domain forbidden terms",
+            ),
+            (
+                "builtin_domain_pack_warning_visible",
+                "semantic_compatibility:" in legacy_check_text
+                and "enable_builtin_domain_packs=true" in legacy_check_text
+                and "legacy health-record/traceability compatibility packs" in legacy_check_text,
+                legacy_check_text,
+                "check-workspace did not surface builtin-domain-pack compatibility warning",
+            ),
+        ):
+            _record_assertion(stage, label, ok, actual, message)
+    except SelftestFailure as exc:
+        stage["status"] = 1
+        stage["error"] = str(exc)
+    except Exception as exc:
+        stage["status"] = 1
+        stage["error"] = str(exc)
     return stage
 
 
 def _run_workspace_stage(config_path: Path, out_root: Path) -> dict[str, Any]:
-    logs_dir = out_root / "logs" / "workspace"
-    cli_path = _bundle_cli_path()
-    stage: dict[str, Any] = {
-        "name": "workspace",
-        "config_path": str(config_path),
-        "commands": [],
-        "assertions": [],
-        "status": 0,
-        "error": "",
-        "docx_path": "",
-    }
-
-    try:
-        _require(config_path.exists(), f"workspace config not found: {config_path}")
-
-        resume_cmd = [sys.executable, str(cli_path), "resume", "--config", str(config_path), "--json"]
-        resume_result, resume_stdout, _ = _run_command(resume_cmd, "01-resume", logs_dir)
-        stage["commands"].append(resume_result)
-        _require(resume_result["returncode"] == 0, "resume failed for workspace selftest")
-        resume_payload = json.loads(resume_stdout)
-
-        signature_status = str(resume_payload.get("bundle", {}).get("signature_status") or "")
-        lock_status = str(resume_payload.get("lock", {}).get("state") or "")
-        stage["assertions"].append(
-            {
-                "label": "workspace_signature_status",
-                "ok": signature_status == "current",
-                "actual": signature_status,
-            }
-        )
-        _require(
-            signature_status == "current",
-            f"workspace is drifted; run `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config {config_path}` first",
-        )
-        stage["assertions"].append({"label": "workspace_lock_status", "ok": lock_status == "unlocked", "actual": lock_status})
-        _require(
-            lock_status == "unlocked",
-            f"workspace lock is {lock_status}; inspect with `python3 workflow_bundle/tools/cli.py lock-status --config {config_path}` before selftest",
-        )
-
-        preflight_cmd = [sys.executable, str(cli_path), "release-preflight", "--config", str(config_path)]
-        preflight_result, _, _ = _run_command(preflight_cmd, "02-release-preflight", logs_dir)
-        stage["commands"].append(preflight_result)
-        _require(preflight_result["returncode"] == 0, "release-preflight failed for workspace selftest")
-
-        build_cmd = [
-            sys.executable,
-            str(cli_path),
-            "release-build",
-            "--config",
-            str(config_path),
-            "--output-name",
-            SELFTEST_DOCX_NAME,
-        ]
-        build_result, _, _ = _run_command(build_cmd, "03-release-build", logs_dir)
-        stage["commands"].append(build_result)
-        _require(build_result["returncode"] == 0, "release-build failed for workspace selftest")
-
-        verify_cmd = [
-            sys.executable,
-            str(cli_path),
-            "release-verify",
-            "--config",
-            str(config_path),
-            "--output-name",
-            SELFTEST_DOCX_NAME,
-        ]
-        verify_result, _, _ = _run_command(verify_cmd, "04-release-verify", logs_dir)
-        stage["commands"].append(verify_result)
-        _require(verify_result["returncode"] == 0, "release-verify failed for workspace selftest")
-
-        ctx = load_workspace_context(config_path)
-        output_dir = ctx["workspace_root"] / ctx["config"].get("build", {}).get("output_dir", "word_output")
-        build_summary_path = output_dir / "build_summary.json"
-        release_summary_path = output_dir / "release_summary.json"
-        figure_prepare_summary_path = output_dir / "figure_prepare_summary.json"
-        docx_path = resolve_output_docx_path(config_path, SELFTEST_DOCX_NAME)
-        stage["docx_path"] = str(docx_path)
-
-        for path in (docx_path, build_summary_path, release_summary_path, figure_prepare_summary_path):
-            assertion = {"label": f"exists:{path.name}", "ok": path.exists(), "path": str(path)}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"expected workspace release artifact missing: {path}")
-
-        release_summary = read_json(release_summary_path)
-        citation_verify = release_summary.get("citation_verify", {})
-        anchors_missing = int(citation_verify.get("anchors_missing_bookmarks", -1))
-        ref_fields = int(citation_verify.get("ref_fields", -1))
-        bookmarks = int(citation_verify.get("bookmarks", -1))
-        for label, ok, actual in (
-            ("anchors_missing_bookmarks", anchors_missing == 0, anchors_missing),
-            ("citation_ref_fields_present", ref_fields >= 0, ref_fields),
-            ("citation_bookmarks_present", bookmarks >= 0, bookmarks),
-            ("citation_ref_bookmark_match", ref_fields == bookmarks, f"{ref_fields} vs {bookmarks}"),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"workspace release summary failed assertion: {label}={actual}")
-
-        enabled_static_specs = _enabled_static_specs(ctx["config"])
-        enabled_er_specs = _enabled_er_specs(ctx["config"])
-        enabled_plantuml_specs = _enabled_plantuml_specs(ctx["config"])
-        generated_src_dir = ctx["workspace_root"] / "docs" / "images" / "generated_src"
-        generated_dir = ctx["workspace_root"] / "docs" / "images"
-        for figure_no, static_spec in enabled_static_specs.items():
-            figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
-            assertion = {
-                "label": f"workspace_static_renderer:{figure_no}",
-                "ok": str(figure_cfg.get("renderer") or "") == "static-image",
-                "actual": str(figure_cfg.get("renderer") or ""),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"workspace static figure {figure_no} renderer mismatch: expected static-image")
-
-            output_name = str(static_spec.get("output_name") or "").strip() or _default_static_output_name(figure_no)
-            path = generated_dir / output_name
-            assertion = {
-                "label": f"workspace_static_output:{figure_no}",
-                "ok": path.exists(),
-                "path": str(path),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"workspace static figure output missing for figure {figure_no}: {path}")
-
-        for figure_no, er_spec in enabled_er_specs.items():
-            figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
-            assertion = {
-                "label": f"workspace_er_renderer:{figure_no}",
-                "ok": str(figure_cfg.get("renderer") or "") == "dbdia-er",
-                "actual": str(figure_cfg.get("renderer") or ""),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"workspace er figure {figure_no} renderer mismatch: expected dbdia-er")
-
-            output_name = str(er_spec.get("output_name") or "").strip() or _default_er_output_name(figure_no)
-            stem = Path(output_name).stem
-            for filename in (f"{stem}.dbdia", f"{stem}.dot", f"{stem}.svg"):
-                path = generated_src_dir / filename
-                assertion = {
-                    "label": f"workspace_er_sidecar:{figure_no}:{filename}",
-                    "ok": path.exists(),
-                    "path": str(path),
-                }
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], f"workspace er sidecar missing for figure {figure_no}: {path}")
-
-        for figure_no, plantuml_spec in enabled_plantuml_specs.items():
-            figure_cfg = (ctx["config"].get("figure_map") or {}).get(figure_no, {})
-            assertion = {
-                "label": f"workspace_plantuml_renderer:{figure_no}",
-                "ok": str(figure_cfg.get("renderer") or "") == "plantuml",
-                "actual": str(figure_cfg.get("renderer") or ""),
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"workspace plantuml figure {figure_no} renderer mismatch: expected plantuml")
-
-            output_name = str(plantuml_spec.get("output_name") or "").strip() or _default_plantuml_output_name(figure_no)
-            stem = Path(output_name).stem
-            for filename in (f"{stem}.puml", f"{stem}.svg"):
-                path = generated_src_dir / filename
-                assertion = {
-                    "label": f"workspace_plantuml_sidecar:{figure_no}:{filename}",
-                    "ok": path.exists(),
-                    "path": str(path),
-                }
-                stage["assertions"].append(assertion)
-                _require(assertion["ok"], f"workspace plantuml sidecar missing for figure {figure_no}: {path}")
-
-        chapter5_path = ctx["workspace_root"] / ctx["config"].get("build", {}).get("input_dir", "polished_v3") / "05-系统实现.md"
-        chapter5_text = chapter5_path.read_text(encoding="utf-8") if chapter5_path.exists() else ""
-        chapter5_image_entries: list[dict[str, str]] = []
-        for match in re.finditer(r"!\[(?P<alt>[^\]]*)\]\((?P<path>[^)]+)\)", chapter5_text):
-            rel = str(match.group("path") or "").strip().split()[0] if str(match.group("path") or "").strip() else ""
-            if rel:
-                chapter5_image_entries.append({"alt": str(match.group("alt") or "").strip(), "path": rel})
-        chapter5_image_refs = [entry["path"] for entry in chapter5_image_entries]
-        chapter5_missing_images = [
-            rel for rel in chapter5_image_refs if not (chapter5_path.parent / rel).resolve().exists()
-        ]
-        assertion = {
-            "label": "chapter5_markdown_image_refs_exist",
-            "ok": not chapter5_missing_images,
-            "missing": chapter5_missing_images,
-        }
-        stage["assertions"].append(assertion)
-        _require(assertion["ok"], f"chapter 5 contains broken markdown image refs: {chapter5_missing_images}")
-        chapter5_page_screenshot_refs = [rel for rel in chapter5_image_refs if "docs/images/chapter5/" in rel]
-        project_profile_path = ctx["workspace_root"] / "docs" / "writing" / "project_profile.json"
-        required_page_screenshots = 0
-        chapter5_packet_paths: list[str] = []
-        chapter5_resolved_image_map = {
-            str((chapter5_path.parent / rel).resolve()): rel
-            for rel in chapter5_image_refs
-        }
-        packet_json_path = ctx["workspace_root"] / "docs" / "writing" / "chapter_packets" / "05-系统实现.json"
-        if packet_json_path.exists():
-            packet_payload = read_json(packet_json_path)
-            for item in packet_payload.get("asset_to_section_map", []):
-                if item.get("asset_type") != "figures" or not item.get("required"):
-                    continue
-                workspace_image_path = str(item.get("workspace_image_path", "") or "").strip()
-                if not workspace_image_path:
-                    continue
-                chapter5_packet_paths.append(workspace_image_path)
-        if chapter5_packet_paths:
-            required_page_screenshots = len(chapter5_packet_paths)
-        elif project_profile_path.exists():
-            project_profile = read_json(project_profile_path)
-            for asset in project_profile.get("chapter_profile", {}).get("05-系统实现.md", {}).get("required_assets", []):
-                if asset.get("asset_type") != "figures" or asset.get("kind") != "test-screenshot":
-                    continue
-                required_page_screenshots += int(asset.get("min_count", 1) or 1)
-        if required_page_screenshots > 0:
-            if chapter5_packet_paths:
-                required_paths = sorted(set(chapter5_packet_paths))
-                chapter5_page_screenshot_refs = []
-                matched_required_paths: list[str] = []
-                for rel in required_paths:
-                    resolved = str((ctx["workspace_root"] / rel).resolve())
-                    matched = chapter5_resolved_image_map.get(resolved, "")
-                    if matched:
-                        chapter5_page_screenshot_refs.append(matched)
-                        matched_required_paths.append(rel)
-                missing_required_paths = [rel for rel in required_paths if rel not in matched_required_paths]
-                screenshots_ok = not missing_required_paths
-            else:
-                chapter5_page_screenshot_refs = [rel for rel in chapter5_image_refs if "docs/images/chapter5/" in rel]
-                missing_required_paths = []
-                screenshots_ok = len(chapter5_page_screenshot_refs) >= required_page_screenshots
-            assertion = {
-                "label": "chapter5_page_screenshot_refs",
-                "ok": screenshots_ok,
-                "actual": len(chapter5_page_screenshot_refs),
-                "expected_min": required_page_screenshots,
-                "matched_refs": chapter5_page_screenshot_refs,
-                "expected_refs": chapter5_packet_paths,
-                "missing_expected_refs": missing_required_paths,
-            }
-            stage["assertions"].append(assertion)
-            _require(
-                assertion["ok"],
-                f"chapter 5 page screenshots missing or mismatched: expected={chapter5_packet_paths} missing={missing_required_paths}",
-            )
-        docx_xml = _inspect_docx_xml(docx_path)
-        image_extents_cm = _extract_docx_image_extents_cm(docx_xml)
-        max_image_height_cm = max((height for _, height in image_extents_cm), default=0.0)
-        max_image_width_cm = max((width for width, _ in image_extents_cm), default=0.0)
-        for label, ok, actual in (
-            ("docx_max_image_height_cm", max_image_height_cm <= 21.0, round(max_image_height_cm, 2)),
-            ("docx_max_image_width_cm", max_image_width_cm <= 16.0, round(max_image_width_cm, 2)),
-        ):
-            assertion = {"label": label, "ok": ok, "actual": actual}
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], f"workspace DOCX image layout overflow detected: {label}={actual}")
-        if "docs/materials/code_screenshots/" in chapter5_text:
-            assertion = {
-                "label": "code_screenshot_caption_removed",
-                "ok": "关键代码截图" not in docx_xml,
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "exported DOCX still contains code screenshot caption paragraphs")
-        if "<!-- figure:5.1 -->" in chapter5_text:
-            assertion = {
-                "label": "normal_figure_caption_preserved",
-                "ok": "图5.1" in docx_xml,
-            }
-            stage["assertions"].append(assertion)
-            _require(assertion["ok"], "exported DOCX lost the normal numbered figure caption for figure 5.1")
-
-        lock_cmd = [sys.executable, str(cli_path), "lock-status", "--config", str(config_path), "--json"]
-        lock_result, lock_stdout, _ = _run_command(lock_cmd, "05-lock-status", logs_dir)
-        stage["commands"].append(lock_result)
-        _require(lock_result["returncode"] == 0, "lock-status failed after workspace selftest")
-        lock_payload = json.loads(lock_stdout)
-        assertion = {"label": "workspace_lock_released", "ok": str(lock_payload.get("state") or "") == "unlocked"}
-        stage["assertions"].append(assertion)
-        _require(assertion["ok"], "workspace lock was not released after selftest release commands")
-
-    except SelftestFailure as exc:
-        stage["status"] = 1
-        stage["error"] = str(exc)
-
-    return stage
+    return _run_workspace_stage_impl(
+        config_path,
+        out_root,
+        cli_path=_bundle_cli_path(),
+        python_executable=sys.executable,
+        selftest_docx_name=SELFTEST_DOCX_NAME,
+        run_command_fn=_run_command,
+        require_fn=_require,
+        record_assertion_fn=_record_assertion,
+        record_path_exists_assertion_fn=_record_path_exists_assertion,
+        load_workspace_context=load_workspace_context,
+        read_json=read_json,
+        resolve_output_docx_path_fn=resolve_output_docx_path,
+        enabled_static_specs_fn=_enabled_static_specs,
+        enabled_er_specs_fn=_enabled_er_specs,
+        enabled_plantuml_specs_fn=_enabled_plantuml_specs,
+        default_static_output_name_fn=_default_static_output_name,
+        default_er_output_name_fn=_default_er_output_name,
+        default_plantuml_output_name_fn=_default_plantuml_output_name,
+        inspect_docx_xml_fn=_inspect_docx_xml,
+        extract_docx_image_extents_cm_fn=_extract_docx_image_extents_cm,
+    )
 
 
 def run_selftest(workspace_config: Path | None = None, out_root: Path | None = None) -> dict[str, Any]:
-    created_out_root = Path(out_root).resolve() if out_root else Path(tempfile.mkdtemp(prefix="workflow_bundle_selftest_")).resolve()
-    created_out_root.mkdir(parents=True, exist_ok=True)
-    pointer_existed, pointer_content = _load_active_workspace_pointer()
-
-    summary: dict[str, Any] = {
-        "generated_at": _now_iso(),
-        "bundle": bundle_version_info(),
-        "bundle_root": str(PRIMARY_WORKFLOW_ROOT),
-        "out_root": str(created_out_root),
-        "summary_json": str(created_out_root / "selftest_summary.json"),
-        "status": 0,
-        "generic_scope": {},
-        "fixture": {},
-        "workspace": {},
-        "error": "",
-    }
-
-    try:
-        generic_scope_hits = _scan_generic_scope_markers(PRIMARY_WORKFLOW_ROOT)
-        summary["generic_scope"] = {
-            "status": 0 if not generic_scope_hits else 1,
-            "prohibited_hits": generic_scope_hits[:50],
-        }
-        if generic_scope_hits:
-            rendered_hits = ", ".join(f"{item['marker']} @ {item['path']}" for item in generic_scope_hits[:10])
-            raise SelftestFailure(f"generic scope purity failed: {rendered_hits}")
-
-        fixture_stage = _run_fixture_stage(created_out_root)
-        summary["fixture"] = fixture_stage
-        if fixture_stage["status"] != 0:
-            raise SelftestFailure(fixture_stage["error"] or "fixture selftest failed")
-
-        if workspace_config:
-            workspace_stage = _run_workspace_stage(Path(workspace_config).resolve(), created_out_root)
-            summary["workspace"] = workspace_stage
-            if workspace_stage["status"] != 0:
-                raise SelftestFailure(workspace_stage["error"] or "workspace selftest failed")
-
-    except SelftestFailure as exc:
-        summary["status"] = 1
-        summary["error"] = str(exc)
-    finally:
-        _restore_active_workspace_pointer(pointer_existed, pointer_content)
-        write_json(Path(summary["summary_json"]), summary)
-
-    return summary
+    result = _run_selftest_suite_impl(
+        workspace_config=workspace_config,
+        out_root=out_root,
+        primary_workflow_root=PRIMARY_WORKFLOW_ROOT,
+        bundle_version_info_fn=bundle_version_info,
+        now_iso_fn=_now_iso,
+        load_active_workspace_pointer_fn=_load_active_workspace_pointer,
+        restore_active_workspace_pointer_fn=_restore_active_workspace_pointer,
+        write_json=write_json,
+        scan_generic_scope_markers_fn=_scan_generic_scope_markers,
+        run_reference_library_stage_fn=_run_reference_library_stage,
+        run_fixture_stage_fn=_run_fixture_stage,
+        run_workspace_stage_fn=_run_workspace_stage,
+        finalize_summary_fn=_finalize_selftest_summary,
+        failure_cls=SelftestFailure,
+    )
+    intake_detection_stage = _run_intake_detection_stage(Path(result["out_root"]))
+    result["intake_detection"] = intake_detection_stage
+    _write_selftest_summary_checkpoint(result)
+    if intake_detection_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = intake_detection_stage["error"] or "intake detection selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_system_fixture_stage = _run_general_system_fixture_stage(Path(result["out_root"]))
+    result["general_system_fixture"] = general_system_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_system_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_system_fixture_stage["error"] or "general-system fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_library_fixture_stage = _run_general_library_fixture_stage(Path(result["out_root"]))
+    result["general_library_fixture"] = general_library_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_library_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_library_fixture_stage["error"] or "general-library fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_repair_fixture_stage = _run_general_repair_fixture_stage(Path(result["out_root"]))
+    result["general_repair_fixture"] = general_repair_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_repair_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_repair_fixture_stage["error"] or "general-repair fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_reservation_fixture_stage = _run_general_reservation_fixture_stage(Path(result["out_root"]))
+    result["general_reservation_fixture"] = general_reservation_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_reservation_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_reservation_fixture_stage["error"] or "general-reservation fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_dormitory_fixture_stage = _run_general_dormitory_fixture_stage(Path(result["out_root"]))
+    result["general_dormitory_fixture"] = general_dormitory_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_dormitory_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_dormitory_fixture_stage["error"] or "general-dormitory fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_dashboard_fixture_stage = _run_general_dashboard_fixture_stage(Path(result["out_root"]))
+    result["general_dashboard_fixture"] = general_dashboard_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_dashboard_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_dashboard_fixture_stage["error"] or "general-dashboard fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_approval_fixture_stage = _run_general_approval_fixture_stage(Path(result["out_root"]))
+    result["general_approval_fixture"] = general_approval_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_approval_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_approval_fixture_stage["error"] or "general-approval fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_analytics_fixture_stage = _run_general_analytics_fixture_stage(Path(result["out_root"]))
+    result["general_analytics_fixture"] = general_analytics_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_analytics_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_analytics_fixture_stage["error"] or "general-analytics fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_cross_approval_fixture_stage = _run_general_cross_approval_fixture_stage(Path(result["out_root"]))
+    result["general_cross_approval_fixture"] = general_cross_approval_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_cross_approval_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_cross_approval_fixture_stage["error"] or "general-cross-approval fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    general_public_service_fixture_stage = _run_general_public_service_fixture_stage(Path(result["out_root"]))
+    result["general_public_service_fixture"] = general_public_service_fixture_stage
+    _write_selftest_summary_checkpoint(result)
+    if general_public_service_fixture_stage["status"] != 0:
+        result["status"] = 1
+        result["error"] = general_public_service_fixture_stage["error"] or "general-public-service fixture selftest failed"
+        _write_selftest_summary_checkpoint(result)
+    _write_selftest_summary_checkpoint(result)
+    return result

@@ -11,7 +11,32 @@
 
 这样可以避免把某一个学校模板直接写死成仓库全局默认行为。
 
-## 2. 当前内置 profile
+当前 profile 数据的正式共享来源是两层：
+
+- `workflow/configs/document-format-profiles.json`
+  - 基础 shared profiles
+- `workflow/configs/document-format-profiles/*.json`
+  - 可选的 school/profile packs
+
+Python 侧 `tools/core/document_format.py` 与 PowerShell 侧 `tools/windows/postprocess_word_format.ps1` 现在都会先读基础 shared profiles，再合并读取 `document-format-profiles/` 目录中的额外 pack 文件，而不再各自维护一份内联学校模板表。
+
+当前结构边界建议按三层理解：
+
+- shared profile layer
+  - `tools/core/docformat/profiles.py`
+  - 负责 profile 文件发现、pack 合并、默认 profile 解析
+- normalization rules layer
+  - `tools/core/docformat/rules.py`
+  - 负责图表题注与文内编号规范化规则
+- platform consumers
+  - Python builder: `tools/core/build_final_thesis_docx.py`
+  - Windows Python helper: `tools/windows/postprocess_word_format.py`
+  - PowerShell bridge: `tools/windows/postprocess_word_format.ps1`
+
+`tools/core/document_format.py` 现在只作为稳定 façade，对外继续暴露旧导出面，避免调用方散落地依赖内部模块。
+`tools/core/build_final_thesis_docx.py` 也已进入同样的结构状态：主文件主要负责 orchestration/glue，具体 markdown rules、references、front matter、blocks、template mode、formatting、assets、parser、codeblocks 与 text 层都在独立 `docx_*` 模块中。
+
+## 2. 当前共享 profile 与 pack
 
 ### `legacy`
 
@@ -23,6 +48,9 @@
   - 默认不强制写入学校页眉页脚
 
 ### `cuit-undergrad-zh`
+
+- 当前已从基础 shared profile 文件中拆出，位于：
+  - `workflow/configs/document-format-profiles/cuit-undergrad-zh.json`
 
 - 面向成都信息工程大学中文本科论文模板：
   - 正文固定 20 磅

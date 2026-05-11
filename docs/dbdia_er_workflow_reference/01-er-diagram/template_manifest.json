@@ -1,0 +1,55 @@
+{
+  "diagram_id": "er_diagram",
+  "diagram_type": "er_diagram",
+  "title": "E-R 图",
+  "template_level": "stable",
+  "recommended_for_workflow": true,
+  "layout_family": "chen_er",
+  "fixed_layout_rules": [
+    "实体使用矩形",
+    "属性使用椭圆",
+    "关系使用菱形",
+    "主键字段需要下划线或主键语义标记",
+    "关系连线需保留基数语义"
+  ],
+  "parameter_fields": [
+    {
+      "name": "diagram_title",
+      "required": false,
+      "kind": "text",
+      "description": "图题内部若需显式嵌入的标题"
+    }
+  ],
+  "repeatable_blocks": [
+    {
+      "name": "entities",
+      "description": "实体列表",
+      "item_fields": [
+        "name",
+        "attributes"
+      ],
+      "min_items": 1,
+      "max_items": 20
+    },
+    {
+      "name": "relationships",
+      "description": "关系列表",
+      "item_fields": [
+        "name",
+        "from_entity",
+        "to_entity",
+        "from_cardinality",
+        "to_cardinality"
+      ],
+      "min_items": 0,
+      "max_items": 40
+    }
+  ],
+  "non_parameterized_elements": [
+    "Chen 风格图法",
+    "实体/属性/关系三类形状规则",
+    "基数表达规则"
+  ],
+  "manual_adjustment_risk": "low",
+  "notes": "这是当前图件体系里最稳定的一类，适合优先进入 workflow 正式主链。"
+}

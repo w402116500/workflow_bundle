@@ -20,3 +20,8 @@
 - 想知道“现在这个 workspace 处于什么状态”，请直接执行 `resume`、`release-preflight` 或 `selftest`。
 - 想知道“bundle 最近做了什么正式改动”，请查看 `docs/workflow_optimization_log.md`。
 - 想知道“某篇论文当时具体怎么改过”，应回到那篇论文对应的 workspace 文档，而不是依赖公共 bundle 仓库。
+- 想知道“当前根层入口和 live package reality 是什么”，优先看：
+  - `docs/repo_orientation/01-architecture-map.md`
+  - `docs/repo_orientation/06-compat-shim-policy.md`
+  而不是直接根据旧 release note、旧优化日志或旧审计文件里的根层 helper 文件名做判断。
+- 旧优化日志与旧 release note 中频繁出现的 `tools/core/*_helper.py`、`docx_*`、`extract_*`、`figure_assets_*` 等名字，默认都应先当作历史快照处理，除非当前 repo-orientation 文档仍明确把它们列为现行入口。

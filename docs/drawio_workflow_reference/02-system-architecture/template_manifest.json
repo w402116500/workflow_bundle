@@ -1,0 +1,76 @@
+{
+  "diagram_id": "system_architecture",
+  "diagram_type": "system_architecture",
+  "title": "系统架构图",
+  "template_level": "stable",
+  "recommended_for_workflow": true,
+  "layout_family": "top_down_layered_architecture",
+  "fixed_layout_rules": [
+    "整体采用自上而下分层结构",
+    "层标题与层内容保持分区表达",
+    "层间关系通过黑色直线或箭头表达",
+    "整体保持黑白风格",
+    "版式优先保持分层清楚，不追求密集堆叠"
+  ],
+  "parameter_fields": [
+    {
+      "name": "diagram_title",
+      "required": false,
+      "kind": "text",
+      "description": "图题内部若需要显式嵌入的总标题"
+    }
+  ],
+  "repeatable_blocks": [
+    {
+      "name": "user_layer_items",
+      "description": "用户角色层组件列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 6
+    },
+    {
+      "name": "frontend_layer_items",
+      "description": "前端层组件列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 6
+    },
+    {
+      "name": "backend_layer_items",
+      "description": "后端服务层组件列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 10
+    },
+    {
+      "name": "data_support_layer_items",
+      "description": "数据与支撑层组件列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 8
+    }
+  ],
+  "non_parameterized_elements": [
+    "整体分层方向",
+    "层级顺序",
+    "层标题区布局",
+    "黑白风格",
+    "层间主连接关系走向"
+  ],
+  "manual_adjustment_risk": "medium",
+  "default_generation_order": [
+    "user_layer_items",
+    "frontend_layer_items",
+    "backend_layer_items",
+    "data_support_layer_items"
+  ],
+  "notes": "适合参数化，但层内组件数量变化过大时仍建议人工微调间距。"
+}

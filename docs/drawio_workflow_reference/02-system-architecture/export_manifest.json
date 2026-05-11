@@ -1,0 +1,20 @@
+{
+  "diagram_id": "system_architecture",
+  "diagram_type": "system_architecture",
+  "title": "系统架构图",
+  "source_file": "campus_market_architecture.drawio",
+  "xml_file": "diagram.xml",
+  "native_svg": null,
+  "native_png": "campus_market_architecture_exported.png",
+  "preview_png": null,
+  "trimmed_png": "campus_market_architecture_trimmed.png",
+  "primary_export": "campus_market_architecture_exported.png",
+  "formal_exports": [
+    "campus_market_architecture_exported.png"
+  ],
+  "helper_assets": [
+    "campus_market_architecture_trimmed.png"
+  ],
+  "workflow_ready": true,
+  "notes": "workflow 默认只认 exported.png；trimmed.png 只保留作人工查看件。"
+}

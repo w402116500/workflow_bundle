@@ -2,9 +2,19 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUNDLE_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$ROOT/workflow_bundle/workflow/scripts/root_compat_manifest.sh"
 SOURCE_DIR="$ROOT/workflow_bundle/tools/core/"
 TARGET_DIR="$ROOT/tools/core/"
+
+if [[ -e "$BUNDLE_ROOT/.git" ]]; then
+    TOPLEVEL="$(git -C "$BUNDLE_ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
+    if [[ "$TOPLEVEL" == "$BUNDLE_ROOT" && ! -d "$ROOT/tools/core" ]]; then
+        echo "[INFO] standalone workflow_bundle checkout detected; no parent root compatibility mirror to sync"
+        exit 0
+    fi
+fi
 
 write_python_wrapper() {
     local target_path="$1"

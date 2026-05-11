@@ -4,6 +4,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG="${1:-}"
 
+if [[ "$CONFIG" == "--help" || "$CONFIG" == "-h" ]]; then
+    cat <<'EOF'
+usage: compare_versions.sh [workspace.json]
+
+Compare workspace draft/ and polished_v3/ when both exist.
+If draft/ is absent, the script reports that polished_v3/ is the only thesis source of truth.
+EOF
+    exit 0
+fi
+
 if [[ -z "$CONFIG" ]]; then
     CONFIG="$(python3 "$ROOT/tools/cli.py" resolve-active-workspace --print-path)"
 fi

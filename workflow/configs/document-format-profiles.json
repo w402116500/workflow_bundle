@@ -1,0 +1,123 @@
+{
+  "legacy": {
+    "profile": "legacy",
+    "page": {
+      "width_mm": 210.0,
+      "height_mm": 297.0,
+      "top_margin_mm": 25.0,
+      "bottom_margin_mm": 20.0,
+      "left_margin_mm": 25.0,
+      "right_margin_mm": 20.0
+    },
+    "body": {
+      "font_cn": "SimSun",
+      "font_en": "Times New Roman",
+      "size_pt": 12.0,
+      "line_spacing_pt": 23.0,
+      "first_line_indent_pt": 24.0
+    },
+    "headings": {
+      "1": {
+        "font_cn": "SimHei",
+        "font_en": "Times New Roman",
+        "size_pt": 18.0,
+        "bold": false,
+        "align": "left",
+        "space_before_pt": 11.5,
+        "space_after_pt": 11.5
+      },
+      "2": {
+        "font_cn": "SimHei",
+        "font_en": "Times New Roman",
+        "size_pt": 15.0,
+        "bold": false,
+        "align": "left",
+        "space_before_pt": 11.5,
+        "space_after_pt": 11.5
+      },
+      "3": {
+        "font_cn": "SimHei",
+        "font_en": "Times New Roman",
+        "size_pt": 14.0,
+        "bold": false,
+        "align": "left",
+        "space_before_pt": 11.5,
+        "space_after_pt": 11.5
+      },
+      "4": {
+        "font_cn": "SimHei",
+        "font_en": "Times New Roman",
+        "size_pt": 12.0,
+        "bold": false,
+        "align": "left",
+        "space_before_pt": 11.5,
+        "space_after_pt": 11.5
+      }
+    },
+    "toc": {
+      "1": {
+        "font_cn": "SimHei",
+        "font_en": "Times New Roman",
+        "size_pt": 14.0,
+        "bold": false
+      },
+      "2": {
+        "font_cn": "SimSun",
+        "font_en": "Times New Roman",
+        "size_pt": 12.0,
+        "bold": false
+      },
+      "3": {
+        "font_cn": "SimSun",
+        "font_en": "Times New Roman",
+        "size_pt": 12.0,
+        "bold": false
+      }
+    },
+    "captions": {
+      "figure": {
+        "font_cn": "SimHei",
+        "font_en": "Times New Roman",
+        "size_pt": 12.0,
+        "bold": true,
+        "align": "center",
+        "line_spacing_pt": 23.0
+      },
+      "table": {
+        "font_cn": "SimHei",
+        "font_en": "Times New Roman",
+        "size_pt": 12.0,
+        "bold": true,
+        "align": "center",
+        "line_spacing_pt": 23.0
+      }
+    },
+    "code_blocks": {
+      "render_mode": "image",
+      "text_style": "plain-paper",
+      "font_cn": "SimSun",
+      "font_en": "Times New Roman",
+      "size_pt": 10.5,
+      "line_spacing": "single",
+      "left_indent_pt": 10.0,
+      "space_before_pt": 6.0,
+      "space_after_pt": 6.0,
+      "tab_size": 4
+    },
+    "header_footer": {
+      "enabled": false,
+      "header_text": "",
+      "header_font_cn": "SimSun",
+      "header_font_en": "Times New Roman",
+      "header_size_pt": 10.5,
+      "footer_size_pt": 10.5,
+      "footer_format": "第{page}页 共{total}页"
+    },
+    "numbering": {
+      "figure": "dot",
+      "table": "dot",
+      "equation": "dot",
+      "equation_parentheses": "ascii"
+    }
+  }
+}

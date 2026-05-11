@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "health_record",
+    "label": "健康档案系统",
+    "base_profile": "health_record",
+    "source": "profile-example"
+  },
+  "roles": [
+    "管理员",
+    "患者",
+    "医生"
+  ],
+  "modules": [],
+  "entities": {},
+  "fields": {},
+  "relationships": [],
+  "preferred_resources": [],
+  "figures": {
+    "forbidden_terms": [],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "档案上传",
+      "访问授权",
+      "审计查询"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture-example",
+    "source": "profile-example",
+    "project_family": "health-record",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

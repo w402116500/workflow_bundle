@@ -118,27 +118,7 @@
     "timeout_sec": 180,
     "output_dir": "docs/images/reference_guides"
   },
-  "ai_figure_specs": {
-    "4.1": {
-      "enabled": false,
-      "caption": "图4.1 系统总体架构图",
-      "chapter": "04-系统设计.md",
-      "intent": "生成白底黑线的传统论文风总体架构图，展示终端、服务层、链上组件与数据库之间的关系。",
-      "diagram_type": "architecture",
-      "style_notes": "仅在需要替换默认确定性架构图时启用；保持二维、白底、黑线、无图题。",
-      "override_builtin": true,
-      "reference_guides": [
-        "traditional-architecture-guide"
-      ],
-      "reference_images": [
-        {
-          "path": "docs/images/reference_guides_src/architecture/approved-example.png",
-          "role": "layout-reference",
-          "note": "只参考分层布局和线框风格，不复用旧图中的标题与装饰。"
-        }
-      ]
-    }
-  },
+  "ai_figure_specs": {},
   "reference_guide_specs": {
     "traditional-architecture-guide": {
       "enabled": false,

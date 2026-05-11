@@ -23,6 +23,11 @@
     "workspace_lock_json": "docs/workflow/workspace.lock.json",
     "workflow_assets_state_json": "docs/workflow/workflow_assets_state.json"
   },
+  "semantics": {
+    "profile_json": "docs/writing/semantic_profile.json",
+    "profile_md": "docs/writing/semantic_profile.md",
+    "enable_builtin_domain_packs": false
+  },
   "writing": {
     "project_profile_json": "docs/writing/project_profile.json",
     "project_profile_md": "docs/writing/project_profile.md",
@@ -46,7 +51,7 @@
     "paper_reader_skill_path": "workflow/skills/paper-reader/SKILL.md"
   },
   "scaffold": {
-    "chapter_template_profile": "blockchain-fullstack"
+    "chapter_template_profile": "general-system"
   },
   "build": {
     "input_dir": "polished_v3",
@@ -92,7 +97,7 @@
     "keywords_en": "replace with english keywords"
   },
   "image_generation": {
-    "enabled": false,
+    "enabled": true,
     "provider": "zetatechs-gemini",
     "base_url": "https://api.zetatechs.com",
     "api_key_env": "NEWAPI_API_KEY",
@@ -115,7 +120,68 @@
     "timeout_sec": 180,
     "output_dir": "docs/images/reference_guides"
   },
-  "ai_figure_specs": {},
+  "ai_figure_specs": {
+    "3.1": {
+      "enabled": true,
+      "override_builtin": true,
+      "caption": "图3.1 系统用例图",
+      "chapter": "第三章 需求分析",
+      "intent": "绘制传统论文黑白 UML 用例图，保留系统边界、参与者、小人、椭圆用例与 include/extend 关系。",
+      "diagram_type": "use_case",
+      "style_notes": "必须保持论文用例图版式，不允许退化成概念树图；白色背景、黑色字体、黑色线条，参考图只继承布局和图法，不复制旧标题或旧文字。",
+      "reference_images": []
+    },
+    "4.1": {
+      "enabled": true,
+      "override_builtin": true,
+      "caption": "图4.1 系统总体架构图",
+      "chapter": "第四章 系统设计",
+      "intent": "绘制论文黑白总体架构图，自上而下展示用户层、前端层、服务层与数据支撑层。",
+      "diagram_type": "architecture",
+      "style_notes": "必须保持本科论文技术架构图风格：白底黑线、分层框、无海报化装饰；参考图只继承层级节奏和框线比例，不复制旧系统名称或旧模块名。",
+      "reference_images": []
+    },
+    "4.3": {
+      "enabled": true,
+      "override_builtin": true,
+      "caption": "图4.3 核心业务流程图一",
+      "chapter": "第四章 系统设计",
+      "intent": "绘制论文黑白流程图，表达核心业务受理主流程，包含开始、处理步骤、判断节点、异常分支与结束。",
+      "diagram_type": "flowchart",
+      "style_notes": "必须保持论文流程图排版，不要做成插画、海报或 UI 示意图；白底黑字黑线，流程节点短标签，连线清楚且尽量正交。",
+      "reference_images": []
+    },
+    "4.4": {
+      "enabled": true,
+      "override_builtin": true,
+      "caption": "图4.4 核心业务流程图二",
+      "chapter": "第四章 系统设计",
+      "intent": "绘制论文黑白流程图，表达权限校验与状态处理主流程，突出角色校验、处理结果和异常反馈。",
+      "diagram_type": "flowchart",
+      "style_notes": "必须保持论文流程图排版，不要做成插画、海报或 UI 示意图；白底黑字黑线，流程节点短标签，连线清楚且尽量正交。",
+      "reference_images": []
+    },
+    "4.5": {
+      "enabled": true,
+      "override_builtin": true,
+      "caption": "图4.5 核心业务流程图三",
+      "chapter": "第四章 系统设计",
+      "intent": "绘制论文黑白流程图，表达查询、反馈与结果展示主流程，突出查询入口、结果生成和异常提示。",
+      "diagram_type": "flowchart",
+      "style_notes": "必须保持论文流程图排版，不要做成插画、海报或 UI 示意图；白底黑字黑线，流程节点短标签，连线清楚且尽量正交。",
+      "reference_images": []
+    },
+    "5.1": {
+      "enabled": true,
+      "override_builtin": true,
+      "caption": "图5.1 系统功能结构图",
+      "chapter": "第五章 系统实现",
+      "intent": "绘制论文黑白功能结构图，只允许三层结构：第一层为系统名称，第二层为一级功能模块，第三层为子功能点。",
+      "diagram_type": "function_structure",
+      "style_notes": "必须是标准三层功能结构图：顶层系统名称、中层一级功能模块、底层子功能模块；白底黑字黑线，禁止增加角色层、技术层、数据层、权限层或额外分组层，禁止画成四层或多层结构。",
+      "reference_images": []
+    }
+  },
   "reference_guide_specs": {
     "traditional-architecture-example": {
       "enabled": false,
@@ -145,16 +211,11 @@
   "static_figure_specs": {},
   "plantuml_figure_specs": {},
   "er_figure_specs": {},
-  "figure_map": {
-    "4.1": {
-      "caption": "图4.1 系统总体架构图",
-      "path": "docs/images/architecture.png"
-    }
-  },
+  "figure_map": {},
   "metadata": {
     "project_root": "/abs/path/to/project",
     "title": "论文题目",
     "discipline": "计算机类",
-    "chain_platform": "fisco"
+    "chain_platform": ""
   }
 }

@@ -1,0 +1,47 @@
+@startuml
+!pragma layout smetana
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "WenQuanYi Zen Hei"
+skinparam sequenceArrowColor black
+skinparam sequenceLifeLineBorderColor #7EA6E0
+skinparam sequenceLifeLineBackgroundColor white
+skinparam participantBorderColor #7EA6E0
+skinparam participantBackgroundColor #D9E8FB
+skinparam participantFontColor black
+skinparam participantFontSize 18
+skinparam actorBorderColor #7EA6E0
+skinparam actorFontColor black
+skinparam actorBackgroundColor white
+skinparam ActivationBorderColor #82B366
+skinparam ActivationBackgroundColor #D5E8D4
+skinparam ResponseMessageBelowArrow true
+skinparam BoxPadding 10
+
+actor 用户 as User
+participant ": 前端页面" as Frontend
+participant ": 订单控制器" as Controller
+participant ": 订单服务" as Service
+database ": 数据库" as DB
+
+User -> Frontend: 1. 提交订单
+activate Frontend
+Frontend -> Controller: 2. POST /orders
+activate Controller
+Controller -> Service: 3. createOrder(orderForm)
+activate Service
+Service -> DB: 4. 查询商品状态
+activate DB
+DB --> Service: 5. 返回商品信息
+deactivate DB
+Service -> DB: 6. 写入订单与订单项
+activate DB
+DB --> Service: 7. 返回保存结果
+deactivate DB
+Service --> Controller: 8. 返回订单编号
+deactivate Service
+Controller --> Frontend: 9. 返回下单成功
+deactivate Controller
+Frontend --> User: 10. 展示提交结果
+deactivate Frontend
+@enduml

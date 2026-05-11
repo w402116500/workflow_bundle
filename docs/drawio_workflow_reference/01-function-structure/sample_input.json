@@ -1,0 +1,39 @@
+{
+  "system_title": "校园二手交易系统设计与实现",
+  "left_group_title": "管理员",
+  "right_group_title": "普通用户",
+  "left_group_modules": [
+    {
+      "label": "登录与认证"
+    },
+    {
+      "label": "用户管理"
+    },
+    {
+      "label": "商品审核"
+    },
+    {
+      "label": "订单管理"
+    },
+    {
+      "label": "公告管理"
+    }
+  ],
+  "right_group_modules": [
+    {
+      "label": "注册登录"
+    },
+    {
+      "label": "浏览商品"
+    },
+    {
+      "label": "发布商品"
+    },
+    {
+      "label": "下单交易"
+    },
+    {
+      "label": "个人中心"
+    }
+  ]
+}

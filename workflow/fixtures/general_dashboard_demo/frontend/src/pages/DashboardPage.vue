@@ -1,0 +1,11 @@
+<template>
+  <section>
+    <h2>运营看板</h2>
+    <ul>
+      <li>指标概览</li>
+      <li>报表导出</li>
+      <li>预警处理</li>
+      <li>结果反馈</li>
+    </ul>
+  </section>
+</template>

@@ -5,6 +5,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG=""
 IS_WSL=0
 
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    exec python3 "$ROOT/tools/cli.py" postprocess --help
+fi
+
 if grep -qi microsoft /proc/version 2>/dev/null || [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
     IS_WSL=1
 fi

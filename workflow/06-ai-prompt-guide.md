@@ -56,13 +56,22 @@
 
 1. 明确 AI 插图约束。
 
-- 只有场景示意图、业务流程概念图、论文插画类资源才适合使用 `prepare-ai-figures`。
-- 若要替换 `prepare-figures` 的内置图号，必须在 `ai_figure_specs` 中为对应图号显式设置 `override_builtin=true`，并在发布前先运行一次 `prepare-ai-figures`。
+- 当前正式图件策略已经调整：
+  - AI 主链：`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - `dbdia-er`：`4.2`
+  - `PlantUML`：`4.6`
+- 对 `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`，`prepare-ai-figures` 不再只是可选旁路，而是发布前必须先执行的前置步骤。
+- 这些图号的默认 AI spec 会由 workflow 自动合并；workspace 可以只保留默认配置，也可以在 `ai_figure_specs` 中局部覆盖 `enabled=true`、`override_builtin=true`、`intent`、`style_notes` 或参考 guide。无论是否手写完整 spec，发布前都必须先运行一次 `prepare-ai-figures` 并生成真实 PNG。
 - 当前 workflow 默认走 `zetatechs-gemini` provider；若执行环境需要回退到 OpenAI Image 兼容链，应显式把 `image_generation.provider` 改为 `zetatechs` 或 `zetatechs-openai-image`。
 - 最好为每张 AI 图补充 `diagram_type` 和 `style_notes`，并参考 `docs/THESIS_DIAGRAMS_LIST.md` 与 `docs/images/` 中的论文技术图风格来写提示，而不是只写一句笼统的图意描述。
-- 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；当前只有 `zetatechs-gemini` provider 会真正把参考图作为多模态输入发送。
+- 若某张图需要“提示词 + 参考图”一起送入模型，可在 `ai_figure_specs.<fig>.reference_images` 中声明参考 PNG/JPG；工具会按 provider 能力选择 Gemini 多模态输入或 OpenAI Image edit 请求。
+- 参考图只能作为布局、图法、节点密度、线框风格和连线风格参考，不能作为内容真源；当前项目语义必须来自 `caption`、`intent`、`diagram_type`、`style_notes` 和项目画像。
+- 项目族语义必须优先落到工作区 `docs/writing/semantic_profile.json`。如果发现 AI 图或 E-R 图需要新增领域实体、字段、关系、角色、模块或禁用外域词，先修改该 workspace profile，再重新执行 `prepare-ai-figures` / `prepare-figures`；不要为了单个项目继续修改 workflow 核心词表。
+- AI 图色彩必须限定为白色背景、黑色字体、黑色线条；即使 `prompt_override` 或参考图没有写明，`prepare-ai-figures` 也会统一追加该约束，禁止彩色、渐变和高饱和装饰色。
+- `prompt_override` 不是绕过全局约束的逃逸口；工具仍会追加无图内题注、无旧参考文字残留、无水印、无页眉页脚等通用合同。
+- 改动 prompt、参考图、guide 或全局生图策略后，不能继续沿用旧 AI PNG；发布前检查会根据 `prompt_manifest.json` 中的当前 `prompt_contract_version` 与 `spec_hash` 判断 stale 状态，要求重新真实执行 `prepare-ai-figures`。
 - AI 图本体只能保留图主体，不能在 PNG 内重复写图号、图题、章节名、页眉页脚、`Fig.` / `Figure` 或边缘装饰标签；题注由正文和 DOCX 排版层负责。
-- 若某张 AI 图因额度不足、质量不稳定或不适合论文风格而失败，不要硬撑整批命令；可把该图号的 `ai_figure_specs.<fig>.enabled` 改为 `false`，再执行 `prepare-figures`，让这一张图单独回退到确定性生成。
+- `4.2` 与 `4.6` 仍优先走确定性链路，不在这次 AI 主链切换范围内。
 
 ## 3. 提示前你最好准备好的信息
 
@@ -117,7 +126,7 @@ workspace_config: <绝对路径/workspace.json>
 
 ### 4.2 接入一个新项目
 
-适合你有前端、后端、数据库、智能合约和规划文档，但还没有 workspace 的情况。
+适合你有前端、后端、数据库和规划文档，但还没有 workspace 的情况；如果项目确实包含区块链能力，再额外提供智能合约、链码或合约设计文档。
 
 ```text
 请把下面这个项目接入论文工作流，并建立新的 thesis workspace：
@@ -153,7 +162,7 @@ title: <论文标题>
 workspace_out: <绝对路径/workspace_dir>
 config_preferences:
   discipline: <例如 计算机类>
-  chain_platform: <例如 fabric / fisco>
+  chain_platform: <普通系统留空；区块链项目可填 fabric / fisco>
   keywords_cn: <可选，中文关键词>
   keywords_en: <可选，英文关键词>
   document_profile: <可选，例如 legacy / cuit-undergrad-zh>
@@ -306,6 +315,13 @@ workspace_config: <可选，绝对路径/workspace.json>
 
 适合你已经确定某几张论文插图更适合通过 AI 生图生成，并希望 AI 只准备这些图，不直接修改正文。
 
+通用合同：
+
+- 正式规则见 `workflow/AI_FIGURE_CONTRACT.md`。
+- 配置层只写项目语义、图类型和必要参考；白底黑字黑线、无图内题注、参考图只做版式参考、禁止复制旧参考文字等规则由 `prepare-ai-figures` 自动追加。
+- `reference_guides` 优先承载可复用图法规范；`reference_images` 只作为视觉辅助，不承载项目事实。
+- prompt manifest 会记录 `prompt_contract_version`。合同变化、prompt 变化、guide 变化或 reference image hash 变化后，旧 PNG 必须重新真实生成。
+
 ```text
 请为这个 thesis workspace 准备 AI 插图资源：
 
@@ -318,7 +334,7 @@ figures:
     reference_images:
       - path: <可选，本地参考图路径>
         role: <可选，例如 style_layout/content_structure>
-        note: <可选，告诉模型这张图只参考什么>
+        note: <可选，告诉模型这张图只参考什么；不要写成内容真源>
 
 要求：
 1. 使用 workflow_bundle/tools/cli.py 作为正式入口。
@@ -328,6 +344,7 @@ figures:
 5. 如果某个图号覆盖了内置生成图，准备完 AI PNG 后还要再执行一次 prepare-figures，由它统一回写最终 figure_map。
 6. 然后再执行 release-preflight，确认不会因为缺少 AI PNG 或缺失 guide 被阻断。
 7. 如果本轮修改了 workflow 工具或工作流文档，把操作写入两个 workflow_optimization_log.md。
+8. 检查 prompt_manifest.json 是否记录当前 prompt_contract_version，且 prompt 中包含白底黑字黑线、参考图只做版式参考、不得复制旧系统名/旧模块名/旧图题等合同。
 完成后汇报生成图片路径、prompt_manifest.json 路径，以及是否已继续执行 prepare-figures 完成 figure_map 回写。
 ```
 
@@ -344,6 +361,7 @@ figures:
 
 - `diagram_type` 固定写 `use_case`
 - 有教程 Markdown 或多张样图时，优先先配置 `reference_guide_specs` 并执行 `prepare-reference-guides`
+- 不需要在每个 `prompt_override` 里重复白底黑字黑线、无图内题注、禁止旧参考文字残留等全局规则；这些由工具统一追加
 - 参考图优先提供：
   - Actor 小人符号示例
   - 系统边界示例
@@ -355,7 +373,7 @@ figures:
   - 参与者在边界外、用例在边界内
   - 只保留普通关联线
   - 所有关联线必须是单段直线，禁止折线、回折线、曲线
-  - 禁止 `include / extend / 泛化 / 流程箭头 / 泳道 / 彩色教程风`
+  - 禁止 `include / extend / 泛化 / 流程箭头 / 泳道`
 
 示例：
 
@@ -474,16 +492,17 @@ ai_figure_specs:
 - `diagram_type` 固定写 `function_structure`
 - guide 来源优先使用 workspace 内冻结的已验收样图和简短规范说明，建议放在 `docs/images/reference_guides_src/function_structure/`
 - `reference_guides` 负责收口：
-  - 顶层居中
-  - 一级横向展开
-  - 二级纵向列示
+  - 严格三层结构，不能四层或多层
+  - 第一层只放系统名称
+  - 第二层只放一级功能模块
+  - 第三层只放子功能点
   - 矩形框与正交分支线
-  - 禁止多子节点共用含混主干
+  - 禁止角色层、技术层、数据层、权限层或额外分组层
 - `prompt_override` 只保留：
   - 当前系统名
   - 一级模块名
   - 二级子功能名
-  - 对齐、间距和分支线的项目专属硬约束
+  - 三层层级、对齐、间距和分支线的项目专属硬约束
 
 补充约束：
 

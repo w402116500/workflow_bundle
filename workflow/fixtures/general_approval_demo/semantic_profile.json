@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "general_system",
+    "label": "审批管理系统",
+    "base_profile": "general_system",
+    "source": "fixture"
+  },
+  "roles": [
+    "管理员",
+    "教师",
+    "学生"
+  ],
+  "modules": [],
+  "entities": {
+    "workflow_template": {
+      "key": "workflow_template",
+      "label": "流程模板",
+      "priority": 10,
+      "functions": [
+        "模板维护",
+        "流程配置"
+      ],
+      "columns": [
+        {
+          "name": "template_id",
+          "label": "模板编号",
+          "is_primary": true
+        },
+        {
+          "name": "template_name",
+          "label": "模板名称"
+        },
+        {
+          "name": "publish_status",
+          "label": "发布状态"
+        }
+      ]
+    },
+    "approval_order": {
+      "key": "approval_order",
+      "label": "审批申请",
+      "priority": 20,
+      "functions": [
+        "提交审批",
+        "审批处理",
+        "结果反馈"
+      ],
+      "columns": [
+        {
+          "name": "order_id",
+          "label": "申请编号",
+          "is_primary": true
+        },
+        {
+          "name": "template_id",
+          "label": "模板编号"
+        },
+        {
+          "name": "order_status",
+          "label": "审批状态"
+        }
+      ]
+    },
+    "approval_node_record": {
+      "key": "approval_node_record",
+      "label": "审批节点",
+      "priority": 30,
+      "functions": [
+        "节点流转",
+        "节点状态维护"
+      ],
+      "columns": [
+        {
+          "name": "node_id",
+          "label": "节点编号",
+          "is_primary": true
+        },
+        {
+          "name": "order_id",
+          "label": "申请编号"
+        },
+        {
+          "name": "node_status",
+          "label": "节点状态"
+        }
+      ]
+    },
+    "approval_feedback_log": {
+      "key": "approval_feedback_log",
+      "label": "审批反馈",
+      "priority": 40,
+      "functions": [
+        "反馈记录",
+        "审批审计"
+      ],
+      "columns": [
+        {
+          "name": "log_id",
+          "label": "日志编号",
+          "is_primary": true
+        },
+        {
+          "name": "order_id",
+          "label": "申请编号"
+        },
+        {
+          "name": "feedback_type",
+          "label": "反馈类型"
+        }
+      ]
+    }
+  },
+  "fields": {},
+  "relationships": [
+    {
+      "from": "workflow_template",
+      "to": "approval_order",
+      "label": "发起审批"
+    },
+    {
+      "from": "approval_order",
+      "to": "approval_node_record",
+      "label": "产生节点"
+    },
+    {
+      "from": "approval_order",
+      "to": "approval_feedback_log",
+      "label": "记录反馈"
+    }
+  ],
+  "preferred_resources": [
+    "workflow_template",
+    "approval_order",
+    "approval_node_record",
+    "approval_feedback_log"
+  ],
+  "figures": {
+    "forbidden_terms": [
+      "图书",
+      "借阅",
+      "宿舍",
+      "床位",
+      "考试",
+      "题目"
+    ],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "提交审批",
+      "节点流转",
+      "结果反馈"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture",
+    "source": "fixture",
+    "project_family": "approval-workflow",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

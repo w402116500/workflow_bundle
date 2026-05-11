@@ -1,0 +1,58 @@
+{
+  "diagram_id": "use_case_admin_complex",
+  "diagram_type": "use_case",
+  "title": "管理员复杂用例图",
+  "template_level": "candidate",
+  "recommended_for_workflow": true,
+  "layout_family": "single_actor_complex_usecase",
+  "fixed_layout_rules": [
+    "单角色布局",
+    "管理员主用例位于主体区域",
+    "扩展/包含用例集中放在一侧",
+    "默认只表达权限与功能关系",
+    "默认黑白风格"
+  ],
+  "parameter_fields": [
+    {
+      "name": "actor_label",
+      "required": true,
+      "kind": "text",
+      "description": "参与者名称"
+    }
+  ],
+  "repeatable_blocks": [
+    {
+      "name": "main_use_cases",
+      "description": "主用例列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 2,
+      "max_items": 6
+    },
+    {
+      "name": "auxiliary_use_cases",
+      "description": "扩展或包含用例列表",
+      "item_fields": [
+        "label",
+        "relation_type",
+        "target_main_use_case"
+      ],
+      "min_items": 0,
+      "max_items": 6
+    }
+  ],
+  "non_parameterized_elements": [
+    "单角色主布局",
+    "辅助用例位置策略",
+    "关系线总体走向",
+    "黑白风格"
+  ],
+  "manual_adjustment_risk": "high",
+  "default_generation_order": [
+    "actor_label",
+    "main_use_cases",
+    "auxiliary_use_cases"
+  ],
+  "notes": "与普通用户复杂用例图同类，适合成组使用，但目前仍不应承诺完全免版式调整。"
+}

@@ -1,0 +1,53 @@
+{
+  "diagram_id": "sequence_diagram",
+  "diagram_type": "sequence_diagram",
+  "title": "时序图",
+  "template_level": "stable",
+  "recommended_for_workflow": true,
+  "layout_family": "ordered_participants_top_down_messages",
+  "fixed_layout_rules": [
+    "参与者自左向右排列",
+    "时间顺序自上而下",
+    "消息编号必须单调递增",
+    "生命线和激活条按时序展开",
+    "默认保持论文式清晰编号表达"
+  ],
+  "parameter_fields": [
+    {
+      "name": "diagram_title",
+      "required": false,
+      "kind": "text",
+      "description": "图题内部若需显式嵌入的标题"
+    }
+  ],
+  "repeatable_blocks": [
+    {
+      "name": "participants",
+      "description": "参与者列表",
+      "item_fields": [
+        "label"
+      ],
+      "min_items": 2,
+      "max_items": 10
+    },
+    {
+      "name": "messages",
+      "description": "消息调用列表",
+      "item_fields": [
+        "index",
+        "from",
+        "to",
+        "label"
+      ],
+      "min_items": 1,
+      "max_items": 40
+    }
+  ],
+  "non_parameterized_elements": [
+    "时序从上到下规则",
+    "消息箭头表达方式",
+    "参与者生命线结构"
+  ],
+  "manual_adjustment_risk": "low",
+  "notes": "时序图目前是 PlantUML 路线下最适合参数化复用的一类。"
+}

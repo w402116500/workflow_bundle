@@ -4,8 +4,8 @@ from pathlib import Path
 import re
 from typing import Any
 
-from core.chapter_profile import build_project_profile, render_project_profile_md
-from core.project_common import (
+from core.authoring.chapter_profile import build_project_profile, render_project_profile_md
+from core.shared.project_common import (
     CHAIN_LABELS,
     CHAPTER_BLUEPRINT,
     load_workspace_context,
@@ -15,8 +15,13 @@ from core.project_common import (
     write_text,
     writing_output_paths,
 )
+from core.shared.semantic_profile import empty_semantic_profile, load_semantic_profile
 
 FIGURE_NO_RE = re.compile(r"^图(?P<figure_no>\d+\.\d+)\s*")
+SCAFFOLD_STUB_MARKERS = [
+    "> 本文件由 scaffold 自动生成，用于承接后续章节写作。",
+    "- 待补：将材料包中的 summary 与 evidence 转换为论文叙述，并保留证据可追溯性。",
+]
 
 
 def _should_initialize_chapter(path: Path) -> bool:
@@ -25,6 +30,15 @@ def _should_initialize_chapter(path: Path) -> bool:
     if not path.is_file():
         return False
     return not path.read_text(encoding="utf-8").strip()
+
+
+def _is_refreshable_scaffold_stub(path: Path) -> bool:
+    if not path.exists() or not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return True
+    return all(marker in text for marker in SCAFFOLD_STUB_MARKERS)
 
 
 def _build_summary_hint(section_names: list[str], material_pack: dict[str, Any]) -> list[str]:
@@ -120,10 +134,13 @@ def _render_section_tree(
 
 def _render_chapter(filename: str, chapter_info: dict[str, Any], material_pack: dict[str, Any], literature_plan_rel: str) -> str:
     chain_label = CHAIN_LABELS.get(material_pack["metadata"]["chain_platform"], material_pack["metadata"]["chain_platform"])
+    blockchain_enabled = bool((material_pack.get("metadata", {}).get("project_capabilities") or {}).get("blockchain"))
     if filename == "00-摘要.md":
-        return "（根据材料包补充中文摘要正文）\n\n关键词：" + chain_label + "；区块链；系统设计；系统实现；论文工作流\n"
+        keywords = [chain_label, "区块链", "系统设计", "系统实现", "论文工作流"] if blockchain_enabled else ["系统设计", "系统实现", "软件工程", "业务流程", "功能模块"]
+        return "（根据材料包补充中文摘要正文）\n\n关键词：" + "；".join(keywords) + "\n"
     if filename == "00-Abstract.md":
-        return "(Fill the English abstract based on the material pack.)\n\nKey words: blockchain; thesis workflow; system design; system implementation\n"
+        keywords = "blockchain; thesis workflow; system design; system implementation" if blockchain_enabled else "system design; system implementation; software engineering; business process; functional modules"
+        return "(Fill the English abstract based on the material pack.)\n\nKey words: " + keywords + "\n"
     if filename == "REFERENCES.md":
         return "[1] 待根据 docs/tasks/literature_plan.md 与 reference registry 补充正式参考文献。\n"
 
@@ -160,24 +177,41 @@ def _render_chapter(filename: str, chapter_info: dict[str, Any], material_pack: 
     return "\n".join(lines) + "\n"
 
 
-def _render_literature_plan(title: str, chain_platform: str) -> str:
+def _render_literature_plan(title: str, chain_platform: str, *, blockchain_enabled: bool) -> str:
     chain_label = CHAIN_LABELS.get(chain_platform, chain_platform)
+    search_keywords = [
+        f"- 中文：{title}",
+    ]
+    if blockchain_enabled:
+        search_keywords.extend(
+            [
+                f"- 中文：{chain_label} 系统设计 与 实现",
+                f"- 中文：{chain_label} 区块链 应用",
+                f"- English: {chain_label} system design and implementation",
+                f"- English: {chain_label} blockchain application",
+            ]
+        )
+    else:
+        search_keywords.extend(
+            [
+                "- 中文：系统设计 与 实现",
+                "- 中文：Web 管理系统 架构设计",
+                "- English: system design and implementation",
+                "- English: web information system architecture",
+            ]
+        )
     return "\n".join(
         [
             "# Literature Plan",
             "",
             "## Search Keywords",
             "",
-            f"- 中文：{title}",
-            f"- 中文：{chain_label} 系统设计 与 实现",
-            f"- 中文：{chain_label} 区块链 应用",
-            f"- English: {chain_label} system design and implementation",
-            f"- English: {chain_label} blockchain application",
+            *search_keywords,
             "",
             "## Tasks",
             "",
             "- 收集近 5 年相关论文与应用案例。",
-            "- 区分系统设计类、访问控制类、数据存证类、审计追溯类文献。",
+            "- 区分系统设计类、模块实现类、权限控制类、测试与运维类文献。",
             "- 形成研究现状对比表，补入 01-绪论.md。",
             "- 将筛选后的正式参考文献补入 REFERENCES.md。",
             "",
@@ -194,7 +228,13 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
     writing_paths = writing_output_paths(config, workspace_root)
     material_pack = read_json(material_paths["material_pack_json"])
 
-    project_profile = build_project_profile(manifest, material_pack)
+    semantic_profile_path = writing_paths.get("semantic_profile_json")
+    semantic_profile = empty_semantic_profile(source_path=semantic_profile_path, exists=False)
+    if semantic_profile_path is not None:
+        semantics_config = dict((config.get("semantics") or {}))
+        semantics_config["profile_json"] = str(semantic_profile_path)
+        semantic_profile = load_semantic_profile({"semantics": semantics_config}, workspace_root)
+    project_profile = build_project_profile(manifest, material_pack, semantic_profile)
     write_json(writing_paths["project_profile_json"], project_profile)
     write_text(writing_paths["project_profile_md"], render_project_profile_md(project_profile))
 
@@ -202,7 +242,14 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
     polished_dir.mkdir(parents=True, exist_ok=True)
     literature_plan_rel = material_paths["literature_plan_md"].relative_to(workspace_root)
     chapter_profile = project_profile.get("chapter_profile", {})
+    queue_data = read_json(writing_paths["chapter_queue_json"]) if writing_paths["chapter_queue_json"].exists() else {"chapters": []}
+    queue_entries_by_chapter = {
+        str(entry.get("chapter") or ""): entry
+        for entry in queue_data.get("chapters", [])
+        if str(entry.get("chapter") or "").strip()
+    }
     initialized_chapters: list[str] = []
+    refreshed_chapters: list[str] = []
     skipped_existing_chapters: list[str] = []
 
     for filename, title, _ in CHAPTER_BLUEPRINT:
@@ -216,18 +263,31 @@ def run_scaffold(config_path: Path) -> dict[str, Any]:
             },
         )
         chapter_path = polished_dir / filename
+        queue_entry = queue_entries_by_chapter.get(filename, {})
+        chapter_status = str(queue_entry.get("status") or "").strip()
         if _should_initialize_chapter(chapter_path):
             write_text(chapter_path, _render_chapter(filename, chapter_info, material_pack, str(literature_plan_rel)))
             initialized_chapters.append(filename)
+        elif chapter_status in {"pending", "prepared"} and _is_refreshable_scaffold_stub(chapter_path):
+            write_text(chapter_path, _render_chapter(filename, chapter_info, material_pack, str(literature_plan_rel)))
+            refreshed_chapters.append(filename)
         else:
             skipped_existing_chapters.append(filename)
 
-    write_text(material_paths["literature_plan_md"], _render_literature_plan(manifest["title"], manifest["chain_platform"]))
+    write_text(
+        material_paths["literature_plan_md"],
+        _render_literature_plan(
+            manifest["title"],
+            manifest["chain_platform"],
+            blockchain_enabled=bool((material_pack.get("metadata", {}).get("project_capabilities") or {}).get("blockchain")),
+        ),
+    )
     return {
         "polished_dir": polished_dir,
         "literature_plan": material_paths["literature_plan_md"],
         "project_profile_json": writing_paths["project_profile_json"],
         "project_profile_md": writing_paths["project_profile_md"],
         "initialized_chapters": initialized_chapters,
+        "refreshed_chapters": refreshed_chapters,
         "skipped_existing_chapters": skipped_existing_chapters,
     }

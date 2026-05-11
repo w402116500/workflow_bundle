@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "domain": {
+    "key": "general_system",
+    "label": "数据看板系统",
+    "base_profile": "general_system",
+    "source": "fixture"
+  },
+  "roles": [
+    "管理员",
+    "教师",
+    "学生"
+  ],
+  "modules": [],
+  "entities": {
+    "metric_definition": {
+      "key": "metric_definition",
+      "label": "指标定义",
+      "priority": 10,
+      "functions": [
+        "指标维护",
+        "指标查询"
+      ],
+      "columns": [
+        {
+          "name": "metric_id",
+          "label": "指标编号",
+          "is_primary": true
+        },
+        {
+          "name": "metric_name",
+          "label": "指标名称"
+        },
+        {
+          "name": "metric_type",
+          "label": "指标类型"
+        }
+      ]
+    },
+    "dashboard_widget": {
+      "key": "dashboard_widget",
+      "label": "看板组件",
+      "priority": 20,
+      "functions": [
+        "看板配置",
+        "看板发布"
+      ],
+      "columns": [
+        {
+          "name": "widget_id",
+          "label": "组件编号",
+          "is_primary": true
+        },
+        {
+          "name": "metric_id",
+          "label": "指标编号"
+        },
+        {
+          "name": "widget_name",
+          "label": "组件名称"
+        }
+      ]
+    },
+    "warning_rule": {
+      "key": "warning_rule",
+      "label": "预警规则",
+      "priority": 30,
+      "functions": [
+        "预警规则维护",
+        "阈值配置"
+      ],
+      "columns": [
+        {
+          "name": "rule_id",
+          "label": "规则编号",
+          "is_primary": true
+        },
+        {
+          "name": "metric_id",
+          "label": "指标编号"
+        },
+        {
+          "name": "rule_status",
+          "label": "规则状态"
+        }
+      ]
+    },
+    "export_feedback_log": {
+      "key": "export_feedback_log",
+      "label": "导出反馈",
+      "priority": 40,
+      "functions": [
+        "报表导出",
+        "反馈记录"
+      ],
+      "columns": [
+        {
+          "name": "log_id",
+          "label": "日志编号",
+          "is_primary": true
+        },
+        {
+          "name": "widget_id",
+          "label": "组件编号"
+        },
+        {
+          "name": "feedback_type",
+          "label": "反馈类型"
+        }
+      ]
+    }
+  },
+  "fields": {},
+  "relationships": [
+    {
+      "from": "metric_definition",
+      "to": "dashboard_widget",
+      "label": "配置展示"
+    },
+    {
+      "from": "metric_definition",
+      "to": "warning_rule",
+      "label": "设置预警"
+    },
+    {
+      "from": "dashboard_widget",
+      "to": "export_feedback_log",
+      "label": "记录导出"
+    }
+  ],
+  "preferred_resources": [
+    "metric_definition",
+    "dashboard_widget",
+    "warning_rule",
+    "export_feedback_log"
+  ],
+  "figures": {
+    "forbidden_terms": [
+      "图书",
+      "借阅",
+      "宿舍",
+      "床位",
+      "考试",
+      "题目"
+    ],
+    "semantic_labels": {}
+  },
+  "writing": {
+    "core_flows": [
+      "指标维护",
+      "看板发布",
+      "预警反馈"
+    ]
+  },
+  "metadata": {
+    "owner": "fixture",
+    "source": "fixture",
+    "project_family": "dashboard-backoffice",
+    "review_status": "reviewed",
+    "review_required": false
+  }
+}

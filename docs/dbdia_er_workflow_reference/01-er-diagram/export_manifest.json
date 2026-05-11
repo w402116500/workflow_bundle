@@ -1,0 +1,14 @@
+{
+  "diagram_id": "er_diagram",
+  "diagram_type": "er_diagram",
+  "title": "E-R 图",
+  "source_file": "campus_market_er.dbdia",
+  "native_png": "campus_market_er.png",
+  "primary_export": "campus_market_er.png",
+  "formal_exports": [
+    "campus_market_er.png"
+  ],
+  "helper_assets": [],
+  "workflow_ready": true,
+  "notes": "workflow 默认直接消费 dbdia-er 导出的 png。"
+}

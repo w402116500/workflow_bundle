@@ -1,0 +1,15 @@
+{
+  "diagram_id": "sequence_diagram",
+  "diagram_type": "sequence_diagram",
+  "title": "时序图",
+  "source_file": "campus_market_order_sequence.puml",
+  "runtime_file": "plantuml-lgpl-1.2026.2.jar",
+  "native_png": "campus_market_order_sequence.png",
+  "primary_export": "campus_market_order_sequence.png",
+  "formal_exports": [
+    "campus_market_order_sequence.png"
+  ],
+  "helper_assets": [],
+  "workflow_ready": true,
+  "notes": "workflow 默认消费 PlantUML 导出的 png。"
+}
