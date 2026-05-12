@@ -16,6 +16,7 @@ from core.shared.project_common import (
     write_text,
 )
 from core.shared.semantic_profile import DEFAULT_SEMANTIC_PROFILE_JSON, semantic_profile_paths
+from core.shared.sql_filters import sql_table_name_score
 from core.runtime_state import append_workspace_execution_log, refresh_workspace_handoff, set_active_workspace, sync_workspace_workflow_assets
 
 
@@ -115,6 +116,30 @@ def _find_first_matching_file(project_root: Path, patterns: list[str]) -> Path |
         if matches:
             return matches[0]
     return None
+
+
+def _find_best_sql_file(project_root: Path) -> Path | None:
+    candidates = sorted(path for path in project_root.rglob("*.sql") if not _is_ignored(path, project_root))
+    if not candidates:
+        return None
+    scored: list[tuple[int, int, int, str, Path]] = []
+    for path in candidates:
+        name_bonus = 0
+        lowered_name = path.name.lower()
+        if lowered_name in {"init.sql", "schema.sql"}:
+            name_bonus += 3
+        if "quartz" in lowered_name:
+            name_bonus -= 8
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = 0
+        scored.append((sql_table_name_score(path), name_bonus, size, str(path), path))
+    scored.sort(key=lambda item: (-item[0], -item[1], -item[2], item[3]))
+    best = scored[0]
+    if best[0] <= 0:
+        return _find_first_matching_file(project_root, ["init.sql", "schema.sql", "*.sql"])
+    return best[4]
 
 
 def _iter_files(root: Path, project_root: Path, suffixes: set[str] | None = None, limit: int = 600):
@@ -276,7 +301,7 @@ def detect_source_paths(project_root: Path, chain_platform: str) -> dict[str, st
             if go_file and "contractapi" in _read_small_text(go_file).lower():
                 chain_path = go_file.parent
 
-    database = _find_first_matching_file(project_root, ["init.sql", "schema.sql", "*.sql"])
+    database = _find_best_sql_file(project_root)
     ops_doc = project_root / "README.md" if (project_root / "README.md").exists() else _find_first_matching_file(
         project_root,
         [

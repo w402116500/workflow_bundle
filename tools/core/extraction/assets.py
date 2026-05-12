@@ -18,6 +18,7 @@ from core.extraction.specs import (
     WEAK_TEST_DOC_CONTENT_MARKERS,
 )
 from core.shared.project_common import ASSET_BUCKET_ORDER, CHAIN_LABELS, make_relative, read_text_safe
+from core.shared.sql_filters import is_technical_sql_table
 
 
 def _slug(text: str) -> str:
@@ -471,6 +472,8 @@ def _parse_sql_table_details(database_file: Path | None) -> list[dict[str, Any]]
     )
     details: list[dict[str, Any]] = []
     for table_name, body in pattern.findall(text):
+        if is_technical_sql_table(table_name):
+            continue
         primary_keys: set[str] = set()
         for key_match in re.findall(r"PRIMARY KEY\s*\(([^)]*)\)", body, flags=re.IGNORECASE):
             for name in re.findall(r"`([A-Za-z0-9_]+)`", key_match):

@@ -9,6 +9,62 @@
 - 不写绝对机器路径、私人目录名或具体论文项目名。
 - 每次修改尽量记录：目的、影响面、验证结果。
 
+## 2026-05-12 (prepare v0.8.2 release cut)
+
+- Purpose: 将 RuoYi/Quartz SQL 过滤修复收口为 `0.8.2` 补丁版本，并同步 release 分支 + tag 的远端发布策略。
+- Changes:
+  - 根层 `VERSION` 更新为 `0.8.2`。
+  - `CHANGELOG.md` 将 Quartz SQL 修复从 `Unreleased` 落成 `0.8.2 - 2026-05-12`，并把 `Unreleased` 置空。
+  - 新增 `docs/releases/v0.8.2.md`，说明 RuoYi/Spring Boot 管理系统的业务 SQL 选择和技术表过滤边界。
+  - `docs/releases/README.md` 与 `workflow/11-versioning-and-release.md` 同步当前版本。
+  - `workflow/11-versioning-and-release.md` 将默认远端发布流程明确为 `release/vX.Y.Z` 分支 + semver tag，推进 `main` 需要单独确认。
+- Boundary:
+  - 本次只做 patch release 管理与日志同步，不改变工作流阶段顺序、AI 主链图号或 workspace semantic profile 合同。
+- Validation:
+  - `python3 tools/cli.py version`
+    - version: `0.8.2`
+    - suggested_tag: `v0.8.2`
+    - tag_exists: `false`
+  - `bash workflow/scripts/check_bundle_sync.sh`
+  - `python3 -m compileall -q tools`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest --summary`
+    - `ordinary_system_validated_fixture_count: 10`
+    - `ordinary_system_pending_edge_families: []`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_ysbtxbyd/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - `ordinary_system_validated_fixture_count: 10`
+
+## 2026-05-12 (Quartz technical SQL filtering)
+
+- Purpose: 固化真实 RuoYi 类 Spring Boot 管理系统复验暴露的问题，避免 intake 把 `quartz.sql` 这类调度器技术库脚本当成业务数据库真源，并避免 `QRTZ_*` DDL 污染业务流程、语义画像、E-R 图和 AI 图资源。
+- Changes:
+  - 新增 `tools/core/shared/sql_filters.py`，集中维护技术表识别、业务表过滤、SQL 文件评分和非业务 SQL hint 判断。
+  - `tools/core/intake.py` 选择数据库 SQL 时按业务表数量评分，并降低 Quartz-only SQL 优先级。
+  - `tools/core/extraction/sources.py`、`semantic_profile_builder.py`、`assets.py`、`figures/specs.py`、`figures/ai_image_generation.py` 统一复用技术表过滤，避免各链路各自维护不一致的 skip list。
+  - `tools/core/extraction/summaries.py` 跳过 SQL DDL 与技术表片段，避免 `CREATE TABLE QRTZ_*` 进入业务流程候选。
+  - `tools/core/selftest.py` 新增 RuoYi-like SQL regression，覆盖业务 SQL 选择、Quartz 表抽取过滤、E-R 过滤和业务流程过滤。
+- Boundary:
+  - 本次只过滤明确技术表和 SQL DDL 噪声，不改变正式阶段顺序，也不把普通业务表词表继续硬编码进 bundle core。
+  - 当项目只有技术 SQL 且无业务 SQL 时，intake 仍会回退到原有首个 SQL 选择逻辑，以便后续 `missing_inputs` / 人工审查能继续暴露输入不足。
+- Validation:
+  - `python3 -m py_compile tools/core/shared/sql_filters.py tools/core/intake.py tools/core/extraction/sources.py tools/core/extraction/semantic_profile_builder.py tools/core/extraction/summaries.py tools/core/extraction/assets.py tools/core/figures/specs.py tools/core/figures/ai_image_generation.py tools/core/selftest.py`
+  - `git diff --check`
+  - `python3 tools/cli.py selftest --summary`
+    - `ordinary_system_validated_fixture_count: 10`
+    - `ordinary_system_pending_edge_families: []`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_t5ywy4kq/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - `ordinary_system_validated_fixture_count: 10`
+  - Real RuoYi intake recheck:
+    - `source_paths.database: sql/ry_20260417.sql`
+    - direct `quartz.sql` table extraction returned no business tables
+    - business SQL extraction included `sys_user`, `sys_role`, `sys_menu`
+
 ## 2026-05-11 (prepare v0.8.1 release cut)
 
 - Purpose: 将 `v0.8.0` 后已经验证通过的 AI 主链、workspace semantic isolation、AI PNG 质量门禁和 release preflight 阻断收口为正式补丁版本，避免继续停留在已被旧 tag 占用的 `0.8.0` 版本号上。

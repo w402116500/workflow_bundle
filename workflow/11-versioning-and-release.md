@@ -7,7 +7,7 @@
 ## 2. 单一真源
 
 - 当前 bundle 版本以仓库根目录的 `VERSION` 文件为准。
-- 当前正式版本：`0.8.1`
+- 当前正式版本：`0.8.2`
 - 任何 CLI、summary、handoff 或 release 文档中需要展示版本号时，都应从 `VERSION` 读取，而不是手写常量。
 
 ## 3. 版本号规则
@@ -42,9 +42,11 @@
    - `bash workflow_bundle/workflow/scripts/check_bundle_sync.sh`
    - `python3 workflow_bundle/tools/cli.py selftest`
 4. 用 `python3 workflow_bundle/tools/cli.py version` 确认版本号、`suggested_tag`、`tag_exists`、commit、dirty 状态
-5. 提交后创建正式 semver tag，例如：
-   - `git tag v0.5.0`
-   - `git push origin main --tags`
+5. 提交后创建正式 semver tag，并默认推送 release 分支 + tag，例如：
+   - `git tag v0.8.2`
+   - `git push origin HEAD:release/v0.8.2`
+   - `git push origin v0.8.2`
+   - 如需推进 `main`，应单独确认后再执行 `git push origin main`。
 
 ## 6. 查询入口
 
@@ -75,7 +77,7 @@
 
 - `main`
   - 指向当前通用核心线
-  - 当前对应 `v0.8.1`
+  - 当前对应 `v0.8.2`
 - `release/vX.Y.Z-generic`
   - 保留早期通用核心版本的发布分支
   - 应与对应正式 semver tag 对齐
@@ -92,7 +94,8 @@
 
 当前仓库的正式拓扑为：
 
-- `main` -> `v0.8.1` current generic core
+- `main` -> `v0.8.2` current generic core
+- `release/v0.8.2` -> `v0.8.2` stable release branch
 - `release/v0.8.1` -> `v0.8.1` stable release branch
 - `release/v0.7.0-generic` -> `v0.7.0` historical generic core branch
 - `companion/cqcst-template` -> `v0.7.0-cqcst.1`

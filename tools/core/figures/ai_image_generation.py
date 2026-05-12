@@ -30,6 +30,7 @@ from core.shared.semantic_profile import (
     semantic_resource_alias,
     semantic_resource_priority,
 )
+from core.shared.sql_filters import is_technical_sql_table
 from core.figures.specs import parse_sql_table_names
 from core.figures.reference_guides import load_reference_guides_for_names, reference_guide_dependency_entries
 from core.figures.semantic_compatibility_packs import (
@@ -76,7 +77,6 @@ AI_API_RESOURCE_SKIP = frozenset(
         "download",
         "export",
         "file",
-        "hibernate_sequence",
         "import",
         "upload",
     }
@@ -235,7 +235,7 @@ def _collect_resource(
         semantic_profile,
         enable_builtin_domain_packs=enable_builtin_domain_packs,
     )
-    if not resource or resource in AI_API_RESOURCE_SKIP:
+    if not resource or is_technical_sql_table(resource) or resource in AI_API_RESOURCE_SKIP:
         return
     if semantic_profile_is_configured(semantic_profile):
         allowed = set(semantic_entity_keys(semantic_profile))

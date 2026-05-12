@@ -12,23 +12,7 @@ from core.shared.semantic_profile import (
     semantic_entity_label,
     semantic_profile_is_configured,
 )
-
-
-SQL_TECHNICAL_TABLES = {
-    "hibernate_sequence",
-    "flyway_schema_history",
-    "qrtz_blob_triggers",
-    "qrtz_calendars",
-    "qrtz_cron_triggers",
-    "qrtz_fired_triggers",
-    "qrtz_job_details",
-    "qrtz_locks",
-    "qrtz_paused_trigger_grps",
-    "qrtz_scheduler_state",
-    "qrtz_simple_triggers",
-    "qrtz_simprop_triggers",
-    "qrtz_triggers",
-}
+from core.shared.sql_filters import is_technical_sql_table
 
 
 def _compact_label(text: Any, fallback: str = "") -> str:
@@ -121,7 +105,7 @@ def _parse_sql_entities(database_file: Path | None) -> dict[str, dict[str, Any]]
     )
     for match in table_re.finditer(text):
         table = normalize_semantic_key(match.group(1))
-        if not table or table in SQL_TECHNICAL_TABLES:
+        if not table or is_technical_sql_table(table):
             continue
         table_tail = match.group(3) or ""
         table_label = _compact_label(_extract_sql_comment(table_tail), "")
@@ -167,7 +151,7 @@ def _resource_from_api(api_item: str) -> str:
 
 def _merge_entity(entities: dict[str, dict[str, Any]], key: str, *, source: str, label: str = "") -> None:
     key = normalize_semantic_key(key)
-    if not key or key in SQL_TECHNICAL_TABLES:
+    if not key or is_technical_sql_table(key):
         return
     current = entities.setdefault(
         key,

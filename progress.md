@@ -1390,3 +1390,31 @@
     - `python3 tools/cli.py selftest --summary`
     - `bash workflow/scripts/check_bundle_sync.sh`
     - `git diff --check`
+
+## 2026-05-12 RuoYi/Quartz SQL hardening
+
+- Real-project audit result:
+  - The RuoYi-style workflow run exposed that `sql/quartz.sql` can be selected or consumed ahead of the business schema.
+  - `QRTZ_*` DDL can then pollute database design assets, semantic-profile candidates, E-R inputs, AI resources, and business-flow hints.
+- Implementation progress:
+  - Added `tools/core/shared/sql_filters.py` for shared technical SQL filtering and SQL file scoring.
+  - Updated intake database selection to prefer SQL files with business tables over Quartz-only scheduler scripts.
+  - Updated extraction, semantic profile drafting, E-R parsing, AI resource collection, and business-flow extraction to filter technical SQL consistently.
+  - Added RuoYi-like selftest coverage for business SQL selection, Quartz table filtering, E-R filtering, and business-flow filtering.
+  - Updated `CHANGELOG.md` and `docs/workflow_optimization_log.md`.
+- Validation so far:
+  - `python3 -m py_compile tools/core/shared/sql_filters.py tools/core/intake.py tools/core/extraction/sources.py tools/core/extraction/semantic_profile_builder.py tools/core/extraction/summaries.py tools/core/extraction/assets.py tools/core/figures/specs.py tools/core/figures/ai_image_generation.py tools/core/selftest.py`
+  - `git diff --check`
+- Final validation:
+  - `python3 tools/cli.py selftest --summary`
+    - `ordinary_system_validated_fixture_count: 10`
+    - `ordinary_system_pending_edge_families: []`
+  - `python3 tools/cli.py selftest`
+    - `summary_json: /tmp/workflow_bundle_selftest_t5ywy4kq/selftest_summary.json`
+    - `fixture_status: 0`
+    - `ordinary_system_coverage_status: 0`
+    - `ordinary_system_validated_fixture_count: 10`
+  - Real RuoYi intake recheck:
+    - selected `source_paths.database = sql/ry_20260417.sql`
+    - direct `quartz.sql` extraction returned `[]`
+    - business SQL extraction included `sys_dept`, `sys_user`, `sys_role`, and `sys_menu`

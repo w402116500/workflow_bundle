@@ -49,6 +49,10 @@ Workflow/workspace semantic isolation implementation
 - [x] Gate screenshot/code-evidence legacy domain-pack remnants behind explicit workspace/profile switches
 - [x] Add isolation regression tests that prove ordinary projects do not inherit unrelated health/traceability domain semantics
 - [x] Synchronize current-facing workflow docs for semantic profile ownership
+- [x] Validate the generalized mainline against a complete RuoYi-style real GitHub project and identify Quartz SQL pollution in intake/extract outputs
+- [x] Implement shared technical SQL filtering and RuoYi-like regression coverage
+- [x] Run full selftest and real RuoYi intake recheck after the Quartz SQL repair
+- [x] Record final validation evidence for the Quartz SQL repair
 
 ## Phases
 
@@ -120,6 +124,14 @@ Workflow/workspace semantic isolation implementation
 - [x] Update `CHANGELOG.md`, `docs/workflow_optimization_log.md`, `findings.md`, and `progress.md`.
 - [x] Commit in subsystem-sized batches after green validation, following existing version-management rules.
 - **Status:** complete for the current semantic-isolation implementation batch.
+
+### Phase 33: RuoYi/Quartz SQL Regression Hardening
+- [x] Reproduce the real-project weakness: Quartz scheduler SQL can be selected ahead of the business schema and leak `QRTZ_*` DDL into extracted business evidence.
+- [x] Add a shared technical SQL filter for `QRTZ_*`, `hibernate_sequence`, and `flyway_schema_history`.
+- [x] Route intake database selection, SQL table extraction, semantic profile drafting, E-R parsing, AI resource collection, and business-flow extraction through the shared filtering boundary.
+- [x] Add a RuoYi-like selftest fixture that protects business SQL selection and Quartz filtering.
+- [x] Validate with py_compile, selftest, and a real RuoYi intake recheck.
+- **Status:** complete for the current Quartz SQL hardening batch.
 
 ### Generalization Batch 0: Baseline & Guards
 - [x] Read current implementation docs and confirm the generalized execution order

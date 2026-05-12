@@ -127,6 +127,10 @@
   - deployment/runtime summaries now require `blockchain_enabled` before mentioning Fabric channels or contract/chaincode deployment
   - no-chain health/traceability titles and explicit stale `domain_key` values now fall back to `general_system` for figure payloads
   - obsolete Graphviz flowchart helpers were removed from the active renderer module
+- A complete real GitHub RuoYi-style workflow run exposed a new generalized-mainline edge:
+  - `sql/quartz.sql` can sort ahead of the actual business schema when intake uses the first matching `*.sql`.
+  - Once selected or included as supporting evidence, Quartz scheduler DDL can leak `QRTZ_*` table names into business flows, semantic profile candidates, E-R inputs, and AI resource candidates.
+  - The repair direction is to treat `QRTZ_*`, `hibernate_sequence`, and `flyway_schema_history` as technical SQL infrastructure across all extraction/figure paths, while scoring SQL files by business table count during intake.
 
 ## Current-Facing Docs Sweep Result
 
@@ -1373,3 +1377,18 @@ If work continues, prioritize in this order:
   - README fixture wording now distinguishes minimal smoke fixture, ordinary-system regression fixtures, and profile examples.
   - Testing docs now describe `selftest --summary` and the expected 10-family ordinary-system coverage summary.
   - Prompt-guide numbering was normalized without changing the underlying workflow rules.
+
+## RuoYi/Quartz SQL Finding
+
+- Symptom:
+  - A RuoYi-like project with both `sql/quartz.sql` and a business schema can have the scheduler SQL picked as the main database source.
+  - `CREATE TABLE QRTZ_*` lines contain `create`, so the generic business-flow extractor can mistake DDL for workflow hints.
+- Root cause:
+  - Technical SQL table filtering existed only in isolated figure/semantic paths, while intake SQL selection and business-flow extraction did not share the same boundary.
+- Fix in progress:
+  - `tools/core/shared/sql_filters.py` now centralizes technical table detection, business table extraction, SQL scoring, and non-business SQL hint detection.
+  - Intake, material extraction, semantic-profile drafting, E-R parsing, AI resource collection, and flow extraction now route through this shared boundary.
+  - Selftest now includes a RuoYi-like regression fixture covering business SQL selection and Quartz filtering.
+- Validation:
+  - Full `python3 tools/cli.py selftest` passed with `fixture_status=0` and 10 ordinary-system fixture families.
+  - Real RuoYi intake recheck now selects `sql/ry_20260417.sql`; direct Quartz extraction returns no business tables, while the business SQL still yields core `sys_*` tables.

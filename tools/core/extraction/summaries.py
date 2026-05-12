@@ -18,6 +18,7 @@ from core.extraction.discovery import (
     summarize_backend_regression,
 )
 from core.extraction.compatibility_domain_packs import compatibility_role_matrix_rows
+from core.shared.sql_filters import is_non_business_sql_hint
 
 
 def extract_roles(
@@ -152,6 +153,8 @@ def extract_business_flows(
             for segment in re.split(r"<br\s*/?>|[；;。]", line):
                 clean = re.sub(r"\s+", " ", segment.strip().lstrip("#").strip())
                 if not clean:
+                    continue
+                if is_non_business_sql_hint(clean):
                     continue
                 if len(clean) < 6 or len(clean) > 80:
                     continue

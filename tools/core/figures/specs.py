@@ -15,6 +15,7 @@ from core.shared.semantic_profile import (
     semantic_resource_alias,
     semantic_resource_priority,
 )
+from core.shared.sql_filters import is_technical_sql_table, sql_technical_table_names
 from core.figures.semantic_compatibility_packs import (
     ER_EXACT_LABELS,
     ER_TOKEN_LABELS,
@@ -25,23 +26,7 @@ from core.figures.semantic_compatibility_packs import (
     compatibility_er_relationship_label,
 )
 
-ER_TECHNICAL_TABLE_NAMES = frozenset(
-    {
-        "hibernate_sequence",
-        "flyway_schema_history",
-        "qrtz_blob_triggers",
-        "qrtz_calendars",
-        "qrtz_cron_triggers",
-        "qrtz_fired_triggers",
-        "qrtz_job_details",
-        "qrtz_locks",
-        "qrtz_paused_trigger_grps",
-        "qrtz_scheduler_state",
-        "qrtz_simple_triggers",
-        "qrtz_simprop_triggers",
-        "qrtz_triggers",
-    }
-)
+ER_TECHNICAL_TABLE_NAMES = sql_technical_table_names()
 
 
 def _figure_no_slug(figure_no: str) -> str:
@@ -657,7 +642,7 @@ def parse_sql_table_names(database_file: Path | None) -> list[str]:
     names: list[str] = []
     for table_name, _body, _options in _iter_sql_create_table_blocks(text):
         table_name = str(table_name or "").strip()
-        if not table_name or table_name.lower() in ER_TECHNICAL_TABLE_NAMES or table_name in names:
+        if not table_name or is_technical_sql_table(table_name) or table_name in names:
             continue
         names.append(table_name)
     return names
@@ -719,7 +704,7 @@ def _parse_sql_table_details(database_file: Path | None) -> list[dict[str, Any]]
 
     details: list[dict[str, Any]] = []
     for table_name, body, options in _iter_sql_create_table_blocks(text):
-        if str(table_name).strip().lower() in ER_TECHNICAL_TABLE_NAMES:
+        if is_technical_sql_table(table_name):
             continue
         primary_keys: set[str] = set()
         table_items = split_table_items(body)
@@ -898,7 +883,6 @@ FRONTEND_API_RESOURCE_SKIP = {
     "download",
     "export",
     "file",
-    "hibernate_sequence",
     "import",
     "upload",
 }
@@ -953,7 +937,7 @@ def _frontend_api_resource_names(
             semantic_profile,
             enable_builtin_domain_packs=enable_builtin_domain_packs,
         )
-        if not resource or resource in FRONTEND_API_RESOURCE_SKIP or resource in seen:
+        if not resource or is_technical_sql_table(resource) or resource in FRONTEND_API_RESOURCE_SKIP or resource in seen:
             return
         seen.add(resource)
         resources.append(resource)

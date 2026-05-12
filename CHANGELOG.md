@@ -1,11 +1,17 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.8.1`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.8.2`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
 
 ## [Unreleased]
 
 暂无未发布变更。
+
+## [0.8.2] - 2026-05-12
+
+### Fixed
+
+- 修复 RuoYi/Spring Boot 管理系统中 `sql/quartz.sql` 被优先当作业务数据库 SQL 的问题：intake 现在按业务表数量选择 SQL 文件并降低 Quartz-only SQL 优先级；`QRTZ_*`、`hibernate_sequence`、`flyway_schema_history` 等技术表会在数据库表抽取、语义 profile 草稿、E-R 解析、AI 图资源和业务流程 hint 中统一过滤。
 
 ## [0.8.1] - 2026-05-11
 

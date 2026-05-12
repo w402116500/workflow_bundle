@@ -80,7 +80,13 @@ from core.validation.selftest_orchestrator import (
     run_selftest_suite as _run_selftest_suite_impl,
 )
 from core.extraction.specs import page_role_candidates, role_alias_groups, role_patterns
-from core.extraction.summaries import extract_roles as _extract_roles_impl, normalize_role_labels as _normalize_role_labels_impl
+from core.extraction.discovery import add_evidence as _add_evidence_impl
+from core.extraction.sources import extract_sql_tables as _extract_sql_tables_impl
+from core.extraction.summaries import (
+    extract_business_flows as _extract_business_flows_impl,
+    extract_roles as _extract_roles_impl,
+    normalize_role_labels as _normalize_role_labels_impl,
+)
 from core.extraction.compatibility_domain_packs import ROLE_DOMAIN_ORDERS
 
 
@@ -2147,6 +2153,63 @@ def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
         product_sql_detail = next((item for item in exam_sql_details if item.get("table") == "product"), {})
         category_sql_detail = next((item for item in exam_sql_details if item.get("table") == "category"), {})
         audit_sql_detail = next((item for item in exam_sql_details if item.get("table") == "audit_log"), {})
+        ruoyi_project = out_root / "ruoyi_like_sql_detection_fixture_project"
+        (ruoyi_project / "sql").mkdir(parents=True, exist_ok=True)
+        ruoyi_quartz_sql = ruoyi_project / "sql" / "quartz.sql"
+        ruoyi_business_sql = ruoyi_project / "sql" / "ry_20260417.sql"
+        ruoyi_readme = ruoyi_project / "README.md"
+        ruoyi_quartz_sql.write_text(
+            "\n".join(
+                [
+                    "CREATE TABLE QRTZ_JOB_DETAILS (SCHED_NAME varchar(120), JOB_NAME varchar(200));",
+                    "CREATE TABLE QRTZ_TRIGGERS (SCHED_NAME varchar(120), TRIGGER_NAME varchar(200));",
+                    "CREATE TABLE QRTZ_CRON_TRIGGERS (SCHED_NAME varchar(120), TRIGGER_NAME varchar(200));",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        ruoyi_business_sql.write_text(
+            "\n".join(
+                [
+                    "CREATE TABLE sys_user (user_id bigint primary key, user_name varchar(64));",
+                    "CREATE TABLE sys_role (role_id bigint primary key, role_name varchar(64));",
+                    "CREATE TABLE sys_menu (menu_id bigint primary key, menu_name varchar(64));",
+                    "CREATE TABLE sys_user_role (user_id bigint, role_id bigint);",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        ruoyi_readme.write_text(
+            "User management flow: create user account; grant role permissions; query system menu.\n",
+            encoding="utf-8",
+        )
+        ruoyi_source_paths = detect_source_paths(ruoyi_project, "")
+        ruoyi_business_tables, _ruoyi_business_table_evidence = _extract_sql_tables_impl(
+            ruoyi_project,
+            ruoyi_business_sql,
+        )
+        ruoyi_quartz_tables, ruoyi_quartz_table_evidence = _extract_sql_tables_impl(
+            ruoyi_project,
+            ruoyi_quartz_sql,
+        )
+        ruoyi_quartz_er_details = _parse_sql_table_details(ruoyi_quartz_sql)
+        ruoyi_flows, ruoyi_flow_evidence = _extract_business_flows_impl(
+            [
+                (ruoyi_quartz_sql, ruoyi_quartz_sql.read_text(encoding="utf-8")),
+                (ruoyi_readme, ruoyi_readme.read_text(encoding="utf-8")),
+            ],
+            [],
+            ["GetMapping /system/user/list"],
+            ruoyi_project,
+            add_evidence=_add_evidence_impl,
+        )
+        ruoyi_flow_text = "\n".join(
+            [str(item) for item in ruoyi_flows]
+            + [str(item.get("claim") or "") for item in ruoyi_flow_evidence]
+            + [str(item.get("symbol") or "") for item in ruoyi_flow_evidence]
+        )
         embedded_config = {
             "metadata": {"title": "Embedded Device Monitoring System"},
             "project_manifest": "workflow/configs/project_manifest.json",
@@ -2355,6 +2418,38 @@ def _run_intake_detection_stage(out_root: Path) -> dict[str, Any]:
                 audit_sql_detail.get("table") == "audit_log" and audit_sql_detail.get("label") == "审计日志表",
                 {"audit_sql_detail": audit_sql_detail},
                 "SQL E-R parser failed to parse schema-qualified table names",
+            ),
+            (
+                "ruoyi_like_sql_intake_prefers_business_schema",
+                ruoyi_source_paths.get("database") == "sql/ry_20260417.sql",
+                {"source_paths": ruoyi_source_paths},
+                "intake selected Quartz scheduler SQL instead of the business schema SQL",
+            ),
+            (
+                "ruoyi_like_business_sql_table_extraction",
+                {"sys_user", "sys_role", "sys_menu"}.issubset(set(ruoyi_business_tables)),
+                {"business_tables": ruoyi_business_tables},
+                "business SQL table extraction no longer sees ordinary RuoYi-style tables",
+            ),
+            (
+                "ruoyi_like_quartz_sql_table_extraction_filtered",
+                not ruoyi_quartz_tables and not ruoyi_quartz_table_evidence,
+                {"quartz_tables": ruoyi_quartz_tables, "evidence": ruoyi_quartz_table_evidence},
+                "Quartz scheduler tables leaked into database design table extraction",
+            ),
+            (
+                "ruoyi_like_quartz_sql_er_parser_filtered",
+                not ruoyi_quartz_er_details,
+                {"quartz_er_details": ruoyi_quartz_er_details},
+                "Quartz scheduler tables leaked into SQL E-R parser output",
+            ),
+            (
+                "ruoyi_like_quartz_sql_business_flow_filtered",
+                "QRTZ_" not in ruoyi_flow_text
+                and "CREATE TABLE" not in ruoyi_flow_text
+                and any("grant role permissions" in item for item in ruoyi_flows),
+                {"flows": ruoyi_flows, "evidence": ruoyi_flow_evidence},
+                "Quartz DDL leaked into business-flow extraction or README business hints were lost",
             ),
             (
                 "embedded_title_does_not_trigger_dormitory_domain",

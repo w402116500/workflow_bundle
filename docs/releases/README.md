@@ -14,6 +14,8 @@
 
 ## 当前记录
 
+- `v0.8.2.md`
+  - RuoYi/Spring Boot 管理系统中 Quartz 调度表过滤、业务 SQL 选择和 RuoYi-like 回归保护的 patch 版本。
 - `v0.8.1.md`
   - AI 主链、workspace semantic profile 隔离、AI PNG 质量门禁、release preflight 阻断和 widened ordinary-system coverage 的 patch 版本。
 - `v0.8.0.md`

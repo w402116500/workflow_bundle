@@ -11,6 +11,7 @@ from core.extraction.discovery import (
     doc_priority,
 )
 from core.shared.project_common import read_text_safe
+from core.shared.sql_filters import business_sql_table_names
 
 
 def load_doc_texts(
@@ -103,7 +104,9 @@ def extract_sql_tables(project_root: Path, database_file: Path | None) -> tuple[
     if database_file is None or not database_file.exists():
         return [], []
     text = read_text_safe(database_file)
-    tables = re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?", text, flags=re.IGNORECASE)
+    tables = business_sql_table_names(
+        re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z0-9_]+)`?", text, flags=re.IGNORECASE)
+    )
     evidence: list[dict[str, Any]] = []
     for table in tables:
         add_evidence(evidence, f"database table detected: {table}", database_file, project_root, table)
