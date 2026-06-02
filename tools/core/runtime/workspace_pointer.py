@@ -8,7 +8,10 @@ from typing import Any
 def active_workspace_pointer_path(primary_workflow_root: Path) -> Path:
     override = os.environ.get("WORKFLOW_ACTIVE_WORKSPACE_POINTER", "").strip()
     if override:
-        return Path(override).expanduser().resolve()
+        override_path = Path(override).expanduser()
+        if not override_path.is_absolute():
+            override_path = primary_workflow_root / override_path
+        return override_path.resolve()
     return primary_workflow_root / "workflow" / "configs" / "active_workspace.json"
 
 

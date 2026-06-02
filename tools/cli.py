@@ -9,18 +9,14 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from core.docx.build import main as build_main, resolve_output_docx_path
-from core.figures.ai_image_generation import run_prepare_ai_figures
-from core.figures.reference_library import load_reference_library_index, summarize_reference_library
+from core.shared.dotenv import dotenv_path_from_file, load_dotenv
+
+
+load_dotenv(dotenv_path_from_file(Path(__file__)))
+
+
 from core.shared.bundle_version import bundle_version_info, bundle_version_line
-from core.extraction.code_evidence import run_extract_code
-from core.extract import run_extract
-from core.figures.orchestrator import run_prepare_figures
-from core.intake import run_intake
 from core.shared.project_common import load_workspace_context, read_json, writing_output_paths, write_json
-from core.runtime.postprocess_paths import resolve_postprocess_paths
-from core.figures.reference_guides import run_prepare_reference_guides
-from core.runtime.release_summary import run_write_build_summary, run_write_finalization_summary, run_write_release_summary
 from core.runtime_state import (
     ACTIVE_WORKSPACE_POINTER_PATH,
     WorkspaceMutationBlockedError,
@@ -42,19 +38,6 @@ from core.runtime_state import (
     set_active_workspace,
     sync_workspace_workflow_assets,
 )
-from core.scaffold import run_scaffold
-from core.selftest import ordinary_system_coverage_contract_summary, run_selftest
-from core.validation.citation_links import verify_citation_links
-from core.workspace_checks import run_workspace_check
-from core.writing import (
-    run_finalize_chapter,
-    run_literature,
-    run_normalize_citations,
-    run_prepare_chapter,
-    run_prepare_outline,
-    run_prepare_writing,
-    run_start_chapter,
-)
 
 
 def _resolve_config_arg(config: Path | None) -> Path:
@@ -66,6 +49,8 @@ def _resolve_verify_target(target: str | None) -> Path:
 
 
 def _resolve_verify_inputs(target: str | None) -> tuple[Path, Path | None]:
+    from core.docx.build import resolve_output_docx_path
+
     if not target:
         config_path = _resolve_config_arg(None)
         return resolve_output_docx_path(config_path), config_path
@@ -78,6 +63,8 @@ def _resolve_verify_inputs(target: str | None) -> tuple[Path, Path | None]:
 
 
 def _resolve_postprocess_targets(args: argparse.Namespace) -> tuple[Path | None, Path, Path, str, str]:
+    from core.runtime.postprocess_paths import resolve_postprocess_paths
+
     config_path: Path | None = None
     if args.config or (not args.input_docx and not args.output_docx):
         config_path = _resolve_config_arg(args.config)
@@ -213,9 +200,12 @@ def _workflow_scripts_dir() -> Path:
 
 
 def _run_bundle_sync_check() -> int:
-    script_path = _workflow_scripts_dir() / "check_bundle_sync.sh"
-    completed = subprocess.run(["bash", str(script_path)], check=False)
-    return int(completed.returncode)
+    from core.runtime.bundle_sync import run_bundle_sync_check
+
+    result = run_bundle_sync_check(Path(__file__).resolve().parents[1])
+    for line in result["lines"]:
+        print(line)
+    return int(result["status"])
 
 
 def _resolve_release_config_input(config_option: Path | None, config_arg: str | None) -> Path:
@@ -233,6 +223,8 @@ def _resolve_release_config_input(config_option: Path | None, config_arg: str | 
 
 
 def _run_workspace_check_command(config_path: Path, command_name: str) -> int:
+    from core.workspace_checks import run_workspace_check
+
     result = run_workspace_check(config_path)
     snapshot = build_workspace_snapshot(config_path, trigger=command_name, command=command_name, persist_signature=False)
     _log_readonly_command(
@@ -294,6 +286,9 @@ def _print_prepare_reference_guides_result(result: dict[str, Any]) -> None:
 
 
 def _run_release_build_flow(config_path: Path, output_name: str | None, command_name: str) -> dict[str, Any]:
+    from core.docx.build import main as build_main, resolve_output_docx_path
+    from core.figures.orchestrator import run_prepare_figures
+
     def _action() -> dict[str, Any]:
         figure_result = run_prepare_figures(config_path)
         build_main(_build_release_build_args(config_path, output_name))
@@ -621,6 +616,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "build":
+        from core.docx.build import main as build_main, resolve_output_docx_path
+
         config_path = _resolve_config_arg(args.config)
         build_args: list[str] = ["--config", str(config_path)]
         if args.output_name:
@@ -646,6 +643,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "intake":
+        from core.intake import run_intake
+
         result = run_intake(args.project_root, args.title, args.out, args.discipline, args.chain)
         print(f"workspace_root: {result['workspace_root']}")
         print(f"config_path: {result['config_path']}")
@@ -799,6 +798,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "extract":
+        from core.extract import run_extract
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -827,6 +828,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "extract-code":
+        from core.extraction.code_evidence import run_extract_code
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -840,6 +843,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "prepare-figures":
+        from core.figures.orchestrator import run_prepare_figures
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -864,6 +869,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "prepare-ai-figures":
+        from core.figures.ai_image_generation import run_prepare_ai_figures
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -888,6 +895,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "prepare-reference-guides":
+        from core.figures.reference_guides import run_prepare_reference_guides
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -912,6 +921,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "scaffold":
+        from core.scaffold import run_scaffold
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -934,6 +945,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "literature":
+        from core.writing import run_literature
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -950,6 +963,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "prepare-outline":
+        from core.writing import run_prepare_outline
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -969,6 +984,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "prepare-writing":
+        from core.writing import run_prepare_writing
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -987,6 +1004,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "prepare-chapter":
+        from core.writing import run_prepare_chapter
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -1001,6 +1020,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "start-chapter":
+        from core.writing import run_start_chapter
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -1017,6 +1038,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "finalize-chapter":
+        from core.writing import run_finalize_chapter
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -1061,6 +1084,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "normalize-citations":
+        from core.writing import run_normalize_citations
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -1081,6 +1106,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_release_preflight_command(config_path, "release-preflight")
 
     if args.command == "release-build":
+        from core.runtime.release_summary import run_write_build_summary
+
         config_path = _resolve_release_config_input(args.config_option, args.config_path)
         current_review = read_review_state(config_path)
         if current_review.get("status") == "pending" and str(current_review.get("review_type") or "").strip() == "figure_review_required":
@@ -1110,6 +1137,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "release-verify":
+        from core.runtime.release_summary import run_write_release_summary
+        from core.validation.citation_links import verify_citation_links
+
         config_mode = bool(args.config_option) or not args.target or str(args.target).lower().endswith(".json")
         if config_mode:
             config_arg = None if args.config_option or not args.target or not str(args.target).lower().endswith(".json") else args.target
@@ -1173,6 +1203,8 @@ def main(argv: list[str] | None = None) -> int:
         return verify_citation_links(docx_path, verify_config)
 
     if args.command == "write-release-summary":
+        from core.runtime.release_summary import run_write_release_summary
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -1186,6 +1218,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "write-build-summary":
+        from core.runtime.release_summary import run_write_build_summary
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -1199,6 +1233,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "write-finalization-summary":
+        from core.runtime.release_summary import run_write_finalization_summary
+
         config_path = _resolve_config_arg(args.config)
         result = _run_with_workspace_lock(
             config_path,
@@ -1212,10 +1248,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "verify":
+        from core.validation.citation_links import verify_citation_links
+
         docx_path, verify_config = _resolve_verify_inputs(args.target)
         return verify_citation_links(docx_path, verify_config)
 
     if args.command == "postprocess":
+        from core.runtime.release_summary import run_write_finalization_summary
+
         try:
             config_path, input_docx, output_docx, figlog, figlog_out = _resolve_postprocess_targets(args)
         except ValueError as exc:
@@ -1281,6 +1321,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_example(args.example, args.example_command)
 
     if args.command == "smoke-intake":
+        from core.intake import run_intake
+
         intake_result = run_intake(args.project_root, args.title, args.out, args.discipline, args.chain)
         config_path = Path(intake_result["config_path"])
         cli_path = Path(__file__).resolve()
@@ -1321,6 +1363,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "selftest":
         if args.summary:
+            from core.validation.ordinary_system_coverage import ordinary_system_coverage_contract_summary
+
             summary = ordinary_system_coverage_contract_summary()
             print(f"ordinary_system_validated_fixture_count: {summary['validated_fixture_count']}")
             print(
@@ -1336,6 +1380,8 @@ def main(argv: list[str] | None = None) -> int:
                 + json.dumps(summary["pending_edge_families"], ensure_ascii=False)
             )
             return 0
+        from core.selftest import run_selftest
+
         result = run_selftest(args.workspace_config, args.out_root)
         print(f"out_root: {result['out_root']}")
         print(f"summary_json: {result['summary_json']}")
@@ -1380,6 +1426,8 @@ def main(argv: list[str] | None = None) -> int:
         return int(result.get("status", 1))
 
     if args.command == "reference-library":
+        from core.figures.reference_library import load_reference_library_index, summarize_reference_library
+
         if args.summary:
             result = summarize_reference_library(library_id=args.library)
         else:

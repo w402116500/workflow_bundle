@@ -310,9 +310,9 @@ workflow/
 
 结构重整阶段必须坚持低风险验证：
 
-- `python3 -m py_compile ...`
-- `python3 tools/cli.py selftest`
-- `bash workflow/scripts/check_bundle_sync.sh`
+- `uv run python -m py_compile ...`
+- `.\run.ps1 selftest`
+- `.\run.ps1 release-preflight --config <workspace.json>`
 - `git diff --check`
 
 如果某一批触及 release/runtime/figure path，还应补相应定向命令。

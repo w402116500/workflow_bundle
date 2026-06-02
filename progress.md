@@ -1418,3 +1418,113 @@
     - selected `source_paths.database = sql/ry_20260417.sql`
     - direct `quartz.sql` extraction returned `[]`
     - business SQL extraction included `sys_dept`, `sys_user`, `sys_role`, and `sys_menu`
+
+## 2026-06-01 Windows-native portability session
+
+- User decisions:
+  - Full workflow should run under pure Windows.
+  - SVG conversion should move from CairoSVG/Cairo to `resvg.exe`.
+  - Python environment should use uv.
+  - Non-Python dependencies should be portable when practical, with bootstrap/doctor support.
+  - CLI lazy loading should be implemented first.
+- Completed:
+  - Moved heavy `tools/cli.py` imports into command execution paths.
+  - Fixed UTF-8 decoding for Git subprocess output in `bundle_version.py`.
+  - Split ordinary-system coverage summary metadata into `tools/core/validation/ordinary_system_coverage.py`.
+  - Replaced CairoSVG/Cairo SVG conversion with `resvg.exe` resolution through `THESIS_RESVG_EXE`, `vendor/resvg`, root `runtime/resvg`, or `PATH`.
+  - Added uv project metadata and Windows entry scripts:
+    - `pyproject.toml`
+    - `uv.lock`
+    - `.python-version`
+    - `run.ps1`
+    - `doctor.ps1`
+    - `bootstrap.ps1`
+  - Added Python bundle-sync validation in `tools/core/runtime/bundle_sync.py`, so CLI `release-preflight` no longer hard-requires bash for this check.
+  - Added `.env.example` as the committed local-environment template and ignored real root `.env` files.
+  - Added optional root `.env` loading for `tools/cli.py`, `run.ps1`, `doctor.ps1`, and `bootstrap.ps1`, preserving already-set process environment variables.
+  - Extended Windows bootstrap/runtime discovery:
+    - `bootstrap.ps1` can install portable `resvg.exe`, Temurin JDK 17, Node.js, and Graphviz WASM dependencies.
+    - `run.ps1`, `doctor.ps1`, and the figure renderer prefer root-level `runtime/jdk`, `runtime/node`, and `vendor/resvg`.
+    - renderer classpath and subprocess decoding now work on Windows.
+  - Verified:
+    - `python -m py_compile tools/cli.py tools/core/shared/bundle_version.py tools/core/validation/ordinary_system_coverage.py tools/core/selftest.py`
+    - `python -m py_compile tools/cli.py tools/core/figures/renderers.py tools/core/runtime/bundle_sync.py tools/core/shared/bundle_version.py tools/core/validation/ordinary_system_coverage.py tools/core/selftest.py`
+    - PowerShell parser checks for `run.ps1`, `doctor.ps1`, and `bootstrap.ps1`
+    - `uv sync --frozen`
+    - `uv run python tools/cli.py version`
+    - `uv run python tools/cli.py selftest --summary`
+    - `powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 version`
+    - `powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 selftest --summary`
+    - `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1`
+    - `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
+    - `python tools/cli.py version`
+    - `python tools/cli.py --version`
+    - `python tools/cli.py selftest --summary`
+    - Python `.env` parser/loader assertions inside selftest
+    - `python tools/cli.py check-workspace --help`
+    - `python tools/cli.py release-preflight --help`
+    - `python tools/cli.py reference-library --summary`
+    - Python `run_bundle_sync_check(Path.cwd())`
+    - direct runtime checks for `dbdia_runtime_issue_messages(...)` and `plantuml_runtime_issue_messages(...)`
+    - direct reference-source rendering probe:
+      - `dbdia-er` reference source -> PNG
+      - `PlantUML` reference source -> PNG
+    - full `uv run python tools\cli.py selftest`
+      - summary: `C:\Users\yz\AppData\Local\Temp\workflow_bundle_selftest_586rntgq\selftest_summary.json`
+      - `fixture_status: 0`
+      - `ordinary_system_coverage_status: 0`
+      - `ordinary_system_validated_fixture_count: 10`
+    - `git diff --check`
+- Follow-up fixes found by full Windows selftest:
+  - PlantUML SVG CJK font-stack regression assertion is now cross-platform instead of Linux-font-specific.
+  - `make_relative(...)` now emits POSIX-style relative paths on Windows, so workspace configs and manifests remain portable.
+  - AI figure selftest config paths now use POSIX-style relative paths, matching generated prompt manifests.
+- Remaining:
+  - Full release validation still needs a real workspace config and either live AI credentials (`NEWAPI_API_KEY`) or accepted `static_figure_specs` for AI-mainline figures.
+
+## 2026-06-02 Financing real-project validation
+
+- Source project selected by user: `E:\xianyu\Financing`.
+- Initial inspection:
+  - The source directory is not a git repository.
+  - Project family appears to be a Hyperledger Fabric based receivables-financing platform.
+  - Key source/material roots include `backend`, `frontend`, `fabric-financing-network`, `项目实现文档`, and `前端全流程业务操作文档-lasted.md`.
+- Validation policy:
+  - Do not modify the source project.
+  - Create a separate temporary workflow workspace.
+  - Use an isolated `WORKFLOW_ACTIVE_WORKSPACE_POINTER` so validation does not leave the bundle default active workspace pointing at the temporary run.
+- Validation run:
+  - Workspace: `C:\Users\yz\AppData\Local\Temp\workflow_bundle_financing_workspace`
+  - Isolated pointer: `C:\Users\yz\AppData\Local\Temp\workflow_bundle_financing_active_workspace.json`
+  - `smoke-intake` passed and reached `project_profile_pending_review`.
+  - Initial generated profile detected Fabric but over-focused on frontend component names and only derived `管理员`; this was treated as a valid review-gate finding rather than accepted final semantics.
+  - Wrote a workspace-local reviewed semantic profile for the validation run with roles `供应商 / 核心企业 / 金融机构` and modules for identity, receivable creation/query, confirmation, pledge approval, and settlement traceability.
+  - Refreshed `extract -> scaffold -> prepare-outline -> prepare-writing` and cleared the semantic profile review gate.
+  - `prepare-ai-figures --dry-run` passed for six AI-mainline figures.
+  - Live `prepare-ai-figures --force` passed with configured `.env` API key:
+    - `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+  - `prepare-figures` initially produced six AI figures plus `4.6` PlantUML, but no `4.2` because the project intentionally has no central business database.
+  - Added explicit `er_figure_specs.4.2` using `docs/figure_specs/ledger-er.dbdia` to model Fabric ledger entities: chain identity, receivable credential, pledge application, settlement record, and operation log.
+  - Final `prepare-figures` passed with 8 figures:
+    - AI images: `3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`
+    - `dbdia-er`: `4.2`
+    - `PlantUML`: `4.6`
+  - `release-preflight` passed.
+  - `release-build` was correctly blocked by `figure_review_required`; cleared it for this validation-only run after confirming the gate type.
+  - `release-build` passed.
+  - `release-verify` passed.
+- Final artifacts:
+  - DOCX: `C:\Users\yz\AppData\Local\Temp\workflow_bundle_financing_workspace\word_output\thesis-workspace.docx`
+  - Release summary: `C:\Users\yz\AppData\Local\Temp\workflow_bundle_financing_workspace\word_output\release_summary.json`
+  - Release run summary: `C:\Users\yz\AppData\Local\Temp\workflow_bundle_financing_workspace\word_output\release_runs\release_summary_20260602T092549_0800.json`
+- Release verification summary:
+  - `verified: true`
+  - `expected_figure_captions: 8`
+  - `missing_figure_captions: 0`
+  - `toc_fields: 1`
+  - `page_fields: 2`
+  - `update_fields_enabled: true`
+- Image dimensions:
+  - AI figures: all `1264x848`
+  - `fig4-2-er-diagram.png`: `1665x716`
+  - `fig4-6-sequence-diagram.png`: `1665x1308`

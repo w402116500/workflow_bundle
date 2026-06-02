@@ -22,7 +22,8 @@
 | `paper-reader/` | 根级 PDF 阅读 skill 镜像，供 intake/workspace 复制 |
 | `paper-research-agent/` | 根级文献研究 skill 镜像，供 intake/workspace 复制 |
 | `docs/` | release note、公共优化日志、历史说明、仓库梳理文档 |
-| `vendor/` | vendored 第三方运行时，如 `dbdia`、`graphviz_wasm`、PlantUML |
+| `runtime/` | 可选便携 JDK / Node.js 运行时；默认不进入 Git |
+| `vendor/` | vendored 第三方运行时，如 `dbdia`、`graphviz_wasm`、PlantUML、`resvg` |
 | `assets/fonts/` | 代码截图和图件渲染所需字体资源 |
 
 ## 3. 自研代码分层
@@ -41,6 +42,7 @@
 - `tools/cli.py`
   - 唯一正式命令入口。
   - 负责解析子命令、调度 `tools/core/*`、处理 workspace lock，以及组织 `release-build` / `release-verify` / `postprocess` 组合链路。
+  - 纯 Windows 下优先通过根目录 `run.ps1` 调用；`run.ps1` 会注入 `.env`、便携 JDK/Node 和 `vendor/resvg/resvg.exe`。
 
 ### 3.2 Workspace 生命周期层
 
@@ -119,7 +121,7 @@
   - 正式图件决策器
   - 合并 AI mainline 图、static 图、ER 图、PlantUML 图
   - 维护最终 `figure_map`
-  - 管理 `dbdia` / Graphviz WASM / PlantUML 的本地运行时
+  - 管理 `dbdia` / Graphviz WASM / PlantUML / resvg 的本地运行时
 
 - `tools/core/figures/`
   - 当前除了 `orchestrator.py` / `integration.py` / `payloads.py` / `pillow.py` / `renderers.py` / `specs.py` 之外，还承接：
@@ -215,8 +217,16 @@
 
 ## 4. 脚本层定位
 
+- `run.ps1`
+  - 纯 Windows 默认 CLI 包装层。
+  - 负责加载 `.env`，优先发现根级 `runtime\jdk`、`runtime\node` 与 `vendor\resvg\resvg.exe`，再执行 `uv run python tools\cli.py ...`。
+
+- `bootstrap.ps1` / `doctor.ps1`
+  - `bootstrap.ps1` 用于创建 uv 环境并补齐便携 runtime。
+  - `doctor.ps1` 用于验证 uv、JDK/Node、resvg、Word COM、`.env` 和轻量 CLI 健康状态。
+
 - `workflow/scripts/*.sh`
-  - 绝大部分只是 CLI 包装层。
+  - 绝大部分只是 CLI 兼容包装层。
   - 正式逻辑仍在 `tools/cli.py` / `tools/core/*`。
 
 - 例外：
@@ -258,6 +268,8 @@
   - Java/ANTLR E-R DSL 渲染器
 - `vendor/plantuml`
   - PlantUML jar 运行时
+- `vendor/resvg`
+  - SVG -> PNG rasterizer，纯 Windows 图件链优先使用 `resvg.exe`
 
 这些代码主要作为本地依赖运行时使用，不是 bundle 的主要业务逻辑修改区。
 

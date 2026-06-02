@@ -38,6 +38,8 @@ def _run_git(args: list[str]) -> str:
     completed = subprocess.run(
         ["git", "-C", str(PRIMARY_WORKFLOW_ROOT), *args],
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -66,6 +68,8 @@ def _tag_exists(tag: str) -> bool:
     completed = subprocess.run(
         ["git", "-C", str(PRIMARY_WORKFLOW_ROOT), "rev-parse", "-q", "--verify", f"refs/tags/{tag}"],
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )

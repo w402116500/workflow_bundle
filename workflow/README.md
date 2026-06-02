@@ -3,12 +3,12 @@
 本目录是论文工作流的统一入口，目标是把“项目材料抽取、章节写作、DOCX 生成、交付校验”收敛为一套可复用流程。
 
 当前正式入口是克隆后的 `workflow_bundle/` 仓库根目录。
-如果命令从仓库父目录发起，路径写作 `workflow_bundle/...`；如果已经位于仓库根目录，可直接使用 `tools/cli.py` 与 `workflow/scripts/...` 的相对路径。
+纯 Windows 环境下，默认从仓库根目录执行 `bootstrap.ps1`、`doctor.ps1` 和 `run.ps1`；如果必须直接调用 Python，使用 `uv run python tools\cli.py ...`。
 
 根目录下的 `workflow/`、`tools/` 继续保留兼容入口，但新的 AI 对话、无参脚本和接手流程应优先以 `workflow_bundle/` 为准。
 当前 root 侧 `tools/cli.py` 与 `workflow/scripts/*.sh` 已收敛为 bundle 转发层，不再承载独立运行逻辑。
-当前 root 侧 `tools/core/` 也仅保留为兼容镜像；真实运行实现以 `workflow_bundle/tools/core/` 为准。修改工具链后应执行 `bash workflow_bundle/workflow/scripts/check_bundle_sync.sh` 确认 mirror 未漂移。
-如需把 bundle 侧核心实现回刷到 root 兼容镜像，可执行 `bash workflow_bundle/workflow/scripts/sync_root_compat.sh`。
+当前 root 侧 `tools/core/` 也仅保留为兼容镜像；真实运行实现以 `workflow_bundle/tools/core/` 为准。修改工具链后应执行 `.\run.ps1 release-preflight --config <workspace.json>` 或 `.\run.ps1 selftest` 覆盖 bundle sync 检查。
+如需把 bundle 侧核心实现回刷到 root 兼容镜像，仍可在兼容 shell 环境中执行 `bash workflow_bundle/workflow/scripts/sync_root_compat.sh`。
 root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重建，不建议再手工编辑这些 wrapper。
 
 ## 先读什么
@@ -34,22 +34,32 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 
 ## 推荐执行顺序
 
+纯 Windows 环境建议先在仓库根目录执行：
+
+1. `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1`
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
+3. 后续命令优先写成 `.\run.ps1 <cli-command>`，例如 `.\run.ps1 version`、`.\run.ps1 selftest --summary`
+
+`bootstrap.ps1` 会通过 `uv sync` 创建 Python 环境，并补齐仓库本地的 `resvg.exe`、Temurin JDK、Node.js 与 Graphviz WASM 依赖；这些 runtime 位于 `vendor/` 或根级 `runtime/`，默认不进入版本库，复制工作流目录时可一并携带。
+
+如果需要配置 API key、`resvg.exe` 路径、代码截图字体或活动 workspace 指针，复制根目录 `.env.example` 为 `.env` 后填写本机值。`.env` 不进入版本库；`tools/cli.py`、`run.ps1`、`doctor.ps1` 和 `bootstrap.ps1` 会自动读取它，且不会覆盖当前进程中已经设置的同名环境变量。
+
 接入新项目：
 
-1. `python3 workflow_bundle/tools/cli.py intake --project-root <path> --title <title> --out <workspace-dir>`
+1. `.\run.ps1 intake --project-root <path> --title <title> --out <workspace-dir>`
    - `intake` 现在会同时把 workspace 本地 `workflow/*.md` 与 `workflow/skills/*` 同步到当前 bundle 版本
-2. `python3 workflow_bundle/tools/cli.py version`
-3. `python3 workflow_bundle/tools/cli.py extract-code --config <workspace-dir>/workflow/configs/workspace.json`
-4. `python3 workflow_bundle/tools/cli.py extract --config <workspace-dir>/workflow/configs/workspace.json`
-5. `python3 workflow_bundle/tools/cli.py scaffold --config <workspace-dir>/workflow/configs/workspace.json`
-6. `python3 workflow_bundle/tools/cli.py literature --config <workspace-dir>/workflow/configs/workspace.json`
-7. `python3 workflow_bundle/tools/cli.py prepare-outline --config <workspace-dir>/workflow/configs/workspace.json`
-8. `python3 workflow_bundle/tools/cli.py prepare-writing --config <workspace-dir>/workflow/configs/workspace.json`
-9. `python3 workflow_bundle/tools/cli.py start-chapter --config <workspace-dir>/workflow/configs/workspace.json --chapter 04-系统设计.md`
-10. 如果本轮启用了 `reference_guides`，先执行 `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace-dir>/workflow/configs/workspace.json`
-11. 完成正文后先执行 `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
-12. 然后执行 `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
-13. 如果本轮修改了 workflow 工具、workflow 技能或 workflow 文档，再执行 `python3 workflow_bundle/tools/cli.py selftest`
+2. `.\run.ps1 version`
+3. `.\run.ps1 extract-code --config <workspace-dir>\workflow\configs\workspace.json`
+4. `.\run.ps1 extract --config <workspace-dir>\workflow\configs\workspace.json`
+5. `.\run.ps1 scaffold --config <workspace-dir>\workflow\configs\workspace.json`
+6. `.\run.ps1 literature --config <workspace-dir>\workflow\configs\workspace.json`
+7. `.\run.ps1 prepare-outline --config <workspace-dir>\workflow\configs\workspace.json`
+8. `.\run.ps1 prepare-writing --config <workspace-dir>\workflow\configs\workspace.json`
+9. `.\run.ps1 start-chapter --config <workspace-dir>\workflow\configs\workspace.json --chapter 04-系统设计.md`
+10. 如果本轮启用了 `reference_guides`，先执行 `.\run.ps1 prepare-reference-guides --config <workspace-dir>\workflow\configs\workspace.json`
+11. 完成正文后先执行 `.\run.ps1 prepare-ai-figures --config <workspace-dir>\workflow\configs\workspace.json`
+12. 然后执行 `.\run.ps1 prepare-figures --config <workspace-dir>\workflow\configs\workspace.json`
+13. 如果本轮修改了 workflow 工具、workflow 技能或 workflow 文档，再执行 `.\run.ps1 selftest`
 
 其中：
 
@@ -76,7 +86,7 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - 当 `figure_review_required` 或 `chapter_review_required` 仍处于 pending 时：
   - `release-build` 不会继续
   - `release-verify` 也不会继续
-  需要先执行 `python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json>`
+  需要先执行 `.\run.ps1 review-state clear --config <workspace.json>`
 - 若 `outline_sync.status` 不是 `current`，表示章节写作包与当前论文目录不同步，应先重新执行 `prepare-chapter`
 - `prepare-chapter` 会为每章生成资产合同，显式要求图题、表题、附录项或占位，不允许自然退化为纯文字章节
 - `literature` 会继续生成 `literature_pack/reference_registry`，并额外生成 `docs/writing/research/` 侧车调研包
@@ -113,67 +123,61 @@ root `tools/*.py` 与 `workflow/scripts/*.sh` 兼容层也由该命令自动重�
 - drawio 家族现在不再作为默认正式发布链；相关参考资产和 guide 仍可继续作为 AI 主链的 prompt / reference image / reference guide 输入
 - `prepare-figures` 额外支持 `static_figure_specs`：可按图号显式声明某张图直接采用 workspace 内已验收的 PNG/JPG，而不是继续使用内置自动生成图
 - `static_figure_specs` 的正式输入是 workspace config；启用后工作流会把源图同步到 `docs/images/generated/` 并以 `renderer=static-image` 回写 `figure_map`
-- `VERSION` 是当前 bundle 的正式版本单一真源；`python3 workflow_bundle/tools/cli.py version` 可查询版本号、建议 tag、tag 是否已存在、当前 commit 和 dirty 状态
+- `VERSION` 是当前 bundle 的正式版本单一真源；`.\run.ps1 version` 可查询版本号、建议 tag、tag 是否已存在、当前 commit 和 dirty 状态
 - `prepare-figures` 额外支持 `plantuml_figure_specs`：可按图号显式声明某张流程图、用例图或其他 UML 图走本地 `PlantUML` 源驱动渲染，而不是继续依赖临时位图
 - `plantuml_figure_specs` 的正式输入是 workspace config；启用后工作流会在 `docs/images/generated_src/` 额外写出 `.puml/.svg` 侧车文件，并把最终 PNG 写入 `figure_map`
 - `plantuml` renderer 使用 bundle 内 vendored PlantUML jar，并自动寻找 Java 11+ 运行时；建议在 `.puml` 中显式声明 `!pragma layout smetana`，以减少外部 Graphviz 依赖
 - `prepare-figures` 额外支持 `er_figure_specs`：可按图号显式声明某张 E-R 图走本地 `dbdia-er` 渲染，而不是依赖 Mermaid `erDiagram` 自动提取
 - `er_figure_specs.<fig>.render_options` 可按单图微调 `dbdia-er` 布局，例如把过宽的图切到 `rankdir=TB`
 - `er_figure_specs` 的正式输入是 workspace config；`figure_map` 仍然只是输出登记表。启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 额外写出 `.dbdia/.dot/.svg` 侧车文件，便于复核与回归
-- `dbdia-er` 使用 bundle 内 vendored `dbdia + Graphviz WASM` 运行时，首次干净运行需要本机可用 `java/javac` 与 `node/npm`，但不依赖系统 Graphviz `dot`
+- `dbdia-er` 使用 bundle 内 vendored `dbdia + Graphviz WASM` 运行时，不依赖系统 Graphviz `dot`；纯 Windows 下可由 `bootstrap.ps1` 安装便携 JDK、Node.js 与 `resvg.exe`，renderer 也会优先查找根级 `runtime/`。
 - `document_format` 用于声明当前 workspace 的文档版式 profile 与代码块导出方式；当前共享 profile 数据源为 `workflow/configs/document-format-profiles.json`，并可从 `workflow/configs/document-format-profiles/*.json` 继续合并 school/profile packs；默认支持 `legacy` / `cuit-undergrad-zh`，并支持 `document_format.code_blocks.render_mode=image|text`
 - `document_format.template_docx` 可把现成学校/机构 DOCX 作为 donor 母版使用；当前正式模式会保留母版中第一个正文主标题之前的前缀内容，再用 workspace 正文重建后续章节
 - `document_format.template_body_style_source=workflow` 可在保留 donor 前缀骨架的同时，让摘要到参考文献继续套用工作流 profile 的段落行距、首行缩进、标题和题注样式
-- `postprocess --config` 会在 WSL 下自动桥接宿主 Windows PowerShell / Word 完成终排，并强制校验正文 `REF ref_<n>` 交叉引用是否仍保持上标
+- `postprocess --config` 会在 Windows 下调用 Microsoft Word 完成终排，并强制校验正文 `REF ref_<n>` 交叉引用是否仍保持上标；WSL 桥接仅作为兼容路径保留
 
 对已有工作区发布：
 
-1. `python3 workflow_bundle/tools/cli.py resume --config <workspace-dir>/workflow/configs/workspace.json`
-   - 若输出 `workflow_signature_status: drifted`，先执行 `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace-dir>/workflow/configs/workspace.json`
-2. `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace-dir>/workflow/configs/workspace.json`
-3. `bash workflow_bundle/workflow/scripts/check_workspace.sh <workspace-dir>/workflow/configs/workspace.json`
-4. `bash workflow_bundle/workflow/scripts/compare_versions.sh`
-5. `python3 workflow_bundle/tools/cli.py release-build --config <workspace-dir>/workflow/configs/workspace.json`
-6. `bash workflow_bundle/workflow/scripts/postprocess_release.sh <workspace-dir>/workflow/configs/workspace.json`
-7. `python3 workflow_bundle/tools/cli.py release-verify --config <workspace-dir>/workflow/configs/workspace.json`
-8. 如果本轮改动的是 workflow 本身，再执行 `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace-dir>/workflow/configs/workspace.json`
+1. `.\run.ps1 resume --config <workspace-dir>\workflow\configs\workspace.json`
+   - 若输出 `workflow_signature_status: drifted`，先执行 `.\run.ps1 sync-workflow-assets --config <workspace-dir>\workflow\configs\workspace.json`
+2. `.\run.ps1 release-preflight --config <workspace-dir>\workflow\configs\workspace.json`
+3. `.\run.ps1 release-build --config <workspace-dir>\workflow\configs\workspace.json`
+4. `.\run.ps1 release-verify --config <workspace-dir>\workflow\configs\workspace.json`
+5. 如果本轮改动的是 workflow 本身，再执行 `.\run.ps1 selftest --workspace-config <workspace-dir>\workflow\configs\workspace.json`
 
 写作阶段如需单独整理引用编号，也可以显式执行：
 
-- `python3 workflow_bundle/tools/cli.py normalize-citations --config <workspace-dir>/workflow/configs/workspace.json`
+- `.\run.ps1 normalize-citations --config <workspace-dir>\workflow\configs\workspace.json`
 
 图资源阶段也可以显式执行：
 
-- `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace-dir>/workflow/configs/workspace.json`
-- 如需显式准备 AI 主链图：`python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace-dir>/workflow/configs/workspace.json`
+- `.\run.ps1 prepare-figures --config <workspace-dir>\workflow\configs\workspace.json`
+- 如需显式准备 AI 主链图：`.\run.ps1 prepare-ai-figures --config <workspace-dir>\workflow\configs\workspace.json`
 
-Linux 下也可以显式使用：
+需要直接调用 CLI 时可以显式使用：
 
-- `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
-- `bash workflow_bundle/workflow/scripts/release_preflight.sh`
-- `bash workflow_bundle/workflow/scripts/postprocess_release_linux.sh`
-- `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>` 是统一发布前检查入口；`check_workspace.sh` 现在只是它的兼容别名
-- `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>` 是本地 workflow 文档和技能副本的同步入口；`refresh-handoff` 不会替代它把 drifted 状态改回 current
-- `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>` 会自动执行 `release-preflight`、刷新 `figure_map`、构建 DOCX 并写出 build summary
-- `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>` 会自动执行 `release-preflight`、刷新配图、重建 DOCX，并校验引用锚点、目录域、页脚页码域、`w:updateFields` 与代码截图段落格式，再写出 release summary
-- `python3 workflow_bundle/tools/cli.py selftest` 会先跑 bundle 内 `workflow/fixtures/fabric_trace_demo/` 的冷启动回归；如传入 `--workspace-config`，再追加真实 workspace 发布回归
+- `uv run python tools\cli.py sync-workflow-assets --config <workspace.json>`
+- `uv run python tools\cli.py release-preflight --config <workspace.json>`
+- `uv run python tools\cli.py release-build --config <workspace.json>`
+- `uv run python tools\cli.py release-verify --config <workspace.json>`
+- `.\run.ps1 release-preflight --config <workspace.json>` 是统一发布前检查入口；`check_workspace.sh` 现在只是它的兼容别名
+- `.\run.ps1 sync-workflow-assets --config <workspace.json>` 是本地 workflow 文档和技能副本的同步入口；`refresh-handoff` 不会替代它把 drifted 状态改回 current
+- `.\run.ps1 release-build --config <workspace.json>` 会自动执行 `release-preflight`、刷新 `figure_map`、构建 DOCX 并写出 build summary
+- `.\run.ps1 release-verify --config <workspace.json>` 会自动执行 `release-preflight`、刷新配图、重建 DOCX，并校验引用锚点、目录域、页脚页码域、`w:updateFields` 与代码截图段落格式，再写出 release summary
+- `.\run.ps1 selftest` 会先跑 bundle 内 `workflow/fixtures/fabric_trace_demo/` 的冷启动回归；如传入 `--workspace-config`，再追加真实 workspace 发布回归
 - `selftest` 现在在隔离的 active-workspace 指针下运行，不再把全局 `workflow/configs/active_workspace.json` 指到 `/tmp/workflow_bundle_selftest_*` fixture workspace
-- `bash workflow_bundle/workflow/scripts/check_workspace.sh <workspace.json>` 现在会同时检查 `chapter_queue.json` 中的 `packet_outline_status`，并列出 `stale / legacy / missing` 的阻塞项
-- `bash workflow_bundle/workflow/scripts/check_workspace.sh <workspace.json>` 现在还会显示 `workflow_signature_status`、`lock_status` 和 orchestration skills
-- `bash workflow_bundle/workflow/scripts/build_release.sh <workspace.json>` 与 `bash workflow_bundle/workflow/scripts/verify_release.sh <workspace.json>` 现在只是上述 CLI 发布命令的薄封装
-- `bash workflow_bundle/workflow/scripts/postprocess_release.sh <workspace.json>` 在 Windows 下会自动解析基础排版稿与终稿输出路径，并在终排成功后写出终稿审计摘要
+- `workflow/scripts/check_workspace.sh <workspace.json>` 现在会同时检查 `chapter_queue.json` 中的 `packet_outline_status`，并列出 `stale / legacy / missing` 的阻塞项；它是兼容 shell 包装层，不是 Windows 默认入口。
+- `workflow/scripts/build_release.sh <workspace.json>` 与 `workflow/scripts/verify_release.sh <workspace.json>` 现在只是上述 CLI 发布命令的薄封装。
+- `workflow/scripts/postprocess_release.sh <workspace.json>` 在兼容 shell 环境下会解析基础排版稿与终稿输出路径，并在终排成功后写出终稿审计摘要。
 - `workflow_bundle/workflow/scripts/build_release_docx.sh` 仅保留为内部兼容 helper，用于返回 DOCX 路径，不建议作为正常发布入口
-- `bash workflow_bundle/workflow/scripts/build_release.sh <workspace.json>` 完成后会在 `word_output/` 下写出：
+- `release-build` 完成后会在 `word_output/` 下写出：
   - `build_summary.json`
   - `build_runs/build_summary_<timestamp>.json`
-- `bash workflow_bundle/workflow/scripts/verify_release.sh <workspace.json>` 完成后会在 `word_output/` 下写出：
+- `release-verify` 完成后会在 `word_output/` 下写出：
   - `figure_prepare_summary.json`
   - `release_summary.json`
   - `release_runs/release_summary_<timestamp>.json`
-- Windows `postprocess_release.sh <workspace.json>` 完成后会在 `final/` 下写出：
+- `postprocess` 完成后会在 `final/` 下写出：
   - `final_summary.json`
   - `final_runs/final_summary_<timestamp>.json`
 
@@ -187,16 +191,16 @@ Linux 下也可以显式使用：
 
 当前活动工作区可通过以下命令查看：
 
-- `python3 workflow_bundle/tools/cli.py resolve-active-workspace`
-- `python3 workflow_bundle/tools/cli.py lock-status`
+- `.\run.ps1 resolve-active-workspace`
+- `.\run.ps1 lock-status`
 
 当前工作流接手入口：
 
-- `python3 workflow_bundle/tools/cli.py resume`
-- `python3 workflow_bundle/tools/cli.py review-state set --config <workspace.json> --type <review_type> --reason "<reason>"`
-- `python3 workflow_bundle/tools/cli.py review-state clear --config <workspace.json> --notes "<notes>"`
-- `python3 workflow_bundle/tools/cli.py sync-workflow-assets`
-- `python3 workflow_bundle/tools/cli.py refresh-handoff`
+- `.\run.ps1 resume`
+- `.\run.ps1 review-state set --config <workspace.json> --type <review_type> --reason "<reason>"`
+- `.\run.ps1 review-state clear --config <workspace.json> --notes "<notes>"`
+- `.\run.ps1 sync-workflow-assets`
+- `.\run.ps1 refresh-handoff`
 - `workflow/skills/thesis-workflow-orchestrator/SKILL.md`
 - `workflow/06-ai-prompt-guide.md`
 
@@ -226,9 +230,9 @@ Linux 下也可以显式使用：
 
 工作流自身回归建议：
 
-- 先确认当前版本：`python3 workflow_bundle/tools/cli.py version`
-- 仅验证 bundle 自包含冷启动链：`python3 workflow_bundle/tools/cli.py selftest`
-- 同时验证 bundle 与真实 workspace 发布链：`python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
+- 先确认当前版本：`.\run.ps1 version`
+- 仅验证 bundle 自包含冷启动链：`.\run.ps1 selftest`
+- 同时验证 bundle 与真实 workspace 发布链：`.\run.ps1 selftest --workspace-config <workspace.json>`
 - `tools/core/build_final_thesis_docx.py`、`tools/core/document_format.py`、`tools/core/writing.py`、`tools/core/extract.py` 与 `tools/core/figure_assets.py` 现在都应被理解为稳定 orchestrator / façade surfaces；更细的实现边界已经拆到对应子模块，而不是继续把主文件视为唯一实现所有者。
 - `figure_assets` 与 `docx` 子系统的 live implementation 已分别迁入 `tools/core/figures/` 与 `tools/core/docx/`；原平铺文件保留为 compatibility shims。
 - `runtime_state.py` 也已完成多轮 cluster split；其 live helper 簇现在主要位于 `tools/core/runtime/`，主文件保留稳定 façade/orchestrator surface。

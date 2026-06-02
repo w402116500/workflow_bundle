@@ -1,11 +1,24 @@
 # Changelog
 
-本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.8.2`。
+本文件从 `0.5.0` 开始维护结构化版本记录，当前最新版本为 `0.9.0`。
 更早的历史提交与中文 milestone tag 仍然存在于 Git 历史中，但未形成统一 changelog；从当前版本起，正式 release 以语义化版本号为准。
 
 ## [Unreleased]
 
-暂无未发布变更。
+## [0.9.0] - 2026-06-02
+
+### Added
+
+- 新增纯 Windows 运行入口：`pyproject.toml` / `uv.lock` / `.python-version` 声明 Python 环境，`run.ps1` 统一通过 `uv run python tools\cli.py ...` 执行 CLI，`doctor.ps1` 检查 uv、便携或系统 JDK/Node、resvg、Word COM 与轻量 CLI 诊断，`bootstrap.ps1` 可下载仓库本地 `resvg.exe`、Temurin JDK、Node.js 并安装 Graphviz WASM 依赖。
+- 新增根目录 `.env.example` 样例模板；用户可自行复制为未入库的 `.env`，用于配置 `NEWAPI_API_KEY`、`THESIS_RESVG_EXE`、`THESIS_CODE_SCREENSHOT_FONT` 和 `WORKFLOW_ACTIVE_WORKSPACE_POINTER`。
+
+### Changed
+
+- `release-preflight` 的 bundle sync 校验改为 Python 实现，不再要求 Windows 用户安装 bash 才能进入发布前检查。
+- SVG 到 PNG 转换从 `CairoSVG/Cairo` 改为 `resvg.exe`，并让确定性 `dbdia-er` / `PlantUML` 图链优先发现根级 `runtime/` 下的便携 JDK/Node 与 `vendor/resvg/resvg.exe`。
+- `tools/cli.py` 改为惰性加载重型 DOCX、图件、selftest 与 workspace 检查模块，`version`、`selftest --summary`、`--help` 等轻量命令不再因缺少图件 runtime 提前失败。
+- `tools/cli.py`、`run.ps1`、`doctor.ps1` 和 `bootstrap.ps1` 会在启动时自动读取根目录 `.env`，且默认不覆盖当前进程已设置的同名环境变量。
+- 当前口径文档、命令地图、测试/发布规则和 `v0.9.0` release note 已同步为 Windows/uv 默认入口，并明确 Python 依赖、便携 runtime、`.env` 与跨电脑迁移边界。
 
 ## [0.8.2] - 2026-05-12
 

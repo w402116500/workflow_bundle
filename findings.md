@@ -1392,3 +1392,62 @@ If work continues, prioritize in this order:
 - Validation:
   - Full `python3 tools/cli.py selftest` passed with `fixture_status=0` and 10 ordinary-system fixture families.
   - Real RuoYi intake recheck now selects `sql/ry_20260417.sql`; direct Quartz extraction returns no business tables, while the business SQL still yields core `sys_*` tables.
+
+## Windows-Native Portability Finding
+
+- Symptom:
+  - On the current Windows PowerShell environment, `python tools/cli.py version` initially failed before argument handling because `tools/cli.py` imported the figure renderer chain eagerly.
+  - The immediate native dependency failure was `cairosvg -> cairocffi` not finding a Cairo DLL (`cairo-2`, `libcairo-2.dll`, etc.).
+  - After lazy loading, bundle version reporting exposed a second Windows issue: Git subprocess output used the default GBK decoder and could emit background `UnicodeDecodeError` messages.
+- Scope:
+  - CairoSVG is only needed for SVG-to-PNG conversion in deterministic figure paths:
+    - default `4.2` E-R diagram and explicit `er_figure_specs`
+    - default `4.6` sequence diagram and explicit `plantuml_figure_specs`
+  - AI mainline figures (`3.1 / 4.1 / 4.3 / 4.4 / 4.5 / 5.1`) do not require SVG conversion.
+- Fix direction:
+  - Keep CLI imports lazy so lightweight commands stay available while runtime dependencies are incomplete.
+  - Replace CairoSVG conversion with a `resvg.exe`-backed runner so pure Windows users do not need GTK/Cairo DLL installation.
+  - Use uv for Python environment repeatability.
+  - Add Windows bootstrap/doctor scripts and move Python release preflight off hard bash dependency.
+- Implemented result:
+  - `tools/cli.py` now lazy-loads heavy DOCX, figure, workspace-check, and selftest modules.
+  - `tools/core/shared/bundle_version.py` decodes Git subprocess output as UTF-8 with replacement.
+  - `selftest --summary` reads coverage metadata from `tools/core/validation/ordinary_system_coverage.py` instead of importing full selftest/runtime chains.
+  - `tools/core/figures/renderers.py` now uses `resvg.exe` for SVG-to-PNG conversion and reports missing resvg as an explicit runtime blocker.
+  - renderer discovery prefers portable root-level runtime paths:
+    - `runtime/jdk/bin/java.exe` and `javac.exe`
+    - `runtime/node/node.exe` and `npm`
+    - `vendor/resvg/resvg.exe`
+  - `tools/core/runtime/bundle_sync.py` replaces the CLI release-preflight shell call to `check_bundle_sync.sh`.
+  - `pyproject.toml`, `.python-version`, and `uv.lock` make the Python environment repeatable through uv.
+  - `bootstrap.ps1` can hydrate a portable Windows runtime; `doctor.ps1` checks the hydrated runtime; `run.ps1` is the preferred Windows CLI wrapper.
+  - `.env.example` is the committed local-environment template; real `.env` files are ignored and loaded automatically by `tools/cli.py` plus the Windows scripts.
+- Validation result:
+  - `uv sync --frozen` completed.
+  - `bootstrap.ps1` installed local `resvg.exe`, Temurin JDK 17, Node.js, and Graphviz WASM dependencies on this machine.
+  - `doctor.ps1` passed after portable runtime hydration; it warns only when `NEWAPI_API_KEY` is absent.
+  - Direct reference-source rendering probes produced PNGs for both `dbdia-er` and `PlantUML` on Windows.
+  - Full `uv run python tools\cli.py selftest` passed on Windows after closing cross-platform path and font-stack assertions.
+- Remaining risk:
+  - Full workflow release validation still depends on an actual workspace config and AI-mainline image readiness. Without `NEWAPI_API_KEY`, users must use dry-run for prompt checks or provide accepted `static_figure_specs` for AI-mainline figures.
+
+## Financing Real-Project Validation Finding
+
+- The selected validation target `E:\xianyu\Financing` is a completed or near-complete Hyperledger Fabric receivables-financing system.
+- The project has enough local materials for workflow intake:
+  - implementation documentation under `项目实现文档`
+  - backend code under `backend`
+  - frontend code under `frontend`
+  - Fabric network and chaincode material under `fabric-financing-network`
+  - manual frontend workflow/testing material under `frontend-manual-test-*`
+- The validation should be run in an external workspace and under an isolated active-workspace pointer because `smoke-intake` includes `set-active-workspace`.
+- Real validation result:
+  - The Windows-native workflow can run this project through `smoke-intake`, semantic profile acceptance, AI figure generation, deterministic figure preparation, `release-preflight`, `release-build`, and `release-verify`.
+  - The final verified DOCX was produced at `C:\Users\yz\AppData\Local\Temp\workflow_bundle_financing_workspace\word_output\thesis-workspace.docx`.
+- Important quality finding:
+  - The automatic semantic profile draft is not strong enough for this Fabric financing project by itself. It correctly detects a Fabric/blockchain project, but initially over-selects frontend component names such as `ActionConfirm`, `AppShell`, and `KpiStrip`, and derives only `管理员` as a role.
+  - A reviewed workspace-local semantic profile is needed to represent the actual domain roles and modules: `供应商`, `核心企业`, `金融机构`, `应收账款凭证`, `确权`, `质押融资`, `风控审批`, `结算`, and lifecycle traceability.
+- Figure finding:
+  - The default `4.2` E-R generation does not produce a figure when a Fabric project intentionally has no central business SQL/database source.
+  - For this project family, `4.2` should be explicitly configured as a ledger/world-state conceptual data model through `er_figure_specs` or replaced with an accepted static figure.
+  - Once `docs/figure_specs/ledger-er.dbdia` was configured, `prepare-figures` generated the `4.2` dbdia E-R PNG and release verification passed.

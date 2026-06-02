@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import re
+import os
 import shutil
 import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import cairosvg
 from PIL import Image, ImageChops
 
 
@@ -32,6 +32,8 @@ def _run_checked(command: list[str], *, cwd: Path | None = None, env: dict[str, 
         cwd=str(cwd) if cwd else None,
         env=env,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -43,7 +45,76 @@ def _run_checked(command: list[str], *, cwd: Path | None = None, env: dict[str, 
     return completed
 
 
+def _bundle_root() -> Path:
+    return Path(__file__).resolve().parents[3]
+
+
+def _tool_names(name: str) -> list[str]:
+    if Path(name).suffix:
+        return [name]
+    if os.name == "nt":
+        return [f"{name}.exe", f"{name}.cmd", f"{name}.bat", name]
+    return [name]
+
+
+def _runtime_tool(runtime_parts: tuple[str, ...], name: str) -> str | None:
+    root = _bundle_root()
+    for tool_name in _tool_names(name):
+        candidate = root.joinpath(*runtime_parts, tool_name)
+        if candidate.exists():
+            return str(candidate)
+    return None
+
+
+def _resolve_node_tool(name: str) -> str:
+    portable = _runtime_tool(("runtime", "node"), name)
+    if portable:
+        return portable
+    candidate = shutil.which(name)
+    if candidate:
+        return candidate
+    raise RuntimeError(f"required Node.js tool not found: {name}")
+
+
+def _resolve_resvg_exe() -> str:
+    candidates: list[Path] = []
+    env_path = str(os.environ.get("THESIS_RESVG_EXE") or "").strip()
+    if env_path:
+        env_candidate = Path(env_path).expanduser()
+        if not env_candidate.is_absolute():
+            env_candidate = _bundle_root() / env_candidate
+        candidates.append(env_candidate)
+    bundle_root = _bundle_root()
+    candidates.extend(
+        [
+            bundle_root / "vendor" / "resvg" / "resvg.exe",
+            bundle_root / "vendor" / "resvg" / "resvg",
+            bundle_root / "runtime" / "resvg" / "resvg.exe",
+            bundle_root / "runtime" / "resvg" / "resvg",
+        ]
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+    found = shutil.which("resvg")
+    if found:
+        return found
+    raise RuntimeError(
+        "required SVG renderer not found: resvg. "
+        "Set THESIS_RESVG_EXE or place resvg.exe under vendor/resvg/."
+    )
+
+
+def _svg_to_png(svg_path: Path, output_path: Path, *, output_width: int) -> None:
+    resvg = _resolve_resvg_exe()
+    command = [resvg, "--width", str(int(output_width)), str(svg_path), str(output_path)]
+    _run_checked(command, label="resvg svg to png")
+
+
 def _resolve_java_tool(name: str) -> str:
+    portable = _runtime_tool(("runtime", "jdk", "bin"), name)
+    if portable:
+        return portable
     candidate = shutil.which(name)
     if candidate:
         return candidate
@@ -60,6 +131,8 @@ def _java_major_version(java_bin: str) -> int | None:
             check=False,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
     except Exception:
         return None
@@ -77,6 +150,9 @@ def _java_major_version(java_bin: str) -> int | None:
 
 def _resolve_java_runtime(min_major: int) -> str:
     candidates: list[str] = []
+    portable_java = _runtime_tool(("runtime", "jdk", "bin"), "java")
+    if portable_java:
+        candidates.append(portable_java)
     default_java = shutil.which("java")
     if default_java:
         candidates.append(default_java)
@@ -107,6 +183,8 @@ def _resolve_java_runtime(min_major: int) -> str:
 
 
 def _preferred_dbdia_font_name() -> str:
+    if os.name == "nt":
+        return "Microsoft YaHei"
     candidates = [
         ("WenQuanYi Zen Hei", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
         ("Noto Sans CJK SC", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
@@ -121,6 +199,8 @@ def _preferred_dbdia_font_name() -> str:
 
 
 def _preferred_plantuml_font_name() -> str:
+    if os.name == "nt":
+        return "Microsoft YaHei"
     candidates = [
         ("WenQuanYi Zen Hei", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
         ("Noto Sans CJK SC", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
@@ -136,7 +216,7 @@ def _preferred_plantuml_font_name() -> str:
 
 def _patch_plantuml_svg_fonts(svg_text: str) -> str:
     preferred = _preferred_plantuml_font_name()
-    font_stack = f"{preferred}, DejaVu Sans, sans-serif"
+    font_stack = f"{preferred}, SimHei, Noto Sans CJK SC, DejaVu Sans, sans-serif"
     patched = svg_text.replace('font-family="sans-serif"', f'font-family="{font_stack}"')
     patched = patched.replace("font-family='sans-serif'", f"font-family='{font_stack}'")
     return patched
@@ -218,9 +298,7 @@ def ensure_graphviz_wasm_runtime(graphviz_render_script: Path, graphviz_vendor_r
     viz_module = graphviz_vendor_root / "node_modules" / "@viz-js" / "viz"
     if viz_module.exists():
         return
-    npm = shutil.which("npm")
-    if not npm:
-        raise RuntimeError("npm is required to install the local Graphviz WASM renderer")
+    npm = _resolve_node_tool("npm")
     _run_checked(
         [npm, "ci", "--silent", "--no-fund", "--no-audit"],
         cwd=graphviz_vendor_root,
@@ -263,6 +341,10 @@ def resolve_plantuml_jar(plantuml_lib_dir: Path) -> Path:
     jars = sorted(plantuml_lib_dir.glob("plantuml-lgpl-*.jar"))
     if jars:
         return jars[-1]
+    bundled_reference_root = _bundle_root() / "docs" / "plantuml_workflow_reference"
+    reference_jars = sorted(bundled_reference_root.rglob("plantuml-lgpl-*.jar"))
+    if reference_jars:
+        return reference_jars[-1]
     raise RuntimeError(f"plantuml runtime jar not found under {plantuml_lib_dir}")
 
 
@@ -353,7 +435,7 @@ def render_dbdia_source_png(
     dot_path = sidecar_dir / f"{stem}.dot"
     svg_path = sidecar_dir / f"{stem}.svg"
     java = _resolve_java_tool("java")
-    classpath = f"{classes_dir}:{antlr_jar}"
+    classpath = os.pathsep.join([str(classes_dir), str(antlr_jar)])
     normalized_options = render_options or {}
     _run_checked(
         [
@@ -380,13 +462,14 @@ def render_dbdia_source_png(
     )
     patched_dot = patch_dbdia_dot(dot_path.read_text(encoding="utf-8"), normalized_options)
     _write_text_if_changed(dot_path, patched_dot)
+    node = _resolve_node_tool("node")
     _run_checked(
-        ["node", str(graphviz_render_script), str(dot_path), str(svg_path), "dot"],
+        [node, str(graphviz_render_script), str(dot_path), str(svg_path), "dot"],
         cwd=graphviz_vendor_root,
         label="graphviz wasm svg render",
     )
     svg_width = int(normalized_options.get("svg_width") or svg_render_width_px)
-    cairosvg.svg2png(url=str(svg_path), write_to=str(output_path), output_width=svg_width)
+    _svg_to_png(svg_path, output_path, output_width=svg_width)
     with Image.open(output_path) as image:
         if image.mode == "RGBA":
             canvas = Image.new("RGB", image.size, (255, 255, 255))
@@ -421,7 +504,7 @@ def render_plantuml_source_png(source_path: Path, output_path: Path, workspace_r
         raise RuntimeError(f"plantuml did not emit expected svg: {svg_path}")
     patched_svg = _patch_plantuml_svg_fonts(svg_path.read_text(encoding="utf-8", errors="replace"))
     _write_text_if_changed(svg_path, patched_svg)
-    cairosvg.svg2png(url=str(svg_path), write_to=str(output_path), output_width=svg_render_width_px)
+    _svg_to_png(svg_path, output_path, output_width=svg_render_width_px)
     with Image.open(output_path) as image:
         if image.mode == "RGBA":
             canvas = Image.new("RGB", image.size, (255, 255, 255))
@@ -557,10 +640,18 @@ def dbdia_runtime_issue_messages(
         _resolve_java_tool("javac")
     except RuntimeError as exc:
         issues.append(str(exc))
-    if not shutil.which("node"):
-        issues.append("node is required to run the local Graphviz WASM renderer")
-    if not shutil.which("npm"):
-        issues.append("npm is required to install the local Graphviz WASM renderer")
+    try:
+        _resolve_node_tool("node")
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    try:
+        _resolve_node_tool("npm")
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    try:
+        _resolve_resvg_exe()
+    except RuntimeError as exc:
+        issues.append(str(exc))
     return issues
 
 
@@ -572,6 +663,10 @@ def plantuml_runtime_issue_messages(*, plantuml_lib_dir: Path) -> list[str]:
         issues.append(str(exc))
     try:
         _resolve_java_runtime(min_major=11)
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    try:
+        _resolve_resvg_exe()
     except RuntimeError as exc:
         issues.append(str(exc))
     return issues

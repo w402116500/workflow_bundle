@@ -4,8 +4,12 @@
 
 ### CLI
 
-- `python3 tools/cli.py`
-  - 仓库内所有正式命令的主入口
+- `.\run.ps1 <command>`
+  - 纯 Windows 默认入口，内部执行 `uv run python tools\cli.py <command>`。
+  - 会加载根目录 `.env`，并优先使用仓库本地 `runtime\jdk`、`runtime\node` 与 `vendor\resvg\resvg.exe`。
+
+- `uv run python tools\cli.py <command>`
+  - 绕过 `run.ps1` 时的直接 CLI 入口。
 
 ### 文档入口
 
@@ -16,8 +20,9 @@
 
 ### 回归入口
 
-- `python3 tools/cli.py selftest`
-- `bash workflow/scripts/check_bundle_sync.sh`
+- `.\run.ps1 selftest`
+- `.\run.ps1 selftest --summary`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
 
 ## 2. 命令到代码的主映射
 
@@ -133,13 +138,16 @@
 
 优先看：
 
+- `run.ps1`
+- `bootstrap.ps1`
+- `doctor.ps1`
 - `workflow/scripts/*.sh`
 - `workflow/scripts/check_bundle_sync.sh`
 - `workflow/scripts/sync_root_compat.sh`
 
 注意：
 
-- 多数 shell 脚本只是包装层
+- `run.ps1` 是 Windows 默认包装层；多数 shell 脚本只是兼容包装层
 - 真问题通常在 `tools/core/*`
 - 只有 wrapper 本身路径错、或 root/bundle mirror 漂移时，才需要先修脚本层
 
@@ -182,7 +190,7 @@
 
 ## 5. 当前实用建议
 
-- 要理解命令为什么这么走，先看 `tools/cli.py`
+- 要理解命令为什么这么走，先看 `run.ps1` 和 `tools/cli.py`
 - 要理解 workspace 为什么被拦截，先看 `runtime_state.py`，再下钻 `tools/core/runtime/*`
 - 要理解 chapter brief 为什么长成这样，先看 `writing.py`，再看 `core.authoring.packets`
 - 要理解 release 为什么卡住，先跑 `check-workspace`，再看 `workspace_checks.py`

@@ -32,6 +32,7 @@ from core.figures.specs import (
 from core.figures.reference_library import load_reference_library_records, summarize_reference_library
 from core.intake import detect_source_paths, detect_stack
 from core.shared.project_common import MATERIAL_SECTION_ORDER, load_workspace_context, read_json, write_json
+from core.shared.dotenv import load_dotenv, parse_dotenv
 from core.shared.semantic_profile import empty_semantic_profile, load_semantic_profile
 from core.runtime_state import ACTIVE_WORKSPACE_POINTER_PATH
 from core.workspace_checks import run_workspace_check
@@ -79,6 +80,12 @@ from core.validation.selftest_orchestrator import (
     run_fixture_stage as _run_fixture_stage_impl,
     run_selftest_suite as _run_selftest_suite_impl,
 )
+from core.validation.ordinary_system_coverage import (
+    GENERAL_SYSTEM_FIXTURE_COVERAGE,
+    GENERAL_SYSTEM_MODULE_FAMILIES,
+    GENERAL_SYSTEM_TEST_TABLE_FAMILIES,
+    ordinary_system_coverage_contract_summary,
+)
 from core.extraction.specs import page_role_candidates, role_alias_groups, role_patterns
 from core.extraction.discovery import add_evidence as _add_evidence_impl
 from core.extraction.sources import extract_sql_tables as _extract_sql_tables_impl
@@ -108,16 +115,6 @@ GENERAL_ANALYTICS_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "f
 GENERAL_CROSS_APPROVAL_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_cross_approval_demo"
 GENERAL_PUBLIC_SERVICE_FIXTURE_PROJECT_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "general_public_service_demo"
 FIXTURE_PROFILE_EXAMPLES_ROOT = PRIMARY_WORKFLOW_ROOT / "workflow" / "fixtures" / "profile_examples"
-GENERAL_SYSTEM_MODULE_FAMILIES = ["identity", "service", "content", "query", "security"]
-GENERAL_SYSTEM_TEST_TABLE_FAMILIES = [
-    "identity-test-table",
-    "service-test-table",
-    "content-test-table",
-    "query-test-table",
-    "security-test-table",
-    "core-flow-test-table",
-    "nonfunctional-test-table",
-]
 AI_MAINLINE_FIGURES = ("3.1", "4.1", "4.3", "4.4", "4.5", "5.1")
 FIXTURE_SEMANTIC_PROFILE_JSON = "semantic_profile.json"
 
@@ -192,120 +189,6 @@ def _prepare_offline_ai_mainline_assets(config_path: Path, workspace_root: Path)
             "figures": figures,
         },
     )
-GENERAL_SYSTEM_FIXTURE_COVERAGE = [
-    {
-        "stage_name": "general_system_fixture",
-        "fixture_slug": "general_system_demo",
-        "fixture_title": "Workflow Bundle General System Fixture",
-        "project_family": "asset-management",
-        "coverage_focus": [
-            "core CRUD information-system baseline",
-            "asset records and ownership state",
-            "campus administration style ordinary workflow",
-        ],
-    },
-    {
-        "stage_name": "general_library_fixture",
-        "fixture_slug": "general_library_demo",
-        "fixture_title": "Workflow Bundle General Library Fixture",
-        "project_family": "library-management",
-        "coverage_focus": [
-            "catalog and inventory management",
-            "borrow and return service flow",
-            "query-driven circulation records",
-        ],
-    },
-    {
-        "stage_name": "general_repair_fixture",
-        "fixture_slug": "general_repair_demo",
-        "fixture_title": "Workflow Bundle General Repair Fixture",
-        "project_family": "repair-work-order",
-        "coverage_focus": [
-            "ticket submission and dispatch",
-            "status circulation and processing feedback",
-            "service-operation ordinary workflow",
-        ],
-    },
-    {
-        "stage_name": "general_reservation_fixture",
-        "fixture_slug": "general_reservation_demo",
-        "fixture_title": "Workflow Bundle General Reservation Fixture",
-        "project_family": "reservation-booking",
-        "coverage_focus": [
-            "time-slot booking workflow",
-            "capacity and availability feedback",
-            "reservation-oriented result query",
-        ],
-    },
-    {
-        "stage_name": "general_dormitory_fixture",
-        "fixture_slug": "general_dormitory_demo",
-        "fixture_title": "Workflow Bundle General Dormitory Fixture",
-        "project_family": "dormitory-property",
-        "coverage_focus": [
-            "property and accommodation administration",
-            "logistics-style campus operations",
-            "resident query and feedback loop",
-        ],
-    },
-    {
-        "stage_name": "general_dashboard_fixture",
-        "fixture_slug": "general_dashboard_demo",
-        "fixture_title": "Workflow Bundle General Dashboard Fixture",
-        "project_family": "dashboard-backoffice",
-        "coverage_focus": [
-            "analytics-first backoffice workflow",
-            "dashboard publication and warning rules",
-            "report query and export feedback",
-        ],
-    },
-    {
-        "stage_name": "general_approval_fixture",
-        "fixture_slug": "general_approval_demo",
-        "fixture_title": "Workflow Bundle General Approval Fixture",
-        "project_family": "approval-workflow",
-        "coverage_focus": [
-            "template and approval-node maintenance",
-            "submit, approve, reject, and resubmit flow",
-            "approval-first progress query and result feedback",
-        ],
-    },
-    {
-        "stage_name": "general_analytics_fixture",
-        "fixture_slug": "general_analytics_demo",
-        "fixture_title": "Workflow Bundle General Analytics Fixture",
-        "project_family": "analytics-heavy-backoffice",
-        "coverage_focus": [
-            "analytics-heavy information system beyond dashboard publishing",
-            "indicator catalogs, warnings, and report export",
-            "decision-support ordinary workflow",
-        ],
-    },
-    {
-        "stage_name": "general_cross_approval_fixture",
-        "fixture_slug": "general_cross_approval_demo",
-        "fixture_title": "Workflow Bundle General Cross Approval Fixture",
-        "project_family": "multi-step-cross-department-approval",
-        "coverage_focus": [
-            "multi-step approval system with role escalation",
-            "parallel countersign and cross-department routing",
-            "approval progress query and resubmission feedback",
-        ],
-    },
-    {
-        "stage_name": "general_public_service_fixture",
-        "fixture_slug": "general_public_service_demo",
-        "fixture_title": "Workflow Bundle General Public Service Fixture",
-        "project_family": "non-campus-public-service",
-        "coverage_focus": [
-            "non-campus public-service systems with weaker teacher-student role symmetry",
-            "citizen, customer-service, and operations roles",
-            "service request assignment, handling, and evaluation",
-        ],
-    },
-]
-
-
 def _fixture_semantic_profile_path(project_root: Path) -> Path:
     return project_root / FIXTURE_SEMANTIC_PROFILE_JSON
 
@@ -1629,7 +1512,7 @@ def _run_generic_general_system_fixture_stage(
                 _record_assertion(
                     stage,
                     f"{stage_name}_sequence_svg_cjk_font_stack::{figure_no}",
-                    "font-family=\"WenQuanYi Zen Hei, DejaVu Sans, sans-serif\"" in svg_text,
+                    all(token in svg_text for token in ("font-family=", "Noto Sans CJK SC", "DejaVu Sans", "sans-serif")),
                     plantuml_svg_path.name if plantuml_svg_path.exists() else "__missing__",
                     f"{stage_name} figure {figure_no} svg did not preserve the patched CJK font stack",
                 )
@@ -1819,18 +1702,6 @@ def _ordinary_system_coverage_summary(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def ordinary_system_coverage_contract_summary() -> dict[str, Any]:
-    covered_families = [entry["project_family"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
-    return {
-        "validated_fixture_count": len(GENERAL_SYSTEM_FIXTURE_COVERAGE),
-        "covered_project_families": covered_families,
-        "stable_module_families": list(GENERAL_SYSTEM_MODULE_FAMILIES),
-        "stable_test_table_contract": list(GENERAL_SYSTEM_TEST_TABLE_FAMILIES),
-        "fixture_stages": GENERAL_SYSTEM_FIXTURE_COVERAGE,
-        "pending_edge_families": [],
-    }
-
-
 def _write_selftest_summary_checkpoint(result: dict[str, Any]) -> None:
     stage_names = [entry["stage_name"] for entry in GENERAL_SYSTEM_FIXTURE_COVERAGE]
     if any(stage_name in result for stage_name in stage_names):
@@ -1852,6 +1723,49 @@ def _run_reference_library_stage(out_root: Path) -> dict[str, Any]:
         "error": "",
     }
     try:
+        sample_env_text = """
+# comment
+export WORKFLOW_SAMPLE_DOTENV=value
+WORKFLOW_SAMPLE_QUOTED="quoted value"
+WORKFLOW_SAMPLE_HASH=abc#kept
+WORKFLOW_SAMPLE_COMMENT=abc # removed
+"""
+        parsed_env = parse_dotenv(sample_env_text)
+        _record_assertion(
+            stage,
+            "dotenv_parser_basic_values",
+            parsed_env == {
+                "WORKFLOW_SAMPLE_DOTENV": "value",
+                "WORKFLOW_SAMPLE_QUOTED": "quoted value",
+                "WORKFLOW_SAMPLE_HASH": "abc#kept",
+                "WORKFLOW_SAMPLE_COMMENT": "abc",
+            },
+            parsed_env,
+            ".env parser failed basic value/comment handling",
+        )
+        probe_env_path = out_root / "dotenv_probe.env"
+        probe_env_path.write_text("WORKFLOW_DOTENV_SELFTEST=from_file\n", encoding="utf-8")
+        import os
+
+        previous = os.environ.get("WORKFLOW_DOTENV_SELFTEST")
+        try:
+            os.environ["WORKFLOW_DOTENV_SELFTEST"] = "from_process"
+            load_dotenv(probe_env_path)
+            no_override_value = os.environ.get("WORKFLOW_DOTENV_SELFTEST")
+            load_dotenv(probe_env_path, override=True)
+            override_value = os.environ.get("WORKFLOW_DOTENV_SELFTEST")
+        finally:
+            if previous is None:
+                os.environ.pop("WORKFLOW_DOTENV_SELFTEST", None)
+            else:
+                os.environ["WORKFLOW_DOTENV_SELFTEST"] = previous
+        _record_assertion(
+            stage,
+            "dotenv_loader_preserves_process_env",
+            no_override_value == "from_process" and override_value == "from_file",
+            {"no_override": no_override_value, "override": override_value},
+            ".env loader should preserve process env values unless override=True",
+        )
         records = load_reference_library_records()
         summary = summarize_reference_library()
         _record_assertion(

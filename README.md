@@ -23,62 +23,62 @@
 
 ## 先看什么
 
-新的 AI 对话接手时，推荐按以下顺序阅读：
+新的 AI 对话或新电脑接手时，先在仓库根目录完成环境检查：
 
-1. `python3 workflow_bundle/tools/cli.py resume`
-   - 若输出 `workflow_signature_status: drifted`，立即执行 `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
-2. `workflow/06-ai-prompt-guide.md`
-3. `workflow/README.md`
-4. `workflow/THESIS_WORKFLOW.md`
-5. `workflow/CHAPTER_EXECUTION.md`
-6. `workflow/references/command-map.md`
-7. `workflow/11-versioning-and-release.md`
-8. `workflow/09-testing-and-regression.md`
-9. `docs/archive/README.md`（如需了解历史演进与归档策略）
+1. `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1`
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
+3. `.\run.ps1 resume`
+   - 若输出 `workflow_signature_status: drifted`，立即执行 `.\run.ps1 sync-workflow-assets --config <workspace.json>`
+4. `workflow/06-ai-prompt-guide.md`
+5. `workflow/README.md`
+6. `workflow/THESIS_WORKFLOW.md`
+7. `workflow/CHAPTER_EXECUTION.md`
+8. `workflow/references/command-map.md`
+9. `workflow/11-versioning-and-release.md`
+10. `workflow/09-testing-and-regression.md`
+11. `docs/archive/README.md`（如需了解历史演进与归档策略）
 
 ## 正式入口
 
-推荐优先使用 bundle 内的脚本和 CLI，而不是重新去根目录手工拼命令：
+推荐优先使用根目录 Windows/uv 入口，而不是手工拼 Python 或 shell 命令：
 
-- `python3 workflow_bundle/tools/cli.py set-active-workspace --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py version`
-- `python3 workflow_bundle/tools/cli.py resolve-active-workspace`
-- `python3 workflow_bundle/tools/cli.py refresh-handoff --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py resume --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py lock-status --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py clear-lock --config <workspace.json> --force`
-- `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py selftest`
-- `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
-- `bash workflow_bundle/workflow/scripts/check_bundle_sync.sh`
-- `bash workflow_bundle/workflow/scripts/sync_root_compat.sh`
-- `bash workflow_bundle/workflow/scripts/release_preflight.sh <workspace.json>`
-- `bash workflow_bundle/workflow/scripts/check_workspace.sh <workspace.json>`
-- `bash workflow_bundle/workflow/scripts/compare_versions.sh <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py smoke-intake --project-root <fixture-path> --title <title> --out <workspace-dir>`
-- `python3 workflow_bundle/tools/cli.py extract-code --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py extract --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py scaffold --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py literature --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py prepare-outline --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py prepare-writing --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py start-chapter --config <workspace.json> --chapter <chapter-file>`
-- `python3 workflow_bundle/tools/cli.py finalize-chapter --config <workspace.json> --chapter <chapter-file> --status <drafted|polished|reviewed>`
-- `bash workflow_bundle/workflow/scripts/build_release.sh <workspace.json>`
-- `bash workflow_bundle/workflow/scripts/verify_release.sh <workspace.json>`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
+- `.\run.ps1 version`
+- `.\run.ps1 selftest --summary`
+- `.\run.ps1 set-active-workspace --config <workspace.json>`
+- `.\run.ps1 resolve-active-workspace`
+- `.\run.ps1 refresh-handoff --config <workspace.json>`
+- `.\run.ps1 resume --config <workspace.json>`
+- `.\run.ps1 sync-workflow-assets --config <workspace.json>`
+- `.\run.ps1 lock-status --config <workspace.json>`
+- `.\run.ps1 clear-lock --config <workspace.json> --force`
+- `.\run.ps1 release-preflight --config <workspace.json>`
+- `.\run.ps1 release-build --config <workspace.json>`
+- `.\run.ps1 release-verify --config <workspace.json>`
+- `.\run.ps1 selftest`
+- `.\run.ps1 selftest --workspace-config <workspace.json>`
+- `.\run.ps1 smoke-intake --project-root <fixture-path> --title <title> --out <workspace-dir>`
+- `.\run.ps1 extract-code --config <workspace.json>`
+- `.\run.ps1 extract --config <workspace.json>`
+- `.\run.ps1 scaffold --config <workspace.json>`
+- `.\run.ps1 literature --config <workspace.json>`
+- `.\run.ps1 prepare-outline --config <workspace.json>`
+- `.\run.ps1 prepare-writing --config <workspace.json>`
+- `.\run.ps1 start-chapter --config <workspace.json> --chapter <chapter-file>`
+- `.\run.ps1 finalize-chapter --config <workspace.json> --chapter <chapter-file> --status <drafted|polished|reviewed>`
 
 其中：
 
-- `python3 workflow_bundle/tools/cli.py release-preflight` 是官方发布前检查入口；`workflow/scripts/release_preflight.sh` 只是对应的 shell 转发层
-- `python3 workflow_bundle/tools/cli.py release-build` 是官方 Linux 发布构建入口，会顺序执行 `release-preflight -> prepare-figures -> build -> write-build-summary`
-- `python3 workflow_bundle/tools/cli.py release-verify` 是官方 Linux 发布校验入口，会顺序执行 `release-preflight -> prepare-figures -> build -> verify -> write-release-summary`
-- `python3 workflow_bundle/tools/cli.py selftest` 是官方本地回归入口；默认执行 bundle 自带 fixture 冷启动回归，传入 `--workspace-config` 后会追加真实 workspace 的 Linux 发布回归
+- 在纯 Windows 环境中，优先从仓库根目录执行 `bootstrap.ps1`、`doctor.ps1` 和 `run.ps1`。`bootstrap.ps1` 使用 `uv sync` 创建 Python 环境，并下载便携 `resvg.exe`、Temurin JDK、Node.js 与 Graphviz WASM 依赖；`run.ps1` 会优先使用这些仓库本地 runtime，适合把整个目录复制到另一台 Windows 机器后继续运行。私有环境变量不要写进脚本，复制 `.env.example` 为 `.env` 后填写本机值即可，CLI 与 Windows 脚本会在启动时自动读取根目录 `.env`。
+- 如果必须绕过 `run.ps1`，等价入口是 `uv run python tools\cli.py <command>`。
+- `.\run.ps1 release-preflight` 是官方发布前检查入口；`workflow/scripts/release_preflight.sh` 只是兼容 shell 转发层。
+- `.\run.ps1 release-build` 会顺序执行 `release-preflight -> prepare-figures -> build -> write-build-summary`。
+- `.\run.ps1 release-verify` 会顺序执行 `release-preflight -> prepare-figures -> build -> verify -> write-release-summary`。
+- `.\run.ps1 selftest` 是官方本地回归入口；默认执行 bundle 自带 fixture 冷启动回归，传入 `--workspace-config` 后会追加真实 workspace 发布回归。
 - `selftest` 现在在隔离的 active-workspace 指针下运行，不再把全局 `workflow/configs/active_workspace.json` 留在 `/tmp/workflow_bundle_selftest_*` fixture workspace 上
-- `python3 workflow_bundle/tools/cli.py version` 是官方版本查询入口；`VERSION` 是当前 bundle 版本单一真源
-- `python3 workflow_bundle/tools/cli.py sync-workflow-assets` 用于把 workspace 本地 `workflow/*.md` 与 `workflow/skills/*` 同步到当前 bundle 版本；当 `workflow_signature_status=drifted` 时应先执行它
+- `.\run.ps1 version` 是官方版本查询入口；`VERSION` 是当前 bundle 版本单一真源。
+- `.\run.ps1 sync-workflow-assets` 用于把 workspace 本地 `workflow/*.md` 与 `workflow/skills/*` 同步到当前 bundle 版本；当 `workflow_signature_status=drifted` 时应先执行它。
 - `check_workspace.sh` 现在保留为兼容别名，内部直接转发到 `release_preflight.sh`
 - `build_release.sh` 与 `verify_release.sh` 现在也只是对应 `release-build` 与 `release-verify` 的 shell 转发层
 - `build_release_docx.sh` 仅保留为内部兼容 helper，用于输出构建后的 DOCX 路径，不再作为新对话的公开入口
@@ -87,8 +87,8 @@
 
 无参命令不会绑定某个仓库内置工作区，而是通过活动指针解析当前 workspace：
 
-- `python3 workflow_bundle/tools/cli.py resolve-active-workspace`
-- `python3 workflow_bundle/tools/cli.py set-active-workspace --config <workspace.json>`
+- `.\run.ps1 resolve-active-workspace`
+- `.\run.ps1 set-active-workspace --config <workspace.json>`
 
 需要注意：
 
@@ -124,20 +124,20 @@
 - `workflow/fixtures/general_*_demo/`：ordinary-system 泛化回归 fixture，用于覆盖资产管理、图书、报修、预约、宿舍、看板、审批、分析、多部门流转和公共服务等项目族。
 - `workflow/fixtures/profile_examples/`：非 bundled 项目族的 semantic profile 示例，例如在线考试和健康档案。
 
-其中 `python3 workflow_bundle/tools/cli.py selftest --summary` 会汇总当前 ordinary-system fixture 覆盖情况；完整 `selftest` 仍保留最小 fixture 冷启动链和普通系统覆盖断言。
+其中 `.\run.ps1 selftest --summary` 会汇总当前 ordinary-system fixture 覆盖情况；完整 `selftest` 仍保留最小 fixture 冷启动链和普通系统覆盖断言。
 
 需要注意：
 
 - `tools/examples/health_record/` 被排除在公共 bundle checkout 外。
-- 因此 `python3 tools/cli.py example generate-diagrams --example health_record` 与 `python3 tools/cli.py example generate-skeleton --example health_record` 不是当前 checkout 的正式可运行链路；它们会明确提示 example assets unavailable。
+- 因此 `uv run python tools\cli.py example generate-diagrams --example health_record` 与 `uv run python tools\cli.py example generate-skeleton --example health_record` 不是当前 checkout 的正式可运行链路；它们会明确提示 example assets unavailable。
 
 ## 回归测试
 
 推荐的本地回归入口：
 
-- `python3 workflow_bundle/tools/cli.py selftest`
-- `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
-- `bash workflow_bundle/workflow/scripts/selftest.sh`
+- `.\run.ps1 selftest`
+- `.\run.ps1 selftest --workspace-config <workspace.json>`
+- `.\run.ps1 selftest --summary`
 
 说明：
 

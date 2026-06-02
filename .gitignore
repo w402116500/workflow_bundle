@@ -5,11 +5,15 @@ __pycache__/
 
 .DS_Store
 
+/.env
 workflow/configs/active_workspace.json
 docs/workflow/
 docs/figure_tooling_playground/
 # figure runtime cache
+/.venv/
+/runtime/
 vendor/dbdia/build/
 vendor/graphviz_wasm/node_modules/
 vendor/drawio_desktop/
 vendor/plantuml/
+vendor/resvg/

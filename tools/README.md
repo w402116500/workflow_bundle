@@ -20,8 +20,9 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 
 如需维护 root/bundle 的兼容层是否仍然收敛，可以执行：
 
-- `bash workflow_bundle/workflow/scripts/check_bundle_sync.sh`
-- `bash workflow_bundle/workflow/scripts/sync_root_compat.sh`
+- `.\run.ps1 release-preflight --config <workspace.json>`
+- `.\run.ps1 selftest`
+- `bash workflow_bundle/workflow/scripts/sync_root_compat.sh`（仅在需要回刷兼容镜像时使用）
 
 当前项目接入能力的边界：
 
@@ -31,45 +32,59 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 
 推荐入口：
 
-- `python3 workflow_bundle/tools/cli.py version`
-- `python3 workflow_bundle/tools/cli.py set-active-workspace --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py resolve-active-workspace`
-- `python3 workflow_bundle/tools/cli.py refresh-handoff --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py resume --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py sync-workflow-assets --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py lock-status --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py clear-lock --config <workspace.json> --force`
-- `bash workflow_bundle/workflow/scripts/check_bundle_sync.sh`
-- `bash workflow_bundle/workflow/scripts/sync_root_compat.sh`
-- `python3 workflow_bundle/tools/cli.py intake --project-root <path> --title <title> --out <workspace-dir>`
-- `python3 workflow_bundle/tools/cli.py smoke-intake --project-root <fixture-path> --title <title> --out <workspace-dir>`
-- `python3 workflow_bundle/tools/cli.py extract-code --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py extract --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py scaffold --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py literature --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py prepare-outline --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py prepare-writing --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py prepare-chapter --config <workspace.json> --chapter <chapter-file>`
-- `python3 workflow_bundle/tools/cli.py start-chapter --config <workspace.json> --chapter <chapter-file>`
-- `python3 workflow_bundle/tools/cli.py finalize-chapter --config <workspace.json> --chapter <chapter-file>`
-- `python3 workflow_bundle/tools/cli.py prepare-reference-guides --config <workspace.json> [--guide <guide-name>]`
-- `python3 workflow_bundle/tools/cli.py normalize-citations --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py selftest`
-- `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py selftest --summary`
-- `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py postprocess --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py write-build-summary --config <workspace.json> --docx <docx-path>`
-- `python3 workflow_bundle/tools/cli.py write-release-summary --config <workspace.json> --docx <docx-path>`
-- `python3 workflow_bundle/tools/cli.py write-finalization-summary --config <workspace.json> --base-docx <docx-path> --final-docx <docx-path>`
-- `python3 workflow_bundle/tools/cli.py build --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py verify <workspace.json|docx-path>`
-- `python3 tools/cli.py example generate-diagrams --example health_record`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
+- `.\run.ps1 version`
+- `.\run.ps1 selftest --summary`
+- `.\run.ps1 set-active-workspace --config <workspace.json>`
+- `.\run.ps1 resolve-active-workspace`
+- `.\run.ps1 refresh-handoff --config <workspace.json>`
+- `.\run.ps1 resume --config <workspace.json>`
+- `.\run.ps1 sync-workflow-assets --config <workspace.json>`
+- `.\run.ps1 lock-status --config <workspace.json>`
+- `.\run.ps1 clear-lock --config <workspace.json> --force`
+- `.\run.ps1 intake --project-root <path> --title <title> --out <workspace-dir>`
+- `.\run.ps1 smoke-intake --project-root <fixture-path> --title <title> --out <workspace-dir>`
+- `.\run.ps1 extract-code --config <workspace.json>`
+- `.\run.ps1 extract --config <workspace.json>`
+- `.\run.ps1 scaffold --config <workspace.json>`
+- `.\run.ps1 literature --config <workspace.json>`
+- `.\run.ps1 prepare-outline --config <workspace.json>`
+- `.\run.ps1 prepare-writing --config <workspace.json>`
+- `.\run.ps1 prepare-chapter --config <workspace.json> --chapter <chapter-file>`
+- `.\run.ps1 start-chapter --config <workspace.json> --chapter <chapter-file>`
+- `.\run.ps1 finalize-chapter --config <workspace.json> --chapter <chapter-file>`
+- `.\run.ps1 prepare-reference-guides --config <workspace.json> [--guide <guide-name>]`
+- `.\run.ps1 normalize-citations --config <workspace.json>`
+- `.\run.ps1 prepare-ai-figures --config <workspace.json>`
+- `.\run.ps1 release-preflight --config <workspace.json>`
+- `.\run.ps1 release-build --config <workspace.json>`
+- `.\run.ps1 release-verify --config <workspace.json>`
+- `.\run.ps1 selftest`
+- `.\run.ps1 selftest --workspace-config <workspace.json>`
+- `.\run.ps1 selftest --summary`
+- `.\run.ps1 prepare-figures --config <workspace.json>`
+- `.\run.ps1 postprocess --config <workspace.json>`
+- `.\run.ps1 write-build-summary --config <workspace.json> --docx <docx-path>`
+- `.\run.ps1 write-release-summary --config <workspace.json> --docx <docx-path>`
+- `.\run.ps1 write-finalization-summary --config <workspace.json> --base-docx <docx-path> --final-docx <docx-path>`
+- `.\run.ps1 build --config <workspace.json>`
+- `.\run.ps1 verify <workspace.json|docx-path>`
+- `uv run python tools\cli.py example generate-diagrams --example health_record`
   - 仅在带 `tools/examples/health_record/` 的完整 checkout 中可运行；公共 bundle checkout 默认不可用
+
+环境变量入口：
+
+- `.env.example` 是提交进仓库的样例模板；复制成根目录 `.env` 后填写本机私有值。
+- `.env` 被 `.gitignore` 忽略，适合放 `NEWAPI_API_KEY`、`THESIS_RESVG_EXE`、`THESIS_CODE_SCREENSHOT_FONT` 和 `WORKFLOW_ACTIVE_WORKSPACE_POINTER`。
+- `tools/cli.py` 与 Windows 脚本会自动读取根目录 `.env`，但不会覆盖当前进程中已经存在的同名环境变量。
+
+纯 Windows 依赖边界：
+
+- Python 包由 `pyproject.toml` / `uv.lock` 锁定，通过 `uv sync` 与 `uv run` 管理。
+- 运行时工具优先使用仓库本地 `runtime\jdk`、`runtime\node`、`vendor\resvg\resvg.exe`、`vendor\dbdia` 和 `vendor\graphviz_wasm\node_modules`。
+- 首次干净迁移到另一台 Windows 电脑时，先安装 `uv`，复制 `.env.example` 为 `.env`，再执行 `bootstrap.ps1` 和 `doctor.ps1`。
+- 已补齐的 `runtime/` 与相关 `vendor/` runtime 目录也可以随项目目录一起复制；这些目录默认不进入 Git。
 
 结构约束：
 
@@ -91,7 +106,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `prepare-figures` 支持通过 `static_figure_specs` 按图号显式采用 workspace 内现成位图；该配置是输入，`figure_map` 只是输出登记
 - `prepare-figures` 支持通过 `er_figure_specs` 按图号显式启用 `dbdia-er`，用于把指定 E-R 图从本地 `.dbdia` 源稳定生成到 PNG；该配置是输入，`figure_map` 只是输出登记
 - `er_figure_specs.<fig>.render_options` 支持对单张 ER 图显式微调 `rankdir`、`nodesep`、`ranksep`、`fontsize`、`svg_width`
-- 启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 写出 `.dbdia/.dot/.svg` 侧车文件；运行时依赖 bundle 内 vendored `dbdia + Graphviz WASM`，首次恢复需要 `java/javac` 与 `node/npm`
+- 启用 `dbdia-er` 后，工作流会在 `docs/images/generated_src/` 写出 `.dbdia/.dot/.svg` 侧车文件；运行时依赖 bundle 内 vendored `dbdia + Graphviz WASM`。纯 Windows 下可由根目录 `bootstrap.ps1` 安装便携 JDK、Node.js 与 `resvg.exe`，`run.ps1` 和 renderer 会优先使用根级 `runtime/`。
 - `prepare-ai-figures` 会把 `ai_figure_specs` 中声明的 AI 插图生成到本地 PNG，写入 `docs/images/generated_ai/`，但不会直接更新 `workspace.json.figure_map`
 - `prepare-reference-guides` 会把 `reference_guide_specs` 中声明的教程图/参考图/说明文档先抽成 `docs/images/reference_guides/*.json|*.md`
 - 当前正式默认图件主链为：
@@ -129,7 +144,7 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `write-release-summary` 会把 preflight、figure cache、DOCX 时间戳和引用校验结果落到 `word_output/release_summary.json`
 - `write-finalization-summary` 会把 Word 终排后的 base/final DOCX、终稿图页码日志，以及基础稿/终稿正文引用上标比对结果落到 `final/final_summary.json`
 - `version` 会输出当前 bundle 的 semver 版本、建议使用的 semver tag、该 tag 是否已存在、当前 commit、dirty 状态和最近 semver tag，便于做正式发版
-- `selftest` 会先跑 bundle 内 fixture 冷启动回归，并在可选的真实 workspace 上执行 Linux 发布回归；结果汇总到 `selftest_summary.json`
+- `selftest` 会先跑 bundle 内 fixture 冷启动回归，并在可选的真实 workspace 上执行发布回归；结果汇总到 `selftest_summary.json`
 - `selftest` 现在使用隔离的 active-workspace 指针执行 fixture/workspace 回归，不再污染全局 `workflow/configs/active_workspace.json`
 - `selftest --summary` 提供 widened ordinary-system coverage 的只读摘要视图，适合快速查看当前已验证的普通系统项目族、稳定模块族和边界覆盖状态，不运行完整回归
 - `refresh-handoff` 会把当前 workspace 的章节状态、发布状态、阻塞项和下一步命令收敛到 `docs/workflow/handoff.json` / `handoff.md`
@@ -138,5 +153,5 @@ root 侧兼容 launcher 与 `workflow/scripts/*.sh` wrapper 统一视为生成�
 - `refresh-handoff` 不会替代 `sync-workflow-assets` 把 drifted 状态改回 current；只有完成本地资产同步后，`workflow_signature_status` 才会恢复为 `current`
 - `lock-status` / `clear-lock` 用于管理 `docs/workflow/workspace.lock.json`，防止多个 AI 会话并发改写同一工作区
 - `thesis-workflow-orchestrator` 是新的总控技能入口，用于固定 `resume -> handoff -> chapter_briefs -> polish/research` 的执行顺序
-- 若 bundle 侧核心工具有变更，先修改 `workflow_bundle/tools/core/`，再执行 `bash workflow_bundle/workflow/scripts/sync_root_compat.sh` 回刷 root `tools/core/` 兼容镜像
+- 若 bundle 侧核心工具有变更，先修改 `workflow_bundle/tools/core/`，再按需执行 `bash workflow_bundle/workflow/scripts/sync_root_compat.sh` 回刷 root `tools/core/` 兼容镜像
 - root `tools/*.py` 兼容 launcher 与 `workflow/scripts/*.sh` wrapper 也由同一个同步命令自动重建

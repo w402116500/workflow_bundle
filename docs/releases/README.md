@@ -14,6 +14,8 @@
 
 ## 当前记录
 
+- `v0.9.0.md`
+  - 纯 Windows 源码运行、uv 依赖管理、PowerShell 初始化/检查入口、resvg 图件链和便携 runtime 迁移说明的 minor 版本。
 - `v0.8.2.md`
   - RuoYi/Spring Boot 管理系统中 Quartz 调度表过滤、业务 SQL 选择和 RuoYi-like 回归保护的 patch 版本。
 - `v0.8.1.md`

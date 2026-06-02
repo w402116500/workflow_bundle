@@ -14,6 +14,9 @@
 - `tools/core/docx/references.py`
 - `tools/core/validation/citation_links.py`
 - `tools/verify_citation_links.py`
+- `run.ps1`
+- `bootstrap.ps1`
+- `doctor.ps1`
 - `workflow/scripts/*.sh`
 
 目标：
@@ -125,18 +128,21 @@
 
 ### 3.2 wrapper 仍需定期抽查
 
-虽然大多数 shell wrapper 很薄，但它们仍是用户常用入口。
+`run.ps1` 是纯 Windows 默认入口，shell wrapper 则保留为兼容入口。二者都要避免和 `tools/cli.py` 的命令语义漂移。
 
 建议每次改：
 
+- `run.ps1`
+- `bootstrap.ps1`
+- `doctor.ps1`
 - `workflow/scripts/*.sh`
 - `tools/cli.py`
 - `sync_root_compat.sh`
 
 之后至少跑：
 
-- `bash workflow/scripts/check_bundle_sync.sh`
-- `python3 tools/cli.py selftest`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
+- `.\run.ps1 selftest`
 
 ### 3.3 citation verification capability 历史堆叠痕迹较重
 
@@ -162,8 +168,9 @@
 
 尤其是：
 
-- Java / javac
-- Node / npm
+- `runtime\jdk` 或系统 Java / javac
+- `runtime\node` 或系统 Node / npm
+- `vendor\resvg\resvg.exe` 或 `THESIS_RESVG_EXE`
 - PlantUML jar
 - Graphviz WASM `node_modules`
 
@@ -191,22 +198,22 @@
 
 ### 改了 wrapper / CLI / runtime / checks / release
 
-- `bash workflow/scripts/check_bundle_sync.sh`
-- `python3 tools/cli.py selftest`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\doctor.ps1`
+- `.\run.ps1 selftest`
 
 ### 改了 citation verification 路径
 
-- `python3 -m py_compile tools/core/validation/citation_links.py tools/core/verify_citation_links.py tools/verify_citation_links.py`
-- `python3 tools/core/verify_citation_links.py --help`
-- `python3 tools/verify_citation_links.py --help`
+- `uv run python -m py_compile tools/core/validation/citation_links.py tools/core/verify_citation_links.py tools/verify_citation_links.py`
+- `uv run python tools/core/verify_citation_links.py --help`
+- `uv run python tools/verify_citation_links.py --help`
 
 ### 改了图件链
 
-- `python3 tools/cli.py prepare-figures --config <workspace.json>`
-- `python3 tools/cli.py release-preflight --config <workspace.json>`
+- `.\run.ps1 prepare-figures --config <workspace.json>`
+- `.\run.ps1 release-preflight --config <workspace.json>`
 
 ### 改了写作链
 
-- `python3 tools/cli.py prepare-outline --config <workspace.json>`
-- `python3 tools/cli.py prepare-writing --config <workspace.json>`
-- `python3 tools/cli.py prepare-chapter --config <workspace.json> --chapter 05-系统实现.md`
+- `.\run.ps1 prepare-outline --config <workspace.json>`
+- `.\run.ps1 prepare-writing --config <workspace.json>`
+- `.\run.ps1 prepare-chapter --config <workspace.json> --chapter 05-系统实现.md`

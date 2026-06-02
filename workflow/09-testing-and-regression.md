@@ -4,16 +4,16 @@
 
 ## 1. 官方入口
 
-- `python3 workflow_bundle/tools/cli.py selftest`
-- `python3 workflow_bundle/tools/cli.py selftest --summary`
-- `python3 workflow_bundle/tools/cli.py selftest --workspace-config <workspace.json>`
-- `bash workflow_bundle/workflow/scripts/selftest.sh`
+- `.\run.ps1 selftest`
+- `.\run.ps1 selftest --summary`
+- `.\run.ps1 selftest --workspace-config <workspace.json>`
+- `workflow/scripts/selftest.sh`（兼容 shell 包装层）
 
 其中：
 
 - 默认 `selftest` 只运行 bundle 自带 fixture 的冷启动回归
 - `selftest --summary` 是只读 coverage 诊断入口，用于快速查看 widened ordinary-system 覆盖范围，不运行完整 fixture/release 回归
-- 传入 `--workspace-config` 后，会在 fixture 回归之后追加真实 workspace 的 Linux 发布回归
+- 传入 `--workspace-config` 后，会在 fixture 回归之后追加真实 workspace 发布回归
 - 默认输出目录是系统临时目录；如需指定位置，可传 `--out-root <path>`
 - `selftest` 现在在隔离的 `WORKFLOW_ACTIVE_WORKSPACE_POINTER` 下运行，不再污染全局 active workspace 指针
 
@@ -50,14 +50,14 @@
 
 快速查看覆盖范围：
 
-- `python3 workflow_bundle/tools/cli.py selftest --summary`
+- `.\run.ps1 selftest --summary`
 
 当前摘要应至少报告：
 
 - `ordinary_system_validated_fixture_count = 10`
 - `ordinary_system_pending_edge_families = []`
 
-这类摘要是 coverage 诊断，不替代完整 `selftest`。当修改普通系统语义、fixture profile、AI prompt、E-R fallback 或 artifact-grep 断言时，仍应运行完整 `python3 workflow_bundle/tools/cli.py selftest`。
+这类摘要是 coverage 诊断，不替代完整 `selftest`。当修改普通系统语义、fixture profile、AI prompt、E-R fallback 或 artifact-grep 断言时，仍应运行完整 `.\run.ps1 selftest`。
 
 ### 2.2 真实 workspace 发布回归
 
@@ -85,8 +85,8 @@
 
 固定覆盖：
 
-- `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json> --dry-run`
-- `python3 workflow_bundle/tools/cli.py release-preflight --config <workspace.json>`
+- `.\run.ps1 prepare-ai-figures --config <workspace.json> --dry-run`
+- `.\run.ps1 release-preflight --config <workspace.json>`
 
 固定断言：
 
@@ -105,13 +105,13 @@
 
 固定命令：
 
-- `rm -rf workflow_bundle/vendor/dbdia/build`
-- `rm -rf workflow_bundle/vendor/graphviz_wasm/node_modules`
-- `rm -rf workflow_bundle/vendor/plantuml`
-- `python3 workflow_bundle/tools/cli.py prepare-ai-figures --config <workspace.json> --fig <3.1|4.1|4.3|4.4|4.5|5.1>`
-- `python3 workflow_bundle/tools/cli.py prepare-figures --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-build --config <workspace.json>`
-- `python3 workflow_bundle/tools/cli.py release-verify --config <workspace.json>`
+- `Remove-Item -Recurse -Force .\vendor\dbdia\build`
+- `Remove-Item -Recurse -Force .\vendor\graphviz_wasm\node_modules`
+- `Remove-Item -Recurse -Force .\vendor\plantuml`
+- `.\run.ps1 prepare-ai-figures --config <workspace.json> --fig <3.1|4.1|4.3|4.4|4.5|5.1>`
+- `.\run.ps1 prepare-figures --config <workspace.json>`
+- `.\run.ps1 release-build --config <workspace.json>`
+- `.\run.ps1 release-verify --config <workspace.json>`
 
 固定断言：
 
@@ -128,20 +128,20 @@
 - 若本轮仅整理 E-R 正式链路，`selftest` 不应再因为未执行与本轮无关的旧样例准备步骤而失败
 - 若项目文档中仍存在 Mermaid fence，`check-workspace` 应给出 Mermaid 已停用的迁移 warning，而不是继续把 Mermaid 作为正式图件输入消费
 
-### 2.5 WSL -> Windows Word 终排桥接回归
+### 2.5 Windows Word 终排回归
 
 当本轮改动涉及 `postprocess`、`tools/windows/postprocess_word_format.ps1`、PowerShell UTF-8 输出，或 Windows 终稿标题/图题编号时执行。
 
 推荐做法：
 
-- 保持真实 workspace 仍在 WSL 路径
-- 另外准备一个 Windows-backed probe 目录，例如 `/mnt/<drive>/workspace_probe/win_release_probe`
-- 把基础排版稿和图日志复制到 probe 目录后，再调用宿主 PowerShell/Word 终排
+- 使用 Windows 本地路径下的真实 workspace。
+- 先执行 `.\run.ps1 release-build --config <workspace.json>` 生成基础排版稿。
+- 再执行 `.\run.ps1 postprocess --config <workspace.json>` 调用 Microsoft Word 完成终排。
 
 固定断言：
 
 - 宿主 PowerShell 可以正确输出 UTF-8 中文，不出现 `参考文献`、图题、表题乱码
-- `postprocess_word_format.ps1` 在 Windows-backed 目录中可成功生成终稿 DOCX
+- `postprocess_word_format.ps1` 可成功生成终稿 DOCX
 - 终稿内必须存在 `参考文献` 一级标题
 - 图表编号风格保持当前 profile 约定；例如成都信息工程大学本科模板应保留 `图5-1`，不应回退成 `图5.1`
 - 正文中的文献交叉引用在 Windows 终稿中仍必须保持上标；`doc.Fields.Update()` 之后不能把 `REF ref_x` 的显示结果降回正文基线

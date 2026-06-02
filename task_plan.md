@@ -498,3 +498,47 @@ Workflow/workspace semantic isolation implementation
   - `workflow/09-testing-and-regression.md` documents `selftest --summary` and the 10-family coverage summary
   - `workflow/06-ai-prompt-guide.md` ordered-list formatting is repaired
   - validation passed with `selftest --summary`, bundle sync, and `git diff --check`
+
+## 2026-06-01 Windows-native workflow portability
+
+### Goal
+Make the workflow usable by agents in a pure Windows environment, with a path that can later be copied to another Windows machine and started with minimal setup.
+
+### Decisions
+- Full workflow should run on Windows, not just light commands.
+- Replace CairoSVG/Cairo as the SVG-to-PNG dependency with a `resvg.exe` based path.
+- Introduce uv for Python dependency and Python-version management.
+- Prefer portable/runtime-local dependencies where practical; otherwise provide environment doctor/bootstrap scripts.
+- Implement CLI lazy loading first so light commands remain usable even when figure runtimes are missing.
+
+### Checklist
+- [x] Make `tools/cli.py` lazy-load heavy DOCX/figure/selftest modules.
+- [x] Fix Windows Git-output decoding in bundle version reporting.
+- [x] Split `selftest --summary` coverage metadata into a light module.
+- [x] Replace `cairosvg.svg2png(...)` with a Windows-friendly `resvg` runner and runtime check.
+- [x] Add uv project metadata and lock-friendly dependency declarations.
+- [x] Add Windows `run.ps1`, `doctor.ps1`, and `bootstrap.ps1` entry scripts.
+- [x] Remove `bash` as a hard requirement from Python `release-preflight`.
+- [x] Add portable Windows runtime bootstrap for `resvg`, JDK, Node.js, and Graphviz WASM dependencies.
+- [x] Add a committed `.env.example` template and optional root `.env` loading for CLI/Windows scripts.
+- [x] Validate light commands and the available Windows-native checks.
+- [x] Validate deterministic `dbdia-er` and `PlantUML` renderer paths on Windows with the portable runtime.
+
+### Status
+Complete for this portability slice. Remaining full-workflow blockers are workspace/input dependent: real AI figure generation still needs `NEWAPI_API_KEY` or accepted static figures, and full release validation should be rerun against an actual workspace config.
+
+## 2026-06-02 Financing real-project validation
+
+### Goal
+Validate the Windows-native workflow against the real project at `E:\xianyu\Financing` without modifying that source project.
+
+### Checklist
+- [x] Inspect the real project structure and identify project family.
+- [x] Create an isolated workflow workspace from the project.
+- [x] Run extraction, scaffold, outline, writing-prep, and active-workspace resolution under an isolated pointer.
+- [x] Run AI figure preparation with the configured `.env` API key if the workspace reaches the figure stage.
+- [x] Run `release-preflight`, `release-build`, and `release-verify` where project inputs allow.
+- [x] Record blockers and validation output paths.
+
+### Status
+Complete for the current real-project validation slice. The workflow ran through release verification after accepting a workspace-local semantic profile and adding an explicit `4.2` ledger E-R spec for the no-central-database Fabric project.

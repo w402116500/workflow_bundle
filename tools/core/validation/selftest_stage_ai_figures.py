@@ -125,12 +125,12 @@ def run_ai_figure_guide_override_checks(
             "sources": [
                 {
                     "kind": "markdown",
-                    "path": str(fixture_guide_markdown.relative_to(fixture_workspace)),
+                    "path": fixture_guide_markdown.relative_to(fixture_workspace).as_posix(),
                     "role": "text-spec",
                 },
                 {
                     "kind": "image",
-                    "path": str(fixture_guide_image.relative_to(fixture_workspace)),
+                    "path": fixture_guide_image.relative_to(fixture_workspace).as_posix(),
                     "role": "symbol-style",
                     "note": "仅用于测试图像来源被正确登记。",
                 },
@@ -144,12 +144,12 @@ def run_ai_figure_guide_override_checks(
             "sources": [
                 {
                     "kind": "markdown",
-                    "path": str(fixture_structure_markdown.relative_to(fixture_workspace)),
+                    "path": fixture_structure_markdown.relative_to(fixture_workspace).as_posix(),
                     "role": "text-spec",
                 },
                 {
                     "kind": "image",
-                    "path": str(mapped_figure5_path.relative_to(fixture_workspace)),
+                    "path": mapped_figure5_path.relative_to(fixture_workspace).as_posix(),
                     "role": "layout-style",
                     "note": "仅用于测试 function_structure guide 能读取已冻结样图。",
                 },
@@ -169,7 +169,7 @@ def run_ai_figure_guide_override_checks(
             "reference_guides": ["missing-structure-guide"],
             "reference_images": [
                 {
-                    "path": str(mapped_figure5_path.relative_to(fixture_workspace)),
+                    "path": mapped_figure5_path.relative_to(fixture_workspace).as_posix(),
                     "role": "layout-reference",
                     "note": "仅参考当前 5.1 的树状层级、模块分组和线框布局，不要求复刻原图像素。",
                 }
@@ -358,7 +358,7 @@ def run_ai_figure_guide_override_checks(
     ai_prepared = list(ai_summary.get("prepared_figures") or [])
     ai_manifest = read_json(ai_prompt_manifest_path)
     ai_manifest_entry = ((ai_manifest.get("figures") or {}).get("5.1") or {})
-    expected_reference_rel = str(mapped_figure5_path.relative_to(fixture_workspace))
+    expected_reference_rel = mapped_figure5_path.relative_to(fixture_workspace).as_posix()
     for label, ok, actual in (
         ("fixture_ai_prepare_dry_run_status", len(ai_prepared) == 1, len(ai_prepared)),
         (
@@ -419,7 +419,16 @@ def run_ai_figure_guide_override_checks(
     _, adopt_output_path = ai_figure_output_paths_fn(fixture_ai_config, fixture_workspace, "5.1")
     adopt_output_path.parent.mkdir(parents=True, exist_ok=True)
     api_key_env = str((fixture_ai_config.get("image_generation") or {}).get("api_key_env") or "NEWAPI_API_KEY")
-    previous_api_key = os.environ.pop(api_key_env, None)
+    missing_api_key_env = "WORKFLOW_BUNDLE_SELFTEST_MISSING_API_KEY"
+    adopt_config = read_json(config_path)
+    adopt_image_generation = dict(adopt_config.get("image_generation") or {})
+    adopt_image_generation["api_key_env"] = missing_api_key_env
+    adopt_config["image_generation"] = adopt_image_generation
+    write_json(config_path, adopt_config)
+    previous_api_key = os.environ.get(api_key_env)
+    previous_missing_api_key = os.environ.get(missing_api_key_env)
+    os.environ[api_key_env] = ""
+    os.environ.pop(missing_api_key_env, None)
     try:
         ai_adopt_cmd = [
             python_executable,
@@ -436,8 +445,15 @@ def run_ai_figure_guide_override_checks(
             logs_dir,
         )
     finally:
+        write_json(config_path, fixture_ai_config)
         if previous_api_key is not None:
             os.environ[api_key_env] = previous_api_key
+        else:
+            os.environ.pop(api_key_env, None)
+        if previous_missing_api_key is not None:
+            os.environ[missing_api_key_env] = previous_missing_api_key
+        else:
+            os.environ.pop(missing_api_key_env, None)
     stage["commands"].append(ai_adopt_result)
     require_fn(
         ai_adopt_result["returncode"] != 0,
@@ -579,7 +595,7 @@ def run_ai_figure_guide_override_checks(
             "reference_guides": [manual_guide_name],
             "reference_images": [
                 {
-                    "path": str(mapped_figure5_path.relative_to(fixture_workspace)),
+                    "path": mapped_figure5_path.relative_to(fixture_workspace).as_posix(),
                     "role": "layout-reference",
                     "note": "仅参考当前 5.1 的树状层级、模块分组和线框布局，不要求复刻原图像素。",
                 }
